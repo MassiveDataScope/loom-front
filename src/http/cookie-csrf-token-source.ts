@@ -29,7 +29,8 @@ export class CookieCsrfTokenSource implements CsrfTokenSource {
     const values = document.cookie
       .split(";")
       .map((pair) => pair.replace(COOKIE_PAIR_PADDING, ""))
-      .filter((pair) => pair.slice(0, pair.indexOf("=")) === this.cookieName)
+      // `startsWith(name=)`, not a slice up to "=": a nameless pair has no "=" and its value could pose as the name.
+      .filter((pair) => pair.startsWith(`${this.cookieName}=`))
       .map((pair) => pair.slice(this.cookieName.length + 1));
     const [value] = values;
     if (value === undefined || values.length > 1) return null;

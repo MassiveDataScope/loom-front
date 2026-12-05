@@ -41,6 +41,11 @@ describe("CookieCsrfTokenSource", () => {
     expect(new CookieCsrfTokenSource().loadCsrfToken()).toBe("real");
   });
 
+  it("ignores a nameless cookie whose value looks like the name (final review F2)", () => {
+    withCookies(`${NAME}X; ${NAME}=real`);
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBe("real");
+  });
+
   it("answers null when two cookies share the name: a tossed cookie may shadow the real one", () => {
     withCookies(`${NAME}=planted; ${NAME}=real`);
     expect(new CookieCsrfTokenSource().loadCsrfToken()).toBeNull();

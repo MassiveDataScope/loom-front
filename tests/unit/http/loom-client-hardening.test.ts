@@ -28,6 +28,56 @@ describe("LoomClient hardening (security review)", () => {
     });
   });
 
+  describe("an untyped path parameter cannot smuggle a route either (final review F1)", () => {
+    it.each([{ "%2e%2e/%2e%2e/admin/users/7?": "" }, { "..\\..\\admin": "" }, { a: 1 }])(
+      "refuses the object %j and sends nothing",
+      async (value) => {
+        const { client, sent } = clientWith({ csrf: { source: csrfSource } }, noContent);
+        const id = value as unknown as string;
+        const failure = await failureOf(client.api.DELETE("/queries/{id}", { params: { path: { id } } }));
+        expect(failure.code).toBe("invalid_path_parameter");
+        expect(sent()).toEqual([]);
+      },
+    );
+
+    it("still sends a numeric parameter", async () => {
+      const { client, sent } = clientWith({}, noContent);
+      const id = 7 as unknown as string;
+      await client.api.DELETE("/queries/{id}", { params: { path: { id } } });
+      expect(new URL(sent()[0]?.url ?? "").pathname).toBe("/api/v1/queries/7");
+    });
+  });
+
+  it("drops the cause when the CSRF source fails, as it does for the token source (final review F3)", async () => {
+    const source = {
+      loadCsrfToken: () => {
+        throw new Error(`cookie ${CSRF} unreadable`);
+      },
+    };
+    const { client, sent } = clientWith({ csrf: { source } });
+    const failure = await failureOf(client.api.POST("/tables", { body: { name: "x" } }));
+    expect(failure.code).toBe("credentials_unavailable");
+    expect(failure.cause).toBeUndefined();
+    expect(failure.message).not.toContain(CSRF);
+    expect(sent()).toEqual([]);
+  });
+
+  it("keeps the default CSRF header when headerName is passed as undefined (final review F4)", async () => {
+    const { client, sent } = clientWith({ csrf: { source: csrfSource, headerName: undefined } });
+    await client.api.POST("/tables", { body: { name: "x" } });
+    expect(sent()[0]?.headers.get("x-csrf-token")).toBe(CSRF);
+    expect(sent()[0]?.headers.has("undefined")).toBe(false);
+  });
+
+  it.each(["Authorization", "X-CSRF-Token"])(
+    "refuses to follow a redirect when the caller set %s itself (final review F7)",
+    async (header) => {
+      const { client, sent } = clientWith();
+      await client.api.GET("/tables", { headers: { [header]: "caller-value" } });
+      expect(sent()[0]?.redirect).toBe("error");
+    },
+  );
+
   it("refuses to follow a redirect when only the CSRF token is attached", async () => {
     const { client, sent } = clientWith({ csrf: { source: csrfSource } });
     await client.api.POST("/tables", { body: { name: "x" } });
@@ -37,6 +87,13 @@ describe("LoomClient hardening (security review)", () => {
 
   it.each(["file:///app/", "data:text/plain,api", "blob:http://api.test/1"])(
     "refuses a baseUrl without an http(s) origin: %s",
+    (baseUrl) => {
+      expect(() => new LoomClient<Paths>({ baseUrl })).toThrow(TypeError);
+    },
+  );
+
+  it.each(["http://api.test/api/v1?tenant=1", "http://api.test/api/v1#x", "http://user:pw@api.test/api/v1"])(
+    "refuses a baseUrl with a query, a fragment or userinfo: %s (final review F6)",
     (baseUrl) => {
       expect(() => new LoomClient<Paths>({ baseUrl })).toThrow(TypeError);
     },

@@ -33,6 +33,9 @@ const BEARER_TOKEN = /^[A-Za-z0-9\-._~+/]+=*$/;
 const HEADER_TOKEN = /^[\x21-\x7e]+$/;
 /** A dot segment, which the URL parser would resolve into a different route. */
 const DOT_SEGMENT = /^\.{1,2}$/;
+/** The URL parser reads `%2e` as a dot, and `\` as `/` in http(s) URLs. */
+const ENCODED_DOT = /%2e/gi;
+const SEGMENT_SEPARATOR = /[\\/]/;
 
 /**
  * Typed client for APIs built with loom. `Paths` comes from the contract the API publishes
@@ -42,10 +45,15 @@ const DOT_SEGMENT = /^\.{1,2}$/;
  * Security (architecture §4.5):
  * - The credential and the CSRF token only go to `baseUrl`'s origin, compared with the WHATWG URL
  *   algorithm, never with text patterns.
- * - A request carrying a credential or a CSRF token never follows a redirect.
+ * - A request carrying a credential or a CSRF token never follows a redirect, whoever set the header.
  * - The CSRF token only goes on state-changing methods, and only when `csrf` is configured.
  * - A credential that is not a well-formed header token is never sent.
- * - A path parameter of `.` or `..` is refused: it would turn the request into one for another route.
+ * - A path parameter that is not a primitive (or an array of them), or that would become a dot segment, is
+ *   refused: it would turn the request into one for another route.
+ *
+ * The boundary is the origin, not the base path: every path on `baseUrl`'s origin receives the credential, so
+ * the API should have an origin of its own. The guarantees hold while a request keeps the client's `fetch` and
+ * `pathSerializer`; passing either per request (an openapi-fetch option) bypasses them.
  */
 export class LoomClient<Paths extends object> {
   /** The typed `openapi-fetch` client: `client.api.GET("/route")`. */
@@ -58,14 +66,17 @@ export class LoomClient<Paths extends object> {
 
   /**
    * @throws TypeError when `baseUrl` is relative outside a browser, where there is no page to resolve it
-   *   against, or when it is not an http(s) URL.
+   *   against, when it is not an http(s) URL, or when it carries a query, a fragment or userinfo.
    */
   constructor(options: LoomClientOptions) {
     const baseUrl = LoomClient.#absoluteBaseUrl(options.baseUrl);
     this.#origin = baseUrl.origin;
     this.#fetch = options.fetch ?? ((request) => globalThis.fetch(request));
     this.#tokenSource = options.tokenSource;
-    this.#csrf = options.csrf && { headerName: DEFAULT_CSRF_HEADER, ...options.csrf };
+    this.#csrf = options.csrf && {
+      source: options.csrf.source,
+      headerName: options.csrf.headerName ?? DEFAULT_CSRF_HEADER,
+    };
     this.#credentials = options.credentials ?? "same-origin";
     this.api = createClient<Paths>({
       baseUrl: baseUrl.href,
@@ -83,16 +94,33 @@ export class LoomClient<Paths extends object> {
       throw new TypeError(`LoomClient needs an absolute baseUrl outside a browser; got "${baseUrl}"`);
     }
     if (!WEB_PROTOCOLS.has(url.protocol)) throw new TypeError(`LoomClient needs an http(s) baseUrl; got "${baseUrl}"`);
+    if (url.search || url.hash || url.username || url.password) {
+      // Not quoted: userinfo would be a credential in the message.
+      throw new TypeError("LoomClient needs a baseUrl without a query, a fragment or userinfo");
+    }
     return url;
   }
 
-  /** openapi-fetch's own serialization, refusing a parameter that would become a dot segment. */
+  /**
+   * openapi-fetch's own serialization, refusing a parameter that would leave its segment: an object's keys go
+   * out unencoded, and a dot segment, even percent-encoded, is resolved into another route.
+   */
   static #serializedPath(pathname: string, params: Record<string, unknown>): string {
+    if (!Object.values(params).every((value) => LoomClient.#isPlainParameter(value))) {
+      throw ApiError.fromClientFailure("invalid_path_parameter", "A path parameter must be a string, a number or a boolean");
+    }
     const serialized = defaultPathSerializer(pathname, params);
-    if (serialized.split("/").some((segment) => DOT_SEGMENT.test(segment))) {
+    if (serialized.split(SEGMENT_SEPARATOR).some((segment) => DOT_SEGMENT.test(segment.replace(ENCODED_DOT, ".")))) {
       throw ApiError.fromClientFailure("invalid_path_parameter", "A path parameter may not be . or ..");
     }
     return serialized;
+  }
+
+  /** A primitive or an array of primitives; an absent value is left to openapi-fetch, as before. */
+  static #isPlainParameter(value: unknown): boolean {
+    const isPrimitive = (item: unknown) => ["string", "number", "boolean"].includes(typeof item);
+    if (value === undefined || value === null) return true;
+    return Array.isArray(value) ? value.every(isPrimitive) : isPrimitive(value);
   }
 
   async #fetchGuarded(request: Request): Promise<Response> {
@@ -110,22 +138,21 @@ export class LoomClient<Paths extends object> {
   /** The request with its credential and CSRF token when it goes to the API's origin, and the client's policies. */
   async #authorize(request: Request): Promise<Request> {
     const headers = new Headers(request.headers);
-    let redirect = request.redirect;
     if (this.#isSameOrigin(request.url)) {
       const token = await this.#loadToken();
-      if (token) {
-        headers.set("Authorization", `Bearer ${this.#wellFormed(token, BEARER_TOKEN)}`);
-        redirect = "error";
-      }
+      if (token) headers.set("Authorization", `Bearer ${this.#wellFormed(token, BEARER_TOKEN)}`);
       if (this.#csrf && this.#isStateChanging(request.method)) {
-        const csrfToken = this.#csrf.source.loadCsrfToken();
-        if (csrfToken) {
-          headers.set(this.#csrf.headerName, this.#wellFormed(csrfToken, HEADER_TOKEN));
-          redirect = "error";
-        }
+        const csrfToken = this.#loadCsrfToken(this.#csrf.source);
+        if (csrfToken) headers.set(this.#csrf.headerName, this.#wellFormed(csrfToken, HEADER_TOKEN));
       }
     }
+    const redirect = this.#carriesCredential(headers) ? "error" : request.redirect;
     return new Request(request, { headers, redirect, credentials: this.#credentials });
+  }
+
+  /** Whether the request carries a credential or a CSRF token, attached here or by the caller. */
+  #carriesCredential(headers: Headers): boolean {
+    return headers.has("Authorization") || headers.has(this.#csrf?.headerName ?? DEFAULT_CSRF_HEADER);
   }
 
   async #loadToken(): Promise<string | null> {
@@ -133,9 +160,21 @@ export class LoomClient<Paths extends object> {
     try {
       return await this.#tokenSource.loadToken();
     } catch {
-      // The cause is dropped on purpose: a token source's error may quote the credential it failed on.
-      throw ApiError.fromClientFailure("credentials_unavailable", "The credential could not be obtained");
+      throw LoomClient.#credentialsUnavailable();
     }
+  }
+
+  #loadCsrfToken(source: CsrfTokenSource): string | null {
+    try {
+      return source.loadCsrfToken();
+    } catch {
+      throw LoomClient.#credentialsUnavailable();
+    }
+  }
+
+  /** The cause is dropped on purpose: a source's error may quote the credential it failed on. */
+  static #credentialsUnavailable(): ApiError {
+    return ApiError.fromClientFailure("credentials_unavailable", "The credential could not be obtained");
   }
 
   /** The token itself; a malformed one fails without quoting it, as the header's own error would. */

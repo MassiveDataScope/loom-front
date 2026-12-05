@@ -68,6 +68,20 @@ const STORAGE_PROPERTIES = ["window", "globalThis", "self"].flatMap((object) =>
     message: "Only ui/preference-store.ts may touch browser storage; credentials never go there.",
   })),
 );
+/** Persistent stores the token contract forbids, beside `localStorage` and `sessionStorage`. */
+const OTHER_STORE_GLOBALS = ["indexedDB", "caches"].map((name) => ({
+  name,
+  message: "Credentials stay in memory: no persistent browser store (constitution V).",
+}));
+/** HTML sinks: React escapes text, and nothing in the library may bypass it (strict CSP, constitution V). */
+const HTML_SINK_GLOBALS = [{ name: "DOMParser", message: "No HTML from data (strict CSP)." }];
+const HTML_SINK_PROPERTIES = [
+  ...["innerHTML", "outerHTML", "insertAdjacentHTML", "srcdoc"].map((property) => ({
+    property,
+    message: "No HTML from data: React escapes text, keep it that way (strict CSP).",
+  })),
+  ...["write", "writeln"].map((property) => ({ object: "document", property, message: "No HTML from data (strict CSP)." })),
+];
 const COOKIE_PROPERTY = {
   object: "document",
   property: "cookie",
@@ -92,20 +106,20 @@ const SECURITY_RULES = [
           message: "No HTML from data: React escapes text, keep it that way (strict CSP).",
         },
       ],
-      "no-restricted-globals": ["error", ...STORAGE_GLOBALS],
-      "no-restricted-properties": ["error", ...STORAGE_PROPERTIES, COOKIE_PROPERTY],
+      "no-restricted-globals": ["error", ...STORAGE_GLOBALS, ...OTHER_STORE_GLOBALS, ...HTML_SINK_GLOBALS],
+      "no-restricted-properties": ["error", ...STORAGE_PROPERTIES, COOKIE_PROPERTY, ...HTML_SINK_PROPERTIES],
     },
   },
   {
     files: [PREFERENCE_STORE],
     rules: {
-      "no-restricted-globals": "off",
-      "no-restricted-properties": ["error", COOKIE_PROPERTY],
+      "no-restricted-globals": ["error", ...OTHER_STORE_GLOBALS, ...HTML_SINK_GLOBALS],
+      "no-restricted-properties": ["error", COOKIE_PROPERTY, ...HTML_SINK_PROPERTIES],
     },
   },
   {
     files: [COOKIE_CSRF_SOURCE],
-    rules: { "no-restricted-properties": ["error", ...STORAGE_PROPERTIES] },
+    rules: { "no-restricted-properties": ["error", ...STORAGE_PROPERTIES, ...HTML_SINK_PROPERTIES] },
   },
 ];
 
@@ -120,6 +134,11 @@ export default tseslint.config(
       "@typescript-eslint/no-restricted-imports": ["error", { patterns: [...patterns, ...PRODUCTS] }],
     },
   })),
+  {
+    // The README example uses the package's published names, as a consumer does.
+    files: ["tests/docs/**"],
+    rules: { "@typescript-eslint/no-restricted-imports": "off" },
+  },
   ...SECURITY_RULES,
   {
     files: ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}", "playground/**/*.{ts,tsx}"],

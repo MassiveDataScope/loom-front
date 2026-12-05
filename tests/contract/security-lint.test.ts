@@ -34,6 +34,12 @@ describe("security lint (constitution V)", () => {
     ["src/http/loom-client.ts", "export const read = () => document.cookie;"],
     ["src/ui/preference-store.ts", "export const read = () => document.cookie;"],
     ["src/http/cookie-csrf-token-source.ts", 'export const keep = () => window.localStorage.getItem("t");'],
+    ["src/http/x.ts", 'export const keep = () => indexedDB.open("tokens");'],
+    ["src/ui/preference-store.ts", 'export const keep = () => caches.open("tokens");'],
+    ["src/ui/x.ts", "export const show = (el: Element, html: string) => { el.innerHTML = html; };"],
+    ["src/ui/x.ts", 'export const show = (el: Element, html: string) => el.insertAdjacentHTML("beforeend", html);'],
+    ["src/ui/x.ts", "export const show = (html: string) => document.write(html);"],
+    ["src/ui/x.ts", 'export const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");'],
   ])("rejects in %s: %s", async (file, code) => {
     expect(await securityFindings(file, code)).not.toEqual([]);
   });

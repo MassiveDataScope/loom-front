@@ -74,7 +74,11 @@ export class ApiError extends Error {
   /** Whether the command was applied before the failure; `undefined` when the server did not say. */
   readonly isCommitted?: boolean;
   readonly retryAfterSeconds?: number;
-  /** Public extra fields of the detail, beyond loom's own keys (for example a product's `query_id`). */
+  /**
+   * Public extra fields of the detail, beyond loom's own keys (for example a product's `query_id`). Only the top
+   * level is free of prototype keys: the values are the server's JSON as parsed, so deep-merge them only with a
+   * merge that ignores `__proto__`.
+   */
   readonly fields: Readonly<Record<string, unknown>>;
   private readonly explicitRetryable?: boolean;
 
