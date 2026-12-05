@@ -38,6 +38,13 @@ describe("layer boundaries (constitution IV)", () => {
     ["src/ui/x.ts", use("@periplo/core/ui")],
     ["src/core/x.ts", use("periplo-web/src/app/App")],
     ["src/grid/x.ts", use("../../../periplo/apps/web/src/app/App")],
+    ["src/core/x.ts", use("lodash")],
+    ["src/http/x.ts", use("axios")],
+    ["src/arrow/x.ts", use("@tanstack/query-core")],
+    ["src/ui/x.ts", use("react-dom")],
+    ["src/ui/x.ts", use("@tanstack/react-virtual")],
+    ["src/grid/x.ts", use("apache-arrow")],
+    ["src/react/x.ts", use("react-dom/client")],
   ])("rejects a forbidden import in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).not.toEqual([]);
   });
@@ -55,6 +62,10 @@ describe("layer boundaries (constitution IV)", () => {
     ["src/grid/x.ts", use("../ui")],
     ["src/grid/x.ts", use("@tanstack/react-virtual")],
     ["tests/unit/x.test.ts", use("../../src/http")],
+    ["src/ui/x.tsx", use("./Button.module.css")],
+    ["src/ui/x.tsx", use("./column.js")],
+    ["src/react/x.ts", use("react/jsx-runtime")],
+    ["src/grid/x.ts", useType("@tanstack/react-virtual", "Range")],
   ])("allows the declared dependency in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).toEqual([]);
   });

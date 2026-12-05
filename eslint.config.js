@@ -16,82 +16,43 @@ const PRODUCTS = [
   },
 ];
 
-const REACT = pkg("react", "react-dom");
-const ARROW = pkg("apache-arrow");
-const FETCH = pkg("openapi-fetch");
-const VIRTUAL = pkg("@tanstack/react-virtual");
+const escaped = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Any package specifier outside `allowed` (relative imports are the layers' business, below). */
+const packageOutside = (...allowed) =>
+  allowed.length === 0 ? "^(?![./])" : `^(?![./])(?!(${allowed.map(escaped).join("|")})(/|$))`;
 
-/** What each layer may NOT import (constitution IV; contracts/public-api.md). */
+/**
+ * What each layer MAY import (constitution IV; contracts/public-api.md); everything else is refused, so a new
+ * dependency or layer has to be declared here first. `types*` are allowed only as `import type`.
+ */
+const LAYERS = {
+  core: { packages: [], layers: [] },
+  http: { packages: ["openapi-fetch"], layers: ["core"] },
+  arrow: { packages: ["apache-arrow"], layers: ["core"] },
+  react: { packages: ["react"], typePackages: ["apache-arrow"], layers: ["core"], typeLayers: ["arrow"] },
+  ui: { packages: ["react"], typeLayers: ["core"] },
+  grid: { packages: ["react", "@tanstack/react-virtual"], layers: ["ui"], typeLayers: ["core", "arrow"] },
+};
+
+/** The `no-restricted-imports` patterns that refuse everything `LAYERS[name]` does not allow. */
+function patternsFor(name) {
+  const { packages = [], typePackages = [], layers = [], typeLayers = [] } = LAYERS[name];
+  const refusedLayers = Object.keys(LAYERS).filter((other) => other !== name && !layers.includes(other) && !typeLayers.includes(other));
+  const allowedPackages = [...packages, ...typePackages].join(", ") || "no package";
+  return [
+    { regex: packageOutside(...packages, ...typePackages), message: `${name} may import only ${allowedPackages}.` },
+    ...(typePackages.length > 0
+      ? [{ regex: pkg(...typePackages), allowTypeImports: true, message: `${name} may only import types from ${typePackages.join(", ")}.` }]
+      : []),
+    ...(refusedLayers.length > 0 ? [{ regex: layer(...refusedLayers), message: `${name} may not import ${refusedLayers.join(", ")}.` }] : []),
+    ...(typeLayers.length > 0
+      ? [{ regex: layer(...typeLayers), allowTypeImports: true, message: `${name} may only import types from ${typeLayers.join(", ")}.` }]
+      : []),
+  ];
+}
+
 const LAYER_RULES = [
-  {
-    files: ["src/core/**"],
-    patterns: [
-      { regex: REACT, message: "core has no dependencies." },
-      { regex: ARROW, message: "core has no dependencies." },
-      { regex: FETCH, message: "core has no dependencies." },
-      { regex: VIRTUAL, message: "core has no dependencies." },
-      { regex: layer("http", "arrow", "react", "ui", "grid"), message: "core depends on no other layer." },
-    ],
-  },
-  {
-    files: ["src/http/**"],
-    patterns: [
-      { regex: REACT, message: "http must stay free of React." },
-      { regex: ARROW, message: "http must stay free of Arrow." },
-      { regex: VIRTUAL, message: "http must stay free of UI libraries." },
-      { regex: layer("arrow", "react", "ui", "grid"), message: "http depends only on core." },
-    ],
-  },
-  {
-    files: ["src/arrow/**"],
-    patterns: [
-      { regex: REACT, message: "arrow must stay free of React." },
-      { regex: FETCH, message: "arrow decodes streams; HTTP belongs to the consumer's transport." },
-      { regex: VIRTUAL, message: "arrow must stay free of UI libraries." },
-      { regex: layer("http", "react", "ui", "grid"), message: "arrow depends only on core." },
-    ],
-  },
-  {
-    files: ["src/react/**"],
-    patterns: [
-      { regex: FETCH, message: "react binds controllers; it does not do HTTP." },
-      { regex: VIRTUAL, message: "react holds hooks, not UI pieces." },
-      { regex: layer("http", "ui", "grid"), message: "react depends on core and on Arrow types only." },
-      {
-        regex: ARROW,
-        allowTypeImports: true,
-        message: "react may only import types from Arrow, so JSON-only consumers never load it.",
-      },
-      {
-        regex: layer("arrow"),
-        allowTypeImports: true,
-        message: "react may only import types from the arrow layer.",
-      },
-    ],
-  },
-  {
-    files: ["src/ui/**"],
-    patterns: [
-      { regex: FETCH, message: "ui never does HTTP." },
-      { regex: ARROW, message: "ui never reads Arrow; grid does." },
-      { regex: VIRTUAL, message: "virtualisation belongs to grid." },
-      { regex: layer("http", "arrow", "react", "grid"), message: "ui depends only on core types." },
-      { regex: layer("core"), allowTypeImports: true, message: "ui may only import types from core." },
-    ],
-  },
-  {
-    files: ["src/grid/**"],
-    patterns: [
-      { regex: FETCH, message: "grid never does HTTP." },
-      { regex: layer("http", "react"), message: "grid depends on arrow, ui and core types." },
-      { regex: layer("core"), allowTypeImports: true, message: "grid may only import types from core." },
-      {
-        regex: layer("arrow"),
-        allowTypeImports: true,
-        message: "grid may only import types from arrow, so it never loads apache-arrow at run time.",
-      },
-    ],
-  },
+  ...Object.keys(LAYERS).map((name) => ({ files: [`src/${name}/**`], patterns: patternsFor(name) })),
   { files: ["tests/**", "playground/**"], patterns: [] },
 ];
 
