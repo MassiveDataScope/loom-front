@@ -56,7 +56,8 @@
     "test:watch": "vitest",
     "build": "vite build && tsc -p tsconfig.build.json",
     "playground": "vite --config playground/vite.config.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:dist": "vitest run --config vitest.dist.config.ts"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"

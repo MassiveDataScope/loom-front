@@ -12,11 +12,11 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { ResultBuffer } from "../arrow";
-import { Column, ColumnType, EmptyState, TypeBadge } from "../ui";
-import { CellDetail } from "./CellDetail";
-import { GridStatus } from "./GridStatus";
-import { DEFAULT_GRID_LABELS, type GridLabels, type GridStatusInput } from "./labels";
+import type { ResultBuffer } from "../arrow/index.js";
+import { Column, ColumnType, EmptyState, TypeBadge } from "../ui/index.js";
+import { CellDetail } from "./CellDetail.js";
+import { GridStatus } from "./GridStatus.js";
+import { DEFAULT_GRID_LABELS, type GridLabels, type GridStatusInput } from "./labels.js";
 import styles from "./ResultsGrid.module.css";
 
 /** A column of the grid: its position and what it is. */

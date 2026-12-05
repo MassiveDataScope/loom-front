@@ -1,5 +1,5 @@
-import { Icon } from "./Icon";
-import type { TypeFamily } from "./column";
+import { Icon } from "./Icon.js";
+import type { TypeFamily } from "./column.js";
 import styles from "./TypeBadge.module.css";
 
 const GLYPHS: Record<Exclude<TypeFamily, "temporal">, string> = {

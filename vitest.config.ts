@@ -10,7 +10,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "node", include: ["tests/**/*.test.{ts,tsx}"], exclude: ["tests/unit/{ui,grid,react}/**"] },
+        test: { name: "node", include: ["tests/**/*.test.{ts,tsx}"], exclude: ["tests/unit/{ui,grid,react}/**", "tests/contract/dist.test.ts"] },
       },
       {
         extends: true,

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "./Icon.js";
 import styles from "./StatusSwatch.module.css";
 
 /** How a run, a process or a step stands, in the five looks the state colours draw. */

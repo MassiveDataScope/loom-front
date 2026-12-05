@@ -1,5 +1,5 @@
-import { Progress } from "../ui";
-import { GRID_NOTICE_KINDS, type GridLabels, type GridNoticeKind, type GridStatusInput } from "./labels";
+import { Progress } from "../ui/index.js";
+import { GRID_NOTICE_KINDS, type GridLabels, type GridNoticeKind, type GridStatusInput } from "./labels.js";
 import styles from "./ResultsGrid.module.css";
 
 const NOTICE_KINDS: ReadonlySet<string> = new Set(GRID_NOTICE_KINDS);

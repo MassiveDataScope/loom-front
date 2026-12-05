@@ -6,7 +6,7 @@ export {
   type CellFormatOptions,
   type CellKind,
   type CellValue,
-} from "./cell-formatter";
+} from "./cell-formatter.js";
 export {
   COMPLETENESS,
   DEFAULT_BUDGET_BYTES,
@@ -15,18 +15,18 @@ export {
   type BufferSnapshot,
   type Completeness,
   type ResultBufferOptions,
-} from "./result-buffer";
+} from "./result-buffer.js";
 export {
   ArrowStreamLimitError,
   ArrowStreamReader,
   ArrowStreamTruncatedError,
   DEFAULT_MAX_RECEIVED_BYTES,
   type ArrowStreamReaderOptions,
-} from "./stream-reader";
-export type { ArrowQueryTransport, QueryStartOptions, QueryStatus, StartedQuery } from "./query-transport";
+} from "./stream-reader.js";
+export type { ArrowQueryTransport, QueryStartOptions, QueryStatus, StartedQuery } from "./query-transport.js";
 export {
   ArrowQueryController,
   type ArrowQueryControllerDependencies,
   type QueryController,
   type QueryExecution,
-} from "./query-controller";
+} from "./query-controller.js";

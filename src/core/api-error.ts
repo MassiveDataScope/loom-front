@@ -1,5 +1,5 @@
-import { JsonBody } from "./json-body";
-import { Violation } from "./violation";
+import { JsonBody } from "./json-body.js";
+import { Violation } from "./violation.js";
 
 export interface ApiErrorInit {
   readonly status: number;

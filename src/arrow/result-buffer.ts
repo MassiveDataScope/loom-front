@@ -1,5 +1,5 @@
 import type { Data, RecordBatch, Schema } from "apache-arrow";
-import { CellFormatter, type CellValue } from "./cell-formatter";
+import { CellFormatter, type CellValue } from "./cell-formatter.js";
 
 export const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024;
 

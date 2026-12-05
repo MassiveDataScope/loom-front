@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Button } from "../ui";
-import type { GridLabels } from "./labels";
+import { Button } from "../ui/index.js";
+import type { GridLabels } from "./labels.js";
 import styles from "./ResultsGrid.module.css";
 
 export interface CellDetailProps {

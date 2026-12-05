@@ -1,1 +1,1 @@
-export { useQuerySession, type QuerySession, type QuerySessionView } from "./use-query-session";
+export { useQuerySession, type QuerySession, type QuerySessionView } from "./use-query-session.js";

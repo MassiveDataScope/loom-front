@@ -1,4 +1,4 @@
-export { ResultsGrid, type GridColumn, type ResultsGridHandle, type ResultsGridProps } from "./ResultsGrid";
+export { ResultsGrid, type GridColumn, type ResultsGridHandle, type ResultsGridProps } from "./ResultsGrid.js";
 export {
   DEFAULT_GRID_LABELS,
   GRID_NOTICE_KINDS,
@@ -7,4 +7,4 @@ export {
   type GridNoticeKind,
   type GridStatusInput,
   type GridStatusKind,
-} from "./labels";
+} from "./labels.js";

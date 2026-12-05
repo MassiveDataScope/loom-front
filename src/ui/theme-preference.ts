@@ -1,4 +1,4 @@
-import type { PreferenceStore } from "./preference-store";
+import type { PreferenceStore } from "./preference-store.js";
 
 export const THEMES = ["light", "dark", "system"] as const;
 export type Theme = (typeof THEMES)[number];

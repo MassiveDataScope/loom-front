@@ -1,4 +1,4 @@
-import type { CsrfTokenSource } from "../core";
+import type { CsrfTokenSource } from "../core/index.js";
 
 /**
  * Reads the signed double-submit token the BFF emits as a script-readable cookie (architecture §4.5).

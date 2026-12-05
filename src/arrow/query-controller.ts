@@ -1,6 +1,6 @@
-import { ApiError } from "../core";
-import type { ArrowQueryTransport, QueryStatus, StartedQuery } from "./query-transport";
-import type { BatchSink } from "./result-buffer";
+import { ApiError } from "../core/index.js";
+import type { ArrowQueryTransport, QueryStatus, StartedQuery } from "./query-transport.js";
+import type { BatchSink } from "./result-buffer.js";
 
 export type QueryExecution =
   | { readonly kind: "idle" }

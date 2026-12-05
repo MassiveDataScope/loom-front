@@ -1,5 +1,5 @@
 import createClient, { type Client } from "openapi-fetch";
-import { ApiError, type CsrfTokenSource, type TokenSource } from "../core";
+import { ApiError, type CsrfTokenSource, type TokenSource } from "../core/index.js";
 
 /** BFF mode's double-submit protection: the token's source, and the header it travels in. */
 export interface CsrfOptions {

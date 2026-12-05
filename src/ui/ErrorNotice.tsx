@@ -1,5 +1,5 @@
-import type { ApiError } from "../core";
-import { Button } from "./Button";
+import type { ApiError } from "../core/index.js";
+import { Button } from "./Button.js";
 import styles from "./ErrorNotice.module.css";
 
 export interface ErrorNoticeProps {

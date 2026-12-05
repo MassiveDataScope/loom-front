@@ -1,4 +1,4 @@
-import { JsonBody } from "./json-body";
+import { JsonBody } from "./json-body.js";
 
 /** One field that failed validation or a rule, with the server's message for it. */
 export class Violation {
