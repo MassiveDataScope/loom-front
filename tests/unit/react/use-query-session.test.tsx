@@ -27,33 +27,42 @@ class FakeQueryController implements QueryController {
   getState = () => this.state;
 }
 
-function setup() {
-  const sessions: Array<QuerySession<{ id: number; alive: boolean }> & { controller: FakeQueryController; listeners: Set<() => void> }> = [];
-  const factory = vi.fn(() => {
-    const controller = new FakeQueryController();
-    const resource = { id: sessions.length + 1, alive: true };
-    const session = { controller, listeners: controller.listeners, resource, dispose: vi.fn(() => void (resource.alive = false)) };
-    sessions.push(session);
-    return session;
-  });
+type ProbeSession = QuerySession<{ id: number; alive: boolean }> & {
+  controller: FakeQueryController;
+  listeners: Set<() => void>;
+};
 
-  function Probe() {
-    const { state, run, cancel, resource } = useQuerySession(factory);
-    return (
-      <div>
-        <output data-testid="state">{state.kind}</output>
-        <output data-testid="resource">{resource ? `${resource.id}:${String(resource.alive)}` : "none"}</output>
-        <button onClick={() => run("select 1", { maxRows: 3 })}>run</button>
-        <button onClick={cancel}>cancel</button>
-      </div>
-    );
+/** Renders what `useQuerySession` exposes over `factory`, with buttons to run and cancel. */
+function Probe({ factory }: { readonly factory: () => ProbeSession }) {
+  const { state, run, cancel, resource } = useQuerySession(factory);
+  return (
+    <div>
+      <output data-testid="state">{state.kind}</output>
+      <output data-testid="resource">{resource ? `${resource.id}:${String(resource.alive)}` : "none"}</output>
+      <button onClick={() => run("select 1", { maxRows: 3 })}>run</button>
+      <button onClick={cancel}>cancel</button>
+    </div>
+  );
+}
+
+/** A session factory that records every session it builds, and the probe bound to it. */
+class SessionFixture {
+  readonly sessions: ProbeSession[] = [];
+  readonly factory = vi.fn(() => this.createSession());
+  readonly Probe = () => <Probe factory={this.factory} />;
+
+  private createSession(): ProbeSession {
+    const controller = new FakeQueryController();
+    const resource = { id: this.sessions.length + 1, alive: true };
+    const session = { controller, listeners: controller.listeners, resource, dispose: vi.fn(() => void (resource.alive = false)) };
+    this.sessions.push(session);
+    return session;
   }
-  return { sessions, factory, Probe };
 }
 
 describe("useQuerySession", () => {
   it("creates the session on mount, never runs by itself, and disposes it on unmount", () => {
-    const { sessions, factory, Probe } = setup();
+    const { sessions, factory, Probe } = new SessionFixture();
     const view = render(<Probe />);
 
     expect(factory).toHaveBeenCalledTimes(1);
@@ -66,7 +75,7 @@ describe("useQuerySession", () => {
   });
 
   it("survives the StrictMode double mount with a live resource and no leaked session", () => {
-    const { sessions, Probe } = setup();
+    const { sessions, Probe } = new SessionFixture();
     const view = render(
       <StrictMode>
         <Probe />
@@ -85,7 +94,7 @@ describe("useQuerySession", () => {
   });
 
   it("drives the live controller and re-renders on its notifications", () => {
-    const { sessions, Probe } = setup();
+    const { sessions, Probe } = new SessionFixture();
     render(
       <StrictMode>
         <Probe />
@@ -143,7 +152,7 @@ describe("useQuerySession view.isCompletedFor", () => {
 
 describe("useQuerySession readiness (architecture review)", () => {
   it("is not ready on the first render and runs a query on mount once it is", () => {
-    const { sessions, factory } = setup();
+    const { sessions, factory } = new SessionFixture();
     const readiness: boolean[] = [];
     function RunOnMount() {
       const { isReady, run } = useQuerySession(factory);

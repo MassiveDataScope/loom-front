@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoomClient } from "../../../src/http";
-import { CSRF, TOKEN, clientWith, csrfSource, tokenSource } from "./client-doubles";
+import { CSRF, TOKEN, RecordingClient, csrfSource, tokenSource } from "./client-doubles";
 import type { Paths } from "./paths";
 
 /**
@@ -16,7 +16,7 @@ class BrowserRequest extends Request {
 }
 
 function relativeClient(baseUrl = "/api/v1") {
-  return clientWith({ baseUrl, tokenSource, csrf: { source: csrfSource } });
+  return new RecordingClient({ baseUrl, tokenSource, csrf: { source: csrfSource } });
 }
 
 describe("LoomClient with a relative baseUrl, as in a same-origin BFF", () => {

@@ -245,7 +245,7 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   {
     file: "tests/unit/grid/ResultsGrid.test.tsx",
     name: "filledBuffer",
-    motive: "composition",
+    motive: "pure",
     why: "a closed ResultBuffer holding a number of rows",
   },
   {
@@ -253,12 +253,6 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "failedWith",
     motive: "pure",
     why: "a failed execution with a client code",
-  },
-  {
-    file: "tests/unit/http/client-doubles.ts",
-    name: "clientWith",
-    motive: "composition",
-    why: "a LoomClient on the test base URL with a recording fetch",
   },
   {
     file: "tests/unit/http/cookie-csrf-token-source.test.ts",
@@ -288,19 +282,13 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     file: "tests/unit/http/loom-client-relative.test.ts",
     name: "relativeClient",
     motive: "composition",
-    why: "clientWith on a relative base URL with both credentials",
+    why: "a RecordingClient on a relative base URL with both credentials",
   },
   {
     file: "tests/unit/http/loom-client.test.ts",
     name: "recordingFetch",
     motive: "framework",
     why: "a Vitest mock fetch answering a fixed response (ported test, kept as is)",
-  },
-  {
-    file: "tests/unit/react/use-query-session.test.tsx",
-    name: "setup",
-    motive: "composition",
-    why: "composes the session factory and the probe component of each test",
   },
   {
     file: "tests/unit/ui/StatusSwatch.test.tsx",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, type TokenSource } from "../../../src/core";
 import { LoomClient } from "../../../src/http";
-import { CSRF, clientWith, csrfSource } from "./client-doubles";
+import { CSRF, RecordingClient, csrfSource } from "./client-doubles";
 import type { Paths } from "./paths";
 
 const noContent = () => new Response(null, { status: 204 });
@@ -15,14 +15,14 @@ async function failureOf(call: Promise<unknown>): Promise<ApiError> {
 describe("LoomClient hardening (security review)", () => {
   describe("a path parameter cannot climb out of its route (client-side path traversal)", () => {
     it.each([".", ".."])("refuses %j and sends nothing", async (id) => {
-      const { client, sent } = clientWith({ csrf: { source: csrfSource } }, noContent);
+      const { client, sent } = new RecordingClient({ csrf: { source: csrfSource } }, noContent);
       const failure = await failureOf(client.api.DELETE("/queries/{id}", { params: { path: { id } } }));
       expect(failure.code).toBe("invalid_path_parameter");
       expect(sent()).toEqual([]);
     });
 
     it.each(["q-1", "a.b", "..x", "a/../b", "%2e%2e", ".%2E"])("encodes and sends %j inside its own segment", async (id) => {
-      const { client, sent } = clientWith({}, noContent);
+      const { client, sent } = new RecordingClient({}, noContent);
       await client.api.DELETE("/queries/{id}", { params: { path: { id } } });
       expect(new URL(sent()[0]?.url ?? "").pathname).toBe(`/api/v1/queries/${encodeURIComponent(id)}`);
     });
@@ -32,7 +32,7 @@ describe("LoomClient hardening (security review)", () => {
     it.each([{ "%2e%2e/%2e%2e/admin/users/7?": "" }, { "..\\..\\admin": "" }, { a: 1 }])(
       "refuses the object %j and sends nothing",
       async (value) => {
-        const { client, sent } = clientWith({ csrf: { source: csrfSource } }, noContent);
+        const { client, sent } = new RecordingClient({ csrf: { source: csrfSource } }, noContent);
         const id = value as unknown as string;
         const failure = await failureOf(client.api.DELETE("/queries/{id}", { params: { path: { id } } }));
         expect(failure.code).toBe("invalid_path_parameter");
@@ -41,7 +41,7 @@ describe("LoomClient hardening (security review)", () => {
     );
 
     it("still sends a numeric parameter", async () => {
-      const { client, sent } = clientWith({}, noContent);
+      const { client, sent } = new RecordingClient({}, noContent);
       const id = 7 as unknown as string;
       await client.api.DELETE("/queries/{id}", { params: { path: { id } } });
       expect(new URL(sent()[0]?.url ?? "").pathname).toBe("/api/v1/queries/7");
@@ -54,7 +54,7 @@ describe("LoomClient hardening (security review)", () => {
         throw new Error(`cookie ${CSRF} unreadable`);
       },
     };
-    const { client, sent } = clientWith({ csrf: { source } });
+    const { client, sent } = new RecordingClient({ csrf: { source } });
     const failure = await failureOf(client.api.POST("/tables", { body: { name: "x" } }));
     expect(failure.code).toBe("credentials_unavailable");
     expect(failure.cause).toBeUndefined();
@@ -63,7 +63,7 @@ describe("LoomClient hardening (security review)", () => {
   });
 
   it("keeps the default CSRF header when headerName is passed as undefined (final review F4)", async () => {
-    const { client, sent } = clientWith({ csrf: { source: csrfSource, headerName: undefined } });
+    const { client, sent } = new RecordingClient({ csrf: { source: csrfSource, headerName: undefined } });
     await client.api.POST("/tables", { body: { name: "x" } });
     expect(sent()[0]?.headers.get("x-csrf-token")).toBe(CSRF);
     expect(sent()[0]?.headers.has("undefined")).toBe(false);
@@ -72,14 +72,14 @@ describe("LoomClient hardening (security review)", () => {
   it.each(["Authorization", "X-CSRF-Token"])(
     "refuses to follow a redirect when the caller set %s itself (final review F7)",
     async (header) => {
-      const { client, sent } = clientWith();
+      const { client, sent } = new RecordingClient();
       await client.api.GET("/tables", { headers: { [header]: "caller-value" } });
       expect(sent()[0]?.redirect).toBe("error");
     },
   );
 
   it("refuses to follow a redirect when only the CSRF token is attached", async () => {
-    const { client, sent } = clientWith({ csrf: { source: csrfSource } });
+    const { client, sent } = new RecordingClient({ csrf: { source: csrfSource } });
     await client.api.POST("/tables", { body: { name: "x" } });
     expect(sent()[0]?.headers.get("x-csrf-token")).toBe(CSRF);
     expect(sent()[0]?.redirect).toBe("error");
@@ -102,7 +102,7 @@ describe("LoomClient hardening (security review)", () => {
   describe("a malformed credential is never set as a header", () => {
     it.each(["has space", "line\nbreak", "nul\u0000", "ü"])("refuses the bearer token %j", async (token) => {
       const tokenSource: TokenSource = { loadToken: async () => token };
-      const { client, sent } = clientWith({ tokenSource });
+      const { client, sent } = new RecordingClient({ tokenSource });
       const failure = await failureOf(client.api.GET("/tables"));
       expect(failure.code).toBe("credentials_unavailable");
       expect(failure.message).not.toContain(token);
@@ -111,13 +111,13 @@ describe("LoomClient hardening (security review)", () => {
 
     it("accepts the RFC 6750 b64token alphabet", async () => {
       const token = "aZ09-._~+/abc==";
-      const { client, sent } = clientWith({ tokenSource: { loadToken: async () => token } });
+      const { client, sent } = new RecordingClient({ tokenSource: { loadToken: async () => token } });
       await client.api.GET("/tables");
       expect(sent()[0]?.headers.get("authorization")).toBe(`Bearer ${token}`);
     });
 
     it.each(["has space", "line\r\nbreak"])("refuses the CSRF token %j", async (token) => {
-      const { client, sent } = clientWith({ csrf: { source: { loadCsrfToken: () => token } } });
+      const { client, sent } = new RecordingClient({ csrf: { source: { loadCsrfToken: () => token } } });
       const failure = await failureOf(client.api.POST("/tables", { body: { name: "x" } }));
       expect(failure.code).toBe("credentials_unavailable");
       expect(sent()).toEqual([]);

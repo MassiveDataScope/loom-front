@@ -18,12 +18,12 @@ export class HttpErrorResponse {
 
   /** Never throws: an unreadable, oversized or non-JSON body still gives an `ApiError` for the status. */
   async toApiError(): Promise<ApiError> {
-    return ApiError.fromLoomBody(this.response.status, await this.json(), this.retryAfterSeconds());
+    return ApiError.fromLoomBody(this.response.status, await this.readJson(), this.retryAfterSeconds());
   }
 
-  private async json(): Promise<unknown> {
+  private async readJson(): Promise<unknown> {
     try {
-      const text = await this.cappedText();
+      const text = await this.readCappedText();
       return text === undefined ? undefined : JSON.parse(text);
     } catch {
       return undefined;
@@ -31,7 +31,7 @@ export class HttpErrorResponse {
   }
 
   /** The body as text, or `undefined` once it passes `MAX_ERROR_BODY_BYTES`; the rest is never downloaded. */
-  private async cappedText(): Promise<string | undefined> {
+  private async readCappedText(): Promise<string | undefined> {
     if (!this.response.body) return "";
     const reader = this.response.body.getReader();
     const decoder = new TextDecoder();
