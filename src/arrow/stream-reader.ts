@@ -1,4 +1,5 @@
 import { RecordBatchReader, type RecordBatch, type Schema } from "apache-arrow";
+import { ApiError } from "../core/index.js";
 
 export const DEFAULT_MAX_RECEIVED_BYTES = 64 * 1024 * 1024;
 
@@ -7,16 +8,23 @@ export interface ArrowStreamReaderOptions {
   readonly signal?: AbortSignal;
 }
 
-export class ArrowStreamLimitError extends Error {
+/** The stream passed `maxReceivedBytes`; an `ApiError` with code `client_limit_exceeded`. */
+export class ArrowStreamLimitError extends ApiError {
   constructor(readonly maxReceivedBytes: number) {
-    super(`Arrow stream exceeded the ${maxReceivedBytes} byte limit`);
+    super({
+      status: 0,
+      code: "client_limit_exceeded",
+      message: `Arrow stream exceeded the ${maxReceivedBytes} byte limit`,
+      isRetryable: false,
+    });
     this.name = "ArrowStreamLimitError";
   }
 }
 
-export class ArrowStreamTruncatedError extends Error {
+/** The stream ended without its end-of-stream marker; an `ApiError` with code `stream_incomplete`. */
+export class ArrowStreamTruncatedError extends ApiError {
   constructor() {
-    super("Arrow IPC stream ended without an end-of-stream marker");
+    super({ status: 0, code: "stream_incomplete", message: "Arrow IPC stream ended without an end-of-stream marker", isRetryable: false });
     this.name = "ArrowStreamTruncatedError";
   }
 }
@@ -82,7 +90,7 @@ export class ArrowStreamReader {
     const reader = response.body.getReader();
     let receivedBytes = 0;
     let finished = false;
-    let tail = new Uint8Array(0);
+    let tail: Uint8Array = new Uint8Array(0);
     const cancelOnAbort = () => {
       void reader.cancel();
     };
@@ -104,10 +112,7 @@ export class ArrowStreamReader {
           await reader.cancel("Arrow stream byte limit exceeded");
           throw new ArrowStreamLimitError(maxReceivedBytes);
         }
-        const combined = new Uint8Array(tail.byteLength + value.byteLength);
-        combined.set(tail);
-        combined.set(value, tail.byteLength);
-        tail = combined.slice(-END_MARKER_LENGTH);
+        tail = ArrowStreamReader.lastBytes(tail, value);
         yield value;
       }
     } finally {
@@ -118,11 +123,17 @@ export class ArrowStreamReader {
     }
   }
 
+  /** The last `END_MARKER_LENGTH` bytes of `tail` followed by `chunk`, copying only those bytes. */
+  private static lastBytes(tail: Uint8Array, chunk: Uint8Array): Uint8Array {
+    if (chunk.byteLength >= END_MARKER_LENGTH) return chunk.slice(-END_MARKER_LENGTH);
+    const joined = new Uint8Array(tail.byteLength + chunk.byteLength);
+    joined.set(tail);
+    joined.set(chunk, tail.byteLength);
+    return joined.slice(-END_MARKER_LENGTH);
+  }
+
   private static hasEndMarker(tail: Uint8Array): boolean {
-    return (
-      tail.length >= END_MARKER_LENGTH &&
-      tail.slice(-END_MARKER_LENGTH).every((byte, index) => byte === (index < 4 ? 0xff : 0))
-    );
+    return tail.length === END_MARKER_LENGTH && tail.every((byte, index) => byte === (index < 4 ? 0xff : 0));
   }
 
   private static abortError(): DOMException {

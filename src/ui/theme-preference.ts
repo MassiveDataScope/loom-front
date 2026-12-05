@@ -1,12 +1,13 @@
-import type { PreferenceStore } from "./preference-store.js";
+import type { InlineReadablePreferenceStore, PreferenceStore } from "./preference-store.js";
 
 export const THEMES = ["light", "dark", "system"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const DEFAULT_THEME_STORAGE_KEY = "loom.theme";
 
-/** Characters that could end an inline script or a JS string early once a key is inlined in HTML. */
-const SCRIPT_UNSAFE = /[<>\u2028\u2029]/g;
+const THEME_ATTRIBUTE = "data-theme";
+/** The themes pinned on the document; `system` is the absence of the attribute. */
+const PINNED_THEMES = THEMES.filter((theme) => theme !== "system");
 
 /** The user's light, dark or system choice: kept in a `PreferenceStore`, shown through `data-theme`. */
 export class ThemePreference {
@@ -23,25 +24,28 @@ export class ThemePreference {
 
   /** Applies a theme to `root` and remembers it; `system` defers to the OS preference. */
   apply(theme: Theme, root: HTMLElement = document.documentElement): void {
-    if (theme === "system") root.removeAttribute("data-theme");
-    else root.setAttribute("data-theme", theme);
+    if (theme === "system") root.removeAttribute(THEME_ATTRIBUTE);
+    else root.setAttribute(THEME_ATTRIBUTE, theme);
     this.store.save(this.storageKey, theme);
   }
 
   /**
    * Code for an inline `<script>` in `<head>`, before any stylesheet paints, so an explicit choice never flashes
-   * the other theme. It reads `localStorage` itself, so it matches `LocalStoragePreferenceStore` only.
-   * Constant for a given key: under a strict CSP, allow it by its hash rather than with `unsafe-inline`.
+   * the other theme; `null` when the store cannot be read from an inline script. Constant for a given key:
+   * under a strict CSP, allow it by its hash rather than with `unsafe-inline`.
    */
-  bootstrapSnippet(): string {
-    const key = JSON.stringify(this.storageKey).replace(
-      SCRIPT_UNSAFE,
-      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
-    );
-    return `try{var t=localStorage.getItem(${key});if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}`;
+  bootstrapSnippet(): string | null {
+    if (!this.isInlineReadable(this.store)) return null;
+    const read = this.store.inlineReadExpression(this.storageKey);
+    const pinned = PINNED_THEMES.map((theme) => `t===${JSON.stringify(theme)}`).join("||");
+    return `try{var t=${read};if(${pinned})document.documentElement.setAttribute("${THEME_ATTRIBUTE}",t);}catch(e){}`;
   }
 
   private isTheme(value: string | null): value is Theme {
     return (THEMES as readonly (string | null)[]).includes(value);
+  }
+
+  private isInlineReadable(store: PreferenceStore): store is InlineReadablePreferenceStore {
+    return typeof (store as Partial<InlineReadablePreferenceStore>).inlineReadExpression === "function";
   }
 }

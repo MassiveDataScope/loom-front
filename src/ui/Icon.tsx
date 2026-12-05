@@ -1,4 +1,5 @@
 import styles from "./Icon.module.css";
+import { classNames } from "./class-names.js";
 
 /** Stroke paths on a 16 × 16 box. One visual weight for the whole product; add a glyph here, never an icon library. */
 const PATHS = {
@@ -43,7 +44,7 @@ export interface IconProps {
 /** Always decorative: the control that holds it carries the accessible name. */
 export function Icon({ name, className }: IconProps) {
   return (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" className={[styles.icon, className].filter(Boolean).join(" ")}>
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" className={classNames(styles.icon, className)}>
       <path d={PATHS[name]} />
     </svg>
   );

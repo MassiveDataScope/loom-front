@@ -239,12 +239,24 @@ describe("design tokens", () => {
 describe("neutral tokens", () => {
   const tokens = readFileSync(join(SRC, "ui", "tokens.css"), "utf8");
 
-  it.each(["bg", "surface", "surface-raised", "surface-sunken", "surface-hover", "text", "text-muted", "border", "border-strong"])(
+  /** The chrome: every colour between the Surfaces heading and the Accent heading of tokens.css. */
+  const chrome = tokens.slice(tokens.indexOf("── Surfaces"), tokens.indexOf("── Accent"));
+  /** Tinted on purpose: a selected row and the soft accent fill must read as selection and accent. */
+  const TINTED = new Set(["selection", "accent-surface"]);
+  const chromeGreys = [...chrome.matchAll(/--nt-color-([a-z-]+):\s*light-dark\(#([0-9a-f]{6}),\s*#([0-9a-f]{6})\)/g)].filter(
+    (match) => !TINTED.has(match[1] ?? ""),
+  );
+
+  it("finds every chrome colour of the surfaces, text and border sections", () => {
+    expect(chromeGreys.map((match) => match[1])).toEqual(
+      expect.arrayContaining(["bg", "surface", "text", "text-subtle", "null", "border-subtle", "row-alt", "indicator"]),
+    );
+  });
+
+  it.each(chromeGreys.map((match) => [match[1], match[2], match[3]]))(
     "draws --nt-color-%s in pure grey: the chrome carries no product's tint",
-    (name) => {
-      const match = tokens.match(new RegExp(`--nt-color-${name}:\\s*light-dark\\(#([0-9a-f]{6}),\\s*#([0-9a-f]{6})\\)`));
-      expect(match, name).not.toBeNull();
-      for (const hex of [match?.[1] ?? "", match?.[2] ?? ""]) {
+    (name, light, dark) => {
+      for (const hex of [light ?? "", dark ?? ""]) {
         expect(new Set([hex.slice(0, 2), hex.slice(2, 4), hex.slice(4, 6)]).size, `${name} #${hex}`).toBe(1);
       }
     },

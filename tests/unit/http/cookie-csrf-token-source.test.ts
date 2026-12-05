@@ -1,38 +1,56 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CookieCsrfTokenSource } from "../../../src/http";
 
-function clearCookies(): void {
-  for (const cookie of document.cookie.split(";")) {
-    const name = cookie.split("=")[0]?.trim();
-    if (name) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
-  }
+const NAME = "__Host-loom-csrf";
+
+/** jsdom refuses `__Host-` cookies on its http page: the cookie string the browser would expose is stubbed. */
+function withCookies(cookies: string): void {
+  vi.spyOn(document, "cookie", "get").mockReturnValue(cookies);
 }
 
-describe("CookieCsrfTokenSource", () => {
-  afterEach(clearCookies);
+afterEach(() => vi.restoreAllMocks());
 
+describe("CookieCsrfTokenSource", () => {
   it("reads the default cookie the BFF emits", () => {
-    document.cookie = "loom-csrf=abc123; path=/";
-    expect(new CookieCsrfTokenSource("loom-csrf").loadCsrfToken()).toBe("abc123");
+    withCookies(`theme=dark; ${NAME}=abc123`);
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBe("abc123");
   });
 
   it("matches the cookie name exactly, not by prefix", () => {
-    document.cookie = "loom-csrf-old=stale; path=/";
-    document.cookie = "xloom-csrf=other; path=/";
-    expect(new CookieCsrfTokenSource("loom-csrf").loadCsrfToken()).toBeNull();
+    withCookies(`${NAME}-old=stale; x${NAME}=other`);
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBeNull();
   });
 
   it("decodes the value", () => {
-    document.cookie = `loom-csrf=${encodeURIComponent("a b/c=")}; path=/`;
-    expect(new CookieCsrfTokenSource("loom-csrf").loadCsrfToken()).toBe("a b/c=");
+    withCookies(`${NAME}=${encodeURIComponent("a b/c=")}`);
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBe("a b/c=");
   });
 
-  it("answers null when the cookie is missing", () => {
-    expect(new CookieCsrfTokenSource("loom-csrf").loadCsrfToken()).toBeNull();
+  it("answers null when the cookie is missing or cannot be decoded", () => {
+    withCookies("theme=dark");
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBeNull();
+    withCookies(`${NAME}=%E0%A4%A`);
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBeNull();
+  });
+
+  it("ignores a cookie whose name only matches after trimming Unicode spaces, which a sibling subdomain can plant", () => {
+    withCookies(`\u2000${NAME}=planted`);
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBeNull();
+    withCookies(`\u00a0${NAME}=planted; ${NAME}=real`);
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBe("real");
+  });
+
+  it("answers null when two cookies share the name: a tossed cookie may shadow the real one", () => {
+    withCookies(`${NAME}=planted; ${NAME}=real`);
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBeNull();
+  });
+
+  it.each(["loom-csrf", "__Secure-loom-csrf", "__host-loom-csrf", "__Host-"])("refuses the unprotected name %j", (name) => {
+    expect(() => new CookieCsrfTokenSource(name)).toThrow(TypeError);
   });
 
   it("defaults to the __Host- prefixed name", () => {
-    expect(new CookieCsrfTokenSource().cookieName).toBe("__Host-loom-csrf");
+    expect(new CookieCsrfTokenSource().cookieName).toBe(NAME);
   });
 });

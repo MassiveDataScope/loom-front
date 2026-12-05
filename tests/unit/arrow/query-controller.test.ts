@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { tableFromArrays, type RecordBatch, type Schema } from "apache-arrow";
-import { ArrowQueryController, type ArrowQueryTransport, type BatchSink, type QueryStatus } from "../../../src/arrow";
+import type { RecordBatch, Schema } from "apache-arrow";
+import {
+  ArrowQueryController,
+  ArrowStreamLimitError,
+  ArrowStreamTruncatedError,
+  type ArrowQueryTransport,
+  type BatchSink,
+  type QueryStatus,
+} from "../../../src/arrow";
 import { ApiError } from "../../../src/core";
-import { mulberry32 } from "../../support/test-vectors";
+import { mulberry32, recordBatchOf } from "../../support/test-vectors";
 
 function batch(tag: number): RecordBatch {
-  const result = tableFromArrays({ id: new BigInt64Array([BigInt(tag)]) }).batches[0];
-  if (!result) throw new Error("fixture has no batch");
-  return result;
+  return recordBatchOf({ id: new BigInt64Array([BigInt(tag)]) });
 }
 
 const SCHEMA: Schema = batch(0).schema;
@@ -148,16 +153,16 @@ describe("QueryController", () => {
   });
 
   it.each([
-    ["ArrowStreamTruncatedError", "stream_incomplete"],
-    ["ArrowStreamLimitError", "client_limit_exceeded"],
-    ["SomethingElse", "stream_error"],
-  ])("never reports success when the stream breaks with %s", async (name, code) => {
+    ["ArrowStreamTruncatedError", () => new ArrowStreamTruncatedError(), "stream_incomplete"],
+    ["ArrowStreamLimitError", () => new ArrowStreamLimitError(8), "client_limit_exceeded"],
+    ["SomethingElse", () => named("SomethingElse"), "stream_error"],
+  ])("never reports success when the stream breaks with %s", async (_name, breakage, code) => {
     const h = harness();
     h.controller.run("select 1");
     h.starts[0]?.resolve();
     await flush();
     h.streams[0]?.emit(batch(1));
-    h.streams[0]?.fail(named(name));
+    h.streams[0]?.fail(breakage());
     await flush();
 
     expect(h.controller.getState()).toMatchObject({ kind: "failed", queryId: "q-1", error: { code } });
@@ -382,5 +387,51 @@ describe("QueryController", () => {
     expect(h.transport.cancel).toHaveBeenCalledWith("q-1");
     h.controller.run("select 2");
     expect(h.transport.start).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("QueryController between a resolved start and the stream (architecture review)", () => {
+  /** Runs `act` `hops` microtasks after the first start resolves, so some value of `hops` lands in any gap. */
+  function afterStartResolves(h: ReturnType<typeof harness>, hops: number, act: () => void): void {
+    let chain = Promise.resolve();
+    for (let hop = 0; hop < hops; hop++) chain = chain.then(() => undefined);
+    void chain.then(act);
+    h.starts[0]?.resolve();
+  }
+
+  function trackedStates(h: ReturnType<typeof harness>): string[] {
+    const states: string[] = [];
+    h.controller.subscribe(() => {
+      const state = h.controller.getState();
+      states.push(`${state.kind}:${"generation" in state ? state.generation : 0}`);
+    });
+    return states;
+  }
+
+  it.each([1, 2, 3, 4, 5, 6])("a new run %i microtasks later never sees the old run reopen the sink", async (hops) => {
+    const h = harness();
+    const states = trackedStates(h);
+    h.controller.run("first");
+    await flush();
+    afterStartResolves(h, hops, () => h.controller.run("second"));
+    await flush();
+
+    expect(h.sink.events).toEqual([]);
+    const fromSecond = states.slice(states.indexOf("starting:2"));
+    expect(fromSecond.filter((entry) => entry.endsWith(":1"))).toEqual([]);
+    expect(h.controller.getState()).toMatchObject({ kind: "starting", generation: 2 });
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])("a cancel %i microtasks later is never overwritten by streaming", async (hops) => {
+    const h = harness();
+    const states = trackedStates(h);
+    h.controller.run("first");
+    await flush();
+    afterStartResolves(h, hops, () => h.controller.cancel());
+    await flush();
+
+    const fromCancel = states.slice(states.indexOf("cancelling:1"));
+    expect(fromCancel).not.toContain("streaming:1");
+    expect(h.controller.getState().kind).toBe("cancelled");
   });
 });

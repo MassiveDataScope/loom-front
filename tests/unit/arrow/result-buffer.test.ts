@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { Dictionary, Int32, Utf8, makeData, makeVector, tableFromArrays, vectorFromArray, RecordBatch, Struct, Field, Schema } from "apache-arrow";
+import { Dictionary, Int32, Utf8, makeData, makeVector, vectorFromArray, RecordBatch, Struct, Field, Schema } from "apache-arrow";
 import { ResultBuffer } from "../../../src/arrow";
+import { recordBatchOf } from "../../support/test-vectors";
 
 function batchOf(ids: bigint[]): RecordBatch {
-  const batch = tableFromArrays({ id: new BigInt64Array(ids) }).batches[0];
-  if (!batch) throw new Error("fixture has no batch");
-  return batch;
+  return recordBatchOf({ id: new BigInt64Array(ids) });
 }
 
 describe("ResultBuffer", () => {

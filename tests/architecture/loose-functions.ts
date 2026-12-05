@@ -18,14 +18,28 @@ export interface AllowedLooseFunction {
  */
 export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   {
+    file: "src/arrow/cell-formatter.ts",
+    name: "NULL_CELL.fullText",
+    motive: "pure",
+    why: "the CellValue contract's fullText of the one shared NULL cell: returns a constant",
+  },
+  {
     file: "src/grid/ResultsGrid.tsx",
     name: "keepMounted",
     motive: "framework",
     why: "builds the rangeExtractor callback @tanstack/react-virtual asks for",
   },
   { file: "src/grid/ResultsGrid.tsx", name: "clamp", motive: "pure", why: "bounds a number between two others" },
-  { file: "src/ui/Tabs.tsx", name: "tabDomId", motive: "pure", why: "the DOM id of a tab, from its id" },
-  { file: "src/ui/Tabs.tsx", name: "panelDomId", motive: "pure", why: "the DOM id of a tab panel, from its tab id" },
+  {
+    file: "src/grid/ResultsGrid.tsx",
+    name: "shownStatus",
+    motive: "pure",
+    why: "the notice a host status and a buffer completeness call for; both are plain data",
+  },
+  { file: "src/grid/GridStatus.tsx", name: "isNotice", motive: "pure", why: "type guard over a status kind string" },
+  { file: "src/ui/class-names.ts", name: "classNames", motive: "pure", why: "joins class name strings, skipping empty ones" },
+  { file: "src/ui/Tabs.tsx", name: "tabDomId", motive: "pure", why: "the DOM id of a tab, from its list prefix and id" },
+  { file: "src/ui/Tabs.tsx", name: "panelDomId", motive: "pure", why: "the DOM id of a tab panel, from its list prefix and tab id" },
 ];
 
 export interface ModuleFunction {
@@ -49,7 +63,10 @@ export class ModuleFunctionScanner {
     );
   }
 
-  /** Module-level function declarations and `const name = () => …` / `function` expressions in one file. */
+  /**
+   * Module-level function declarations, `const name = () => …` / `function` expressions, functions held by a
+   * module-level object literal, and an anonymous default export, in one file.
+   */
   functionsIn(file: string, text: string): ModuleFunction[] {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
     return source.statements.flatMap((statement) =>
@@ -59,10 +76,25 @@ export class ModuleFunctionScanner {
 
   private namesOf(statement: ts.Statement): string[] {
     if (ts.isFunctionDeclaration(statement)) return statement.name ? [statement.name.text] : ["default"];
+    if (ts.isExportAssignment(statement)) return this.isFunction(statement.expression) ? ["default"] : [];
     if (!ts.isVariableStatement(statement)) return [];
-    return statement.declarationList.declarations
-      .filter((declaration) => declaration.initializer !== undefined && this.isFunction(declaration.initializer))
-      .map((declaration) => declaration.name.getText());
+    return statement.declarationList.declarations.flatMap((declaration) => {
+      const name = declaration.name.getText();
+      const initializer = declaration.initializer;
+      if (initializer === undefined) return [];
+      if (this.isFunction(initializer)) return [name];
+      if (ts.isObjectLiteralExpression(initializer)) return this.functionsInObject(name, initializer);
+      return [];
+    });
+  }
+
+  /** Functions a module-level object literal holds: `{ f: () => … }` and `{ f() {} }`, named `object.f`. */
+  private functionsInObject(object: string, literal: ts.ObjectLiteralExpression): string[] {
+    return literal.properties.flatMap((property) => {
+      const isFunction =
+        ts.isMethodDeclaration(property) || (ts.isPropertyAssignment(property) && this.isFunction(property.initializer));
+      return isFunction && property.name ? [`${object}.${property.name.getText()}`] : [];
+    });
   }
 
   private isFunction(node: ts.Expression): boolean {

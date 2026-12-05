@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import styles from "./Panel.module.css";
+import { classNames } from "./class-names.js";
 
 export interface PanelProps {
   readonly title: string;
@@ -14,7 +15,7 @@ export interface PanelProps {
 export function Panel({ title, actions, children, className, flush = false }: PanelProps) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} data-flush={flush || undefined} className={[styles.panel, className].filter(Boolean).join(" ")}>
+    <section aria-labelledby={headingId} data-flush={flush || undefined} className={classNames(styles.panel, className)}>
       <header className={styles.header}>
         <h2 id={headingId} className={styles.title}>
           {title}

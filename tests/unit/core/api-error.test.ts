@@ -120,11 +120,47 @@ describe("ApiError other constructors", () => {
   });
 
   it("passes an ApiError through and wraps anything else with the fallback code", () => {
-    const original = ApiError.fromClientFailure("x", "y");
-    expect(ApiError.from(original, "fallback")).toBe(original);
+    const original = ApiError.fromClientFailure("over_budget", "y");
+    expect(ApiError.from(original, "stream_error")).toBe(original);
 
     const wrapped = ApiError.from(new Error("boom"), "query_failed");
     expect(wrapped).toMatchObject({ status: 0, code: "query_failed", message: "boom", isRetryable: false });
     expect(ApiError.from("text", "query_failed")).toMatchObject({ code: "query_failed", message: "Unexpected failure" });
+  });
+});
+
+describe("ApiError bounds on untrusted responses (security review)", () => {
+  it.each(["1.5", "1e3", "0x10", " ", "-1", "+5"])("ignores the malformed Retry-After %j", async (header) => {
+    const response = new Response(null, { status: 503, headers: { "Retry-After": header } });
+    expect((await ApiError.fromResponse(response)).retryAfterSeconds).toBeUndefined();
+  });
+
+  it("caps Retry-After at one day, in seconds or as a date", async () => {
+    const now = Date.parse("2026-01-01T00:00:00Z");
+    const seconds = new Response(null, { status: 503, headers: { "Retry-After": "99999999999" } });
+    const date = new Response(null, { status: 503, headers: { "Retry-After": "Fri, 01 Jan 2100 00:00:00 GMT" } });
+    expect((await ApiError.fromResponse(seconds, now)).retryAfterSeconds).toBe(86_400);
+    expect((await ApiError.fromResponse(date, now)).retryAfterSeconds).toBe(86_400);
+  });
+
+  it("stops reading an oversized error body and keeps only what the status says", async () => {
+    let pulled = 0;
+    const chunk = new TextEncoder().encode(" ".repeat(16 * 1024));
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    const failure = await ApiError.fromResponse(new Response(endless, { status: 500 }));
+    expect(failure).toMatchObject({ status: 500, code: "http_500" });
+    expect(pulled).toBeLessThan(16);
+  });
+
+  it("reads no inherited key and copies no prototype key into the extra fields", async () => {
+    const body = '{"detail":{"code":"x","message":"m","__proto__":{"polluted":true},"constructor":1,"query_id":"q"}}';
+    const failure = await ApiError.fromResponse(new Response(body, { status: 400 }));
+    expect(Object.keys(failure.fields)).toEqual(["query_id"]);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });

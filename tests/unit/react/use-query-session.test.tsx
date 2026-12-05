@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { QueryController, QueryExecution } from "../../../src/arrow";
@@ -99,7 +99,7 @@ describe("useQuerySession", () => {
   });
 });
 
-describe("useQuerySession view.isSettled", () => {
+describe("useQuerySession view.isCompletedFor", () => {
   function settledProbe(state: QueryExecution) {
     const controller: QueryController = {
       run: vi.fn(() => 1),
@@ -112,7 +112,7 @@ describe("useQuerySession view.isSettled", () => {
 
     function Probe({ generation }: { readonly generation: number | null }) {
       const view = useQuerySession(factory);
-      return <output data-testid="settled">{String(view.isSettled(generation))}</output>;
+      return <output data-testid="settled">{String(view.isCompletedFor(generation))}</output>;
     }
     return Probe;
   }
@@ -135,5 +135,25 @@ describe("useQuerySession view.isSettled", () => {
     const Probe = settledProbe({ kind: "streaming", generation: 1, queryId: "q-1" });
     render(<Probe generation={1} />);
     expect(screen.getByTestId("settled").textContent).toBe("false");
+  });
+});
+
+describe("useQuerySession readiness (architecture review)", () => {
+  it("is not ready on the first render and runs a query on mount once it is", () => {
+    const { sessions, factory } = setup();
+    const readiness: boolean[] = [];
+    function RunOnMount() {
+      const { isReady, run } = useQuerySession(factory);
+      readiness.push(isReady);
+      useEffect(() => {
+        if (isReady) run("select 1");
+      }, [isReady, run]);
+      return null;
+    }
+    render(<RunOnMount />);
+
+    expect(readiness[0]).toBe(false);
+    expect(readiness.at(-1)).toBe(true);
+    expect(sessions[0]?.controller.run).toHaveBeenCalledTimes(1);
   });
 });

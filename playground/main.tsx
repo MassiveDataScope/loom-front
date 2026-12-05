@@ -63,8 +63,8 @@ function Playground() {
       <GridDemo />
 
       <Panel title="Tabs">
-        <Tabs label="Table sections" tabs={TABS} selected={tab} onSelect={setTab} />
-        <TabPanel tab={tab}>
+        <Tabs idPrefix="sections" label="Table sections" tabs={TABS} selected={tab} onSelect={setTab} />
+        <TabPanel idPrefix="sections" tab={tab}>
           <p>Content of the {tab} tab.</p>
         </TabPanel>
       </Panel>

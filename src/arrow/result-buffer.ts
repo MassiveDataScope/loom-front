@@ -1,10 +1,16 @@
-import type { Data, RecordBatch, Schema } from "apache-arrow";
+import type { Data, RecordBatch, Schema, Vector } from "apache-arrow";
 import { CellFormatter, type CellValue } from "./cell-formatter.js";
 
 export const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024;
 
 export const COMPLETENESS = ["idle", "open", "complete", "incomplete", "over_budget"] as const;
 export type Completeness = (typeof COMPLETENESS)[number];
+
+/** How a result ended, as its producer tells the sink. */
+export type SinkCloseReason = Extract<Completeness, "complete" | "incomplete">;
+
+export const PUSH_RESULTS = ["ok", "over_budget"] as const;
+export type PushResult = (typeof PUSH_RESULTS)[number];
 
 export interface BufferSnapshot {
   readonly revision: number;
@@ -16,8 +22,8 @@ export interface BufferSnapshot {
 export interface BatchSink {
   /** Starts a new result, releasing whatever the previous one retained. */
   open(schema: Schema): void;
-  push(batch: RecordBatch): "ok" | "over_budget";
-  close(reason: "complete" | "incomplete"): void;
+  push(batch: RecordBatch): PushResult;
+  close(reason: SinkCloseReason): void;
   /** Discards the current result, so rows of a previous query never sit under a new one. */
   reset(): void;
 }
@@ -37,11 +43,13 @@ export class ResultBuffer implements BatchSink {
   private readonly listeners = new Set<() => void>();
   private readonly counted = new Set<ArrayBufferLike>();
   private batches: RecordBatch[] = [];
+  /** Column vectors per batch, built on first read: `getChildAt` allocates a new `Vector` on every call. */
+  private columnVectors: (Vector | undefined)[][] = [];
   private offsets: number[] = [];
   private currentSchema: Schema | null = null;
   private rowCount = 0;
   private retained = 0;
-  private disposed = false;
+  private isDisposed = false;
   private snapshot: BufferSnapshot = { revision: 0, rowCount: 0, completeness: "idle" };
 
   /** @throws RangeError when `budgetBytes` is not a non-negative safe integer. */
@@ -65,14 +73,14 @@ export class ResultBuffer implements BatchSink {
   }
 
   open(schema: Schema): void {
-    if (this.disposed) return;
+    if (this.isDisposed) return;
     this.release();
     this.currentSchema = schema;
     this.publish("open");
   }
 
-  push(batch: RecordBatch): "ok" | "over_budget" {
-    if (this.disposed || this.snapshot.completeness !== "open") {
+  push(batch: RecordBatch): PushResult {
+    if (this.isDisposed || this.snapshot.completeness !== "open") {
       return this.snapshot.completeness === "over_budget" ? "over_budget" : "ok";
     }
     const incoming = new Set<ArrayBufferLike>();
@@ -92,20 +100,19 @@ export class ResultBuffer implements BatchSink {
     return "ok";
   }
 
-  close(reason: "complete" | "incomplete"): void {
-    if (this.disposed || this.snapshot.completeness !== "open") return;
+  close(reason: SinkCloseReason): void {
+    if (this.isDisposed || this.snapshot.completeness !== "open") return;
     this.publish(reason);
   }
 
   reset(): void {
-    if (this.disposed || this.snapshot.completeness === "idle") return;
+    if (this.isDisposed || this.snapshot.completeness === "idle") return;
     this.release();
-    this.currentSchema = null;
     this.publish("idle");
   }
 
   subscribe(listener: () => void): () => void {
-    if (this.disposed) return () => undefined;
+    if (this.isDisposed) return () => undefined;
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
@@ -119,24 +126,30 @@ export class ResultBuffer implements BatchSink {
   cell(row: number, column: number): CellValue {
     if (!Number.isInteger(row) || row < 0 || row >= this.rowCount) throw new RangeError(`row ${row} is out of range`);
     const index = this.batchIndexOf(row);
-    const vector = this.batches[index]?.getChildAt(column);
+    const vector = this.columnVector(index, column);
     if (!vector) throw new RangeError(`column ${column} is out of range`);
     return this.formatter.format(vector, row - (this.offsets[index] ?? 0));
   }
 
   /** Final: releases everything and turns every later call into a no-op. */
   dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    this.release();
-    this.currentSchema = null;
+    if (this.isDisposed) return;
+    this.isDisposed = true;
     this.listeners.clear();
-    this.snapshot = { revision: this.snapshot.revision + 1, rowCount: 0, completeness: "idle" };
+    this.release();
+    this.publish("idle");
+  }
+
+  private columnVector(batchIndex: number, column: number): Vector | undefined {
+    const vectors = (this.columnVectors[batchIndex] ??= []);
+    return (vectors[column] ??= this.batches[batchIndex]?.getChildAt(column) ?? undefined);
   }
 
   private release(): void {
     this.batches = [];
+    this.columnVectors = [];
     this.offsets = [];
+    this.currentSchema = null;
     this.counted.clear();
     this.rowCount = 0;
     this.retained = 0;

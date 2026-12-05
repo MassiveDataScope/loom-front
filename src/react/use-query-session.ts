@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { QueryController, QueryExecution } from "../arrow/index.js";
+import type { QueryController, QueryExecution, RunOptions } from "../arrow/index.js";
 
 export interface QuerySession<Resource> {
   readonly controller: QueryController;
@@ -12,14 +12,16 @@ export interface QuerySession<Resource> {
 export interface QuerySessionView<Resource> {
   readonly state: QueryExecution;
   readonly resource: Resource | null;
-  /** Returns the generation started, or null when there is no live session yet. */
-  run(sql: string, options?: { maxRows?: number }): number | null;
+  /** Whether the session exists: false on the first render, before the mount effect has created it. */
+  readonly isReady: boolean;
+  /** Returns the generation started, or null (and runs nothing) while `isReady` is false. */
+  run(sql: string, options?: RunOptions): number | null;
   cancel(): void;
   /**
    * Whether the state being rendered is the completed answer to the run identified by `generation`, not a
-   * stale or later one. It reads the rendered snapshot, so it never contradicts what the component shows.
+   * failed, stale or later one. It reads the rendered snapshot, so it never contradicts what the component shows.
    */
-  isSettled(generation: number | null): boolean;
+  isCompletedFor(generation: number | null): boolean;
 }
 
 const IDLE: QueryExecution = { kind: "idle" };
@@ -28,6 +30,11 @@ const IDLE: QueryExecution = { kind: "idle" };
  * Owns a query session for the lifetime of the component. The factory runs inside the effect, so the
  * session StrictMode throws away is disposed and the one exposed is always alive. Never runs a query by
  * itself.
+ *
+ * - The session is created after the first render: a query to run on mount waits for `isReady`
+ *   (`useEffect(() => { if (isReady) run(sql) }, [isReady])`), as `run` does nothing before.
+ * - The factory is called once per mount. To build a session from other inputs (another client, another
+ *   base URL), remount the component with a different `key`.
  */
 export function useQuerySession<Resource>(factory: () => QuerySession<Resource>): QuerySessionView<Resource> {
   const factoryRef = useRef(factory);
@@ -54,14 +61,14 @@ export function useQuerySession<Resource>(factory: () => QuerySession<Resource>)
   const state = useSyncExternalStore(subscribe, getState, getState);
 
   const run = useCallback(
-    (sql: string, options?: { maxRows?: number }) => session?.controller.run(sql, options) ?? null,
+    (sql: string, options?: RunOptions) => session?.controller.run(sql, options) ?? null,
     [session],
   );
   const cancel = useCallback(() => session?.controller.cancel(), [session]);
-  const isSettled = useCallback(
+  const isCompletedFor = useCallback(
     (generation: number | null) => state.kind === "completed" && state.generation === generation,
     [state],
   );
 
-  return { state, resource: session?.resource ?? null, run, cancel, isSettled };
+  return { state, resource: session?.resource ?? null, isReady: session !== null, run, cancel, isCompletedFor };
 }

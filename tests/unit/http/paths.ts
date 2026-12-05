@@ -35,6 +35,21 @@ export interface Paths {
     options?: never;
     trace?: never;
   };
+  "/queries/{id}": {
+    parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+    delete: {
+      parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+      requestBody?: never;
+      responses: { 204: { headers: Record<string, unknown>; content?: never } };
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/queries": {
     parameters: { query?: never; header?: never; path?: never; cookie?: never };
     post: {

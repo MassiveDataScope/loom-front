@@ -1,7 +1,7 @@
 {
   "name": "@massivedatascope/loom-front",
   "version": "0.1.0",
-  "description": "Agnostic front base for systems built with loom: typed loom.rest client (JSON and Arrow IPC), testing contracts and UI pieces",
+  "description": "Agnostic front base for systems built with loom: typed loom.rest client, Arrow IPC streaming, React bindings and UI pieces",
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -43,13 +43,14 @@
       "import": "./dist/grid.js"
     },
     "./styles.css": "./dist/styles.css",
-    "./tokens.css": "./dist/tokens.css"
+    "./tokens.css": "./dist/tokens.css",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.build.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -65,8 +66,7 @@
   "peerDependencies": {
     "@tanstack/react-virtual": "^3.14.13",
     "apache-arrow": "^18.1.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react": "^19.0.0"
   },
   "peerDependenciesMeta": {
     "@tanstack/react-virtual": {
@@ -76,9 +76,6 @@
       "optional": true
     },
     "react": {
-      "optional": true
-    },
-    "react-dom": {
       "optional": true
     }
   },

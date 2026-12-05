@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CsrfTokenSource, TokenSource } from "../../../src/core";
 import { LoomClient } from "../../../src/http";
+import { CSRF, TOKEN, clientWith as clientOn, csrfSource, tokenSource } from "./client-doubles";
 import type { Paths } from "./paths";
-
-const TOKEN = "secret-bearer-token";
-const CSRF = "secret-csrf-token";
-const tokenSource: TokenSource = { loadToken: async () => TOKEN };
-const csrfSource: CsrfTokenSource = { loadCsrfToken: () => CSRF };
 
 /**
  * Node's `Request` refuses relative URLs even under jsdom. A browser resolves them against the page with the
@@ -21,9 +16,7 @@ class BrowserRequest extends Request {
 }
 
 function clientWith(baseUrl = "/api/v1") {
-  const fetchMock = vi.fn<(input: Request) => Promise<Response>>(async () => Response.json({}));
-  const client = new LoomClient<Paths>({ baseUrl, tokenSource, csrf: { source: csrfSource }, fetch: fetchMock });
-  return { client, sent: () => fetchMock.mock.calls.map(([request]) => request) };
+  return clientOn({ baseUrl, tokenSource, csrf: { source: csrfSource } });
 }
 
 describe("LoomClient with a relative baseUrl, as in a same-origin BFF", () => {

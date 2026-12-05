@@ -1,36 +1,20 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { tableFromArrays, type RecordBatch } from "apache-arrow";
+import type { RecordBatch } from "apache-arrow";
+import { stubJsdomLayout } from "../../support/jsdom-layout";
+import { recordBatchOf } from "../../support/test-vectors";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ResultBuffer } from "../../../src/arrow";
 import { createRef } from "react";
 import { ResultsGrid, type ResultsGridHandle } from "../../../src/grid";
 
-// jsdom has no layout: give the scroll container a viewport so the virtualizer renders a window.
-beforeAll(() => {
-  Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: () => 600 });
-  Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => 300 });
-  // @tanstack/virtual-core >= 3.19 sizes the scroll container by its client box.
-  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 600 });
-  Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 300 });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  HTMLElement.prototype.scrollTo = () => undefined;
-});
+beforeAll(stubJsdomLayout);
 
 afterEach(cleanup);
 
 function batchOf(start: number, count: number): RecordBatch {
   const ids = BigInt64Array.from({ length: count }, (_, index) => 9007199254740993n + BigInt(start + index));
   const labels = Array.from({ length: count }, (_, index) => (index === 0 ? null : `row-${start + index}`));
-  const batch = tableFromArrays({ id: ids, label: labels }).batches[0];
-  if (!batch) throw new Error("fixture has no batch");
-  return batch;
+  return recordBatchOf({ id: ids, label: labels });
 }
 
 function filledBuffer(rows: number): ResultBuffer {
@@ -76,8 +60,7 @@ describe("ResultsGrid", () => {
   });
 
   it("right-aligns magnitudes but not identifiers, which nobody compares by size", () => {
-    const batch = tableFromArrays({ order_id: Int32Array.of(7), amount: Float64Array.of(1.5), note: ["", "x"].slice(0, 1) }).batches[0];
-    if (!batch) throw new Error("fixture has no batch");
+    const batch = recordBatchOf({ order_id: Int32Array.of(7), amount: Float64Array.of(1.5), note: ["", "x"].slice(0, 1) });
     const buffer = new ResultBuffer();
     buffer.open(batch.schema);
     buffer.push(batch);
@@ -169,9 +152,8 @@ describe("ResultsGrid", () => {
   });
 
   it("keeps exactly one tab stop when a new result has fewer columns and rows than the focused cell", () => {
-    const wide = tableFromArrays({ a: [1, 2, 3, 4, 5, 6], b: [1, 2, 3, 4, 5, 6], c: [1, 2, 3, 4, 5, 6] }).batches[0];
-    const narrow = tableFromArrays({ only: [7] }).batches[0];
-    if (!wide || !narrow) throw new Error("fixture has no batch");
+    const wide = recordBatchOf({ a: [1, 2, 3, 4, 5, 6], b: [1, 2, 3, 4, 5, 6], c: [1, 2, 3, 4, 5, 6] });
+    const narrow = recordBatchOf({ only: [7] });
     const buffer = new ResultBuffer();
     buffer.open(wide.schema);
     buffer.push(wide);
@@ -237,8 +219,7 @@ describe("ResultsGrid", () => {
 
   it("copies the exact value and shows the full value of a truncated cell", () => {
     const long = "x".repeat(600);
-    const batch = tableFromArrays({ note: [long] }).batches[0];
-    if (!batch) throw new Error("fixture has no batch");
+    const batch = recordBatchOf({ note: [long] });
     const buffer = new ResultBuffer();
     buffer.open(batch.schema);
     buffer.push(batch);
@@ -256,5 +237,35 @@ describe("ResultsGrid", () => {
     expect(within(detail).getByText(long)).toBeTruthy();
     fireEvent.keyDown(detail, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("ResultsGrid reads completeness from the buffer it shows (architecture review)", () => {
+  it("says the memory budget stopped the result, whatever status the host passes", () => {
+    const buffer = new ResultBuffer({ budgetBytes: 1 });
+    const batch = batchOf(0, 3);
+    buffer.open(batch.schema);
+    buffer.push(batch);
+    render(<ResultsGrid buffer={buffer} status={{ kind: "failed", message: "over_budget" }} />);
+
+    const notice = screen.getByRole("status");
+    expect(notice.getAttribute("data-kind")).toBe("over_budget");
+    expect(notice.textContent).toContain("Memory limit reached");
+  });
+
+  it("never shows an incomplete buffer as a complete answer", () => {
+    const buffer = filledBuffer(3);
+    act(() => buffer.close("incomplete"));
+    render(<ResultsGrid buffer={buffer} status={{ kind: "complete" }} />);
+
+    expect(screen.getByRole("status").getAttribute("data-kind")).toBe("incomplete");
+  });
+
+  it("keeps the host's status when the buffer has nothing to add", () => {
+    const buffer = filledBuffer(3);
+    act(() => buffer.close("incomplete"));
+    render(<ResultsGrid buffer={buffer} status={{ kind: "cancelled" }} />);
+
+    expect(screen.getByRole("status").getAttribute("data-kind")).toBe("cancelled");
   });
 });

@@ -120,3 +120,23 @@ describe("CellFormatter", () => {
     expect(cell.fullText()).toBe(value);
   });
 });
+
+describe("CellFormatter bounds (security review)", () => {
+  it("shortens a huge binary cell without building its whole hex text, and gives it whole on demand", () => {
+    const bytes = new Uint8Array(4 * 1024 * 1024).fill(0xab);
+    const vector = vectorFromArray([bytes], new Binary());
+    const formatter = new CellFormatter({ maxLength: 4 });
+    const cell = formatter.format(vector, 0);
+    expect(cell).toMatchObject({ text: "0xabababab…", kind: "binary", truncated: true });
+    expect(cell.fullText()).toHaveLength(2 + bytes.length * 2);
+  });
+
+  it("shortens a long list exactly as if it had been built whole", () => {
+    const values = Array.from({ length: 50_000 }, (_, index) => index);
+    const vector = vectorFromArray([values], new List(new Field("item", new Int32(), true)));
+    const cell = new CellFormatter({ maxLength: 10 }).format(vector, 0);
+    const whole = `[${values.join(",")}]`;
+    expect(cell.text).toBe(`${whole.slice(0, 10)}…`);
+    expect(cell.fullText()).toBe(whole);
+  });
+});

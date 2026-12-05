@@ -85,6 +85,11 @@ const LAYER_RULES = [
       { regex: FETCH, message: "grid never does HTTP." },
       { regex: layer("http", "react"), message: "grid depends on arrow, ui and core types." },
       { regex: layer("core"), allowTypeImports: true, message: "grid may only import types from core." },
+      {
+        regex: layer("arrow"),
+        allowTypeImports: true,
+        message: "grid may only import types from arrow, so it never loads apache-arrow at run time.",
+      },
     ],
   },
   { files: ["tests/**", "playground/**"], patterns: [] },

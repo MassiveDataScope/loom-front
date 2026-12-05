@@ -1,6 +1,27 @@
 import { JsonBody } from "./json-body.js";
 import { Violation } from "./violation.js";
 
+/**
+ * Codes of the failures the library itself detects, before or instead of a server answer. A server's own
+ * codes (loom's `detail.code`) are open: they belong to the API, not to this list.
+ */
+export const CLIENT_ERROR_CODES = [
+  "network_error",
+  "credentials_unavailable",
+  "invalid_path_parameter",
+  "request_failed",
+  "missing_query_id",
+  "over_budget",
+  "stream_error",
+  "stream_incomplete",
+  "client_limit_exceeded",
+  "unconfirmed",
+  "query_running",
+  "query_failed",
+  "query_cancelled",
+] as const;
+export type ClientErrorCode = (typeof CLIENT_ERROR_CODES)[number];
+
 export interface ApiErrorInit {
   readonly status: number;
   readonly code: string;
@@ -23,6 +44,15 @@ export interface ApiErrorInit {
 const LOOM_DETAIL_KEYS = new Set(["code", "message", "trace_id", "entity", "id", "violations", "committed", "reason", "missing"]);
 const RETRYABLE_STATUSES = new Set([429, 503]);
 const NO_RESPONSE = 0;
+/** Enough for any loom error body; a longer one is not read, so a hostile server cannot exhaust memory. */
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
+/** One day: a longer wait would overflow a browser timer and fire at once. */
+const MAX_RETRY_AFTER_SECONDS = 86_400;
+/** RFC 9110 §10.2.3: `delay-seconds`, or an HTTP-date in the IMF-fixdate form every sender must use. */
+const DELAY_SECONDS = /^\d+$/;
+const IMF_FIXDATE = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+/** Keys that would reparent an object a consumer merges the extra fields into. */
+const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /**
  * The single error screens deal with, whatever the server or the network produced.
@@ -111,12 +141,15 @@ export class ApiError extends Error {
   }
 
   /** A failure on the client side, with its own code; trying again will not help. */
-  static fromClientFailure(code: string, message: string, cause?: unknown): ApiError {
+  static fromClientFailure(code: ClientErrorCode, message: string, cause?: unknown): ApiError {
     return new ApiError({ status: NO_RESPONSE, code, message, isRetryable: false, cause });
   }
 
-  /** Passes an `ApiError` through; wraps anything else as a client failure with `fallbackCode`. */
-  static from(error: unknown, fallbackCode: string): ApiError {
+  /**
+   * Passes an `ApiError` through, including the library's own subclasses that carry their code (a broken
+   * Arrow stream); wraps anything else as a client failure with `fallbackCode`.
+   */
+  static from(error: unknown, fallbackCode: ClientErrorCode): ApiError {
     if (error instanceof ApiError) return error;
     const message = error instanceof Error ? error.message : "Unexpected failure";
     return ApiError.fromClientFailure(fallbackCode, message, error);
@@ -124,9 +157,29 @@ export class ApiError extends Error {
 
   private static async readJson(response: Response): Promise<unknown> {
     try {
-      return JSON.parse(await response.text());
+      const text = await ApiError.readCappedText(response);
+      return text === undefined ? undefined : JSON.parse(text);
     } catch {
       return undefined;
+    }
+  }
+
+  /** The body as text, or `undefined` once it passes `MAX_ERROR_BODY_BYTES`; the rest is never downloaded. */
+  private static async readCappedText(response: Response): Promise<string | undefined> {
+    if (!response.body) return "";
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let received = 0;
+    let text = "";
+    try {
+      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+        received += chunk.value.byteLength;
+        if (received > MAX_ERROR_BODY_BYTES) return undefined;
+        text += decoder.decode(chunk.value, { stream: true });
+      }
+      return text + decoder.decode();
+    } finally {
+      await reader.cancel().catch(() => undefined);
     }
   }
 
@@ -137,14 +190,14 @@ export class ApiError extends Error {
 
   private static retryAfterSecondsOf(header: string | null, now: number): number | undefined {
     if (!header) return undefined;
-    const seconds = Number(header);
-    if (Number.isFinite(seconds) && seconds >= 0) return seconds;
-    const date = Date.parse(header);
-    return Number.isNaN(date) ? undefined : Math.max(0, Math.round((date - now) / 1000));
+    if (DELAY_SECONDS.test(header)) return Math.min(Number(header), MAX_RETRY_AFTER_SECONDS);
+    const date = IMF_FIXDATE.test(header) ? Date.parse(header) : Number.NaN;
+    if (Number.isNaN(date)) return undefined;
+    return Math.min(Math.max(0, Math.round((date - now) / 1000)), MAX_RETRY_AFTER_SECONDS);
   }
 
   private static extraFieldsOf(detail: JsonBody): Record<string, unknown> {
-    const extra = detail.keys().filter((key) => !LOOM_DETAIL_KEYS.has(key));
+    const extra = detail.keys().filter((key) => !LOOM_DETAIL_KEYS.has(key) && !PROTOTYPE_KEYS.has(key));
     return Object.fromEntries(extra.map((key) => [key, detail.value(key)]));
   }
 }

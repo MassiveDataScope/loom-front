@@ -1,6 +1,6 @@
-import { ApiError } from "../core/index.js";
-import type { ArrowQueryTransport, QueryStatus, StartedQuery } from "./query-transport.js";
-import type { BatchSink } from "./result-buffer.js";
+import { ApiError, type ClientErrorCode } from "../core/index.js";
+import type { ArrowQueryTransport, QueryState, QueryStatus, StartedQuery } from "./query-transport.js";
+import type { BatchSink, SinkCloseReason } from "./result-buffer.js";
 
 export type QueryExecution =
   | { readonly kind: "idle" }
@@ -19,9 +19,24 @@ export type QueryExecution =
   | { readonly kind: "failed"; readonly generation: number; readonly queryId?: string; readonly error: ApiError }
   | { readonly kind: "cancelled"; readonly generation: number; readonly queryId?: string };
 
+export const QUERY_EXECUTION_KINDS = [
+  "idle",
+  "starting",
+  "streaming",
+  "cancelling",
+  "completed",
+  "failed",
+  "cancelled",
+] as const satisfies readonly QueryExecution["kind"][];
+export type QueryExecutionKind = (typeof QUERY_EXECUTION_KINDS)[number];
+
+export interface RunOptions {
+  readonly maxRows?: number;
+}
+
 export interface QueryController {
   /** Returns the generation of the run just started, so a consumer can tell its own answer apart from a later one. */
-  run(sql: string, options?: { maxRows?: number }): number;
+  run(sql: string, options?: RunOptions): number;
   cancel(): void;
   /** Stops everything without notifying. The sink is closed, never disposed: its creator owns it. */
   destroy(): void;
@@ -35,29 +50,37 @@ export interface ArrowQueryControllerDependencies {
   readonly sink: BatchSink;
 }
 
-/**
- * Client codes of a broken stream, by the error's `name`: a name survives a second copy of the library in the
- * bundle, where `instanceof` would not.
- */
-const STREAM_ERROR_CODES: Readonly<Record<string, string>> = {
-  ArrowStreamTruncatedError: "stream_incomplete",
-  ArrowStreamLimitError: "client_limit_exceeded",
+type UnfinishedState = Exclude<QueryState, "completed">;
+
+/** The client code of a query the server did not finish, when it gave no error of its own. */
+const UNFINISHED_CODES: Readonly<Record<UnfinishedState, ClientErrorCode>> = {
+  running: "query_running",
+  failed: "query_failed",
+  cancelled: "query_cancelled",
 };
+
+/** A run's own lifecycle; private, never iterated, so a plain union. */
+type RunPhase = "starting" | "streaming" | "settled";
 
 interface Run {
   readonly generation: number;
   readonly abort: AbortController;
   queryId?: string;
-  cancelRequested: boolean;
-  sinkOpen: boolean;
-  /** Set once a terminal state was published: nothing is left to abort or cancel remotely. */
-  settled: boolean;
+  isCancelRequested: boolean;
+  /** `streaming` while the sink is open for this run; `settled` once nothing is left to abort, cancel or close. */
+  phase: RunPhase;
 }
+
+/** A started query whose server id is known. */
+type IdentifiedQuery = StartedQuery & { readonly queryId: string };
 
 /**
  * Runs one Arrow query at a time through an `ArrowQueryTransport` into a `BatchSink`. A new run abandons the
  * previous one (cancelled remotely) and every late continuation of an abandoned run is ignored.
  * `subscribe` and `getState` are bound, for `useSyncExternalStore`.
+ *
+ * Each phase (`start`, `stream`, `confirm`) ends a stopped or failed run with `finishStopped` or `fail`, which
+ * return `undefined` so the phase can return them and `execute` stops there.
  */
 export class ArrowQueryController implements QueryController {
   private readonly transport: ArrowQueryTransport;
@@ -66,7 +89,7 @@ export class ArrowQueryController implements QueryController {
   private state: QueryExecution = { kind: "idle" };
   private generation = 0;
   private current: Run | undefined;
-  private destroyed = false;
+  private isDestroyed = false;
 
   constructor({ transport, sink }: ArrowQueryControllerDependencies) {
     this.transport = transport;
@@ -75,17 +98,11 @@ export class ArrowQueryController implements QueryController {
     this.getState = this.getState.bind(this);
   }
 
-  run(sql: string, options?: { maxRows?: number }): number {
-    if (this.destroyed) return this.generation;
+  run(sql: string, options?: RunOptions): number {
+    if (this.isDestroyed) return this.generation;
     if (this.current) this.abandon(this.current);
     this.sink.reset();
-    const run: Run = {
-      generation: ++this.generation,
-      abort: new AbortController(),
-      cancelRequested: false,
-      sinkOpen: false,
-      settled: false,
-    };
+    const run: Run = { generation: ++this.generation, abort: new AbortController(), isCancelRequested: false, phase: "starting" };
     this.current = run;
     this.setState({ kind: "starting", generation: run.generation });
     void this.execute(run, sql, options?.maxRows);
@@ -94,23 +111,23 @@ export class ArrowQueryController implements QueryController {
 
   cancel(): void {
     const run = this.current;
-    if (this.destroyed || !run || (this.state.kind !== "starting" && this.state.kind !== "streaming")) return;
-    run.cancelRequested = true;
+    if (this.isDestroyed || !run || (this.state.kind !== "starting" && this.state.kind !== "streaming")) return;
+    run.isCancelRequested = true;
     this.setState({ kind: "cancelling", generation: run.generation, queryId: run.queryId });
     this.cancelRemotely(run.queryId);
     run.abort.abort();
   }
 
   destroy(): void {
-    if (this.destroyed) return;
-    this.destroyed = true;
+    if (this.isDestroyed) return;
+    this.isDestroyed = true;
     this.listeners.clear();
     if (this.current) this.abandon(this.current);
     this.current = undefined;
   }
 
   subscribe(listener: () => void): () => void {
-    if (this.destroyed) return () => undefined;
+    if (this.isDestroyed) return () => undefined;
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
@@ -122,93 +139,80 @@ export class ArrowQueryController implements QueryController {
   private async execute(run: Run, sql: string, maxRows: number | undefined): Promise<void> {
     const started = await this.start(run, sql, maxRows);
     if (!started) return;
-    const isStreamed = await this.stream(run, started);
-    if (!isStreamed) return;
-    await this.confirm(run);
+    if (!(await this.stream(run, started))) return;
+    await this.confirm(run, started.queryId);
   }
 
-  /** The started query once its id is known and the run is still the current one; otherwise `undefined`. */
-  private async start(run: Run, sql: string, maxRows: number | undefined): Promise<StartedQuery | undefined> {
+  /** The started query once its id is known and the run may go on; otherwise `undefined`. */
+  private async start(run: Run, sql: string, maxRows: number | undefined): Promise<IdentifiedQuery | undefined> {
     let started: StartedQuery;
     try {
       started = await this.transport.start(sql, { maxRows, signal: run.abort.signal });
     } catch (error) {
-      if (!this.isCurrent(run)) return undefined;
-      if (run.cancelRequested) return this.finishCancelled(run);
-      return this.fail(run, this.apiErrorOf(error, "request_failed"));
+      if (this.isStopped(run)) return this.finishStopped(run);
+      return this.fail(run, ApiError.from(error, "request_failed"));
     }
 
     if (!this.isCurrent(run)) {
       this.cancelRemotely(started.queryId ?? undefined);
+      void this.release(started);
       return undefined;
     }
-    if (started.queryId === null) {
+    const queryId = started.queryId;
+    if (queryId === null) {
       return this.fail(run, ApiError.fromClientFailure("missing_query_id", "The server did not expose the query identifier"));
     }
-    run.queryId = started.queryId;
-    if (run.cancelRequested) {
-      this.cancelRemotely(run.queryId);
+    run.queryId = queryId;
+    if (run.isCancelRequested) {
+      // `cancel()` ran before the id was known, so it could not cancel remotely: the run does it now.
+      this.cancelRemotely(queryId);
       return this.finishCancelled(run);
     }
-    return started;
+    return { ...started, queryId };
   }
 
   /** Feeds the sink; `true` when the stream ended cleanly and the run must still be confirmed. */
-  private async stream(run: Run, started: StartedQuery): Promise<boolean> {
-    const queryId = run.queryId ?? "";
+  private async stream(run: Run, started: IdentifiedQuery): Promise<true | undefined> {
+    // `start` already checked, but `execute` resumed a microtask later: a new run or a cancel may sit between.
+    if (this.isStopped(run)) {
+      void this.release(started);
+      return this.finishStopped(run);
+    }
     this.sink.open(started.schema);
-    run.sinkOpen = true;
-    this.setState({ kind: "streaming", generation: run.generation, queryId });
+    run.phase = "streaming";
+    this.setState({ kind: "streaming", generation: run.generation, queryId: started.queryId });
 
     try {
       for await (const batch of started.batches) {
-        if (!this.isCurrent(run)) return false;
-        if (run.cancelRequested) break;
+        if (this.isStopped(run)) return this.finishStopped(run);
         if (this.sink.push(batch) === "over_budget") {
-          this.cancelRemotely(queryId);
-          this.fail(run, ApiError.fromClientFailure("over_budget", "The result exceeds the memory budget of this view"));
-          return false;
+          this.cancelRemotely(started.queryId);
+          return this.fail(run, ApiError.fromClientFailure("over_budget", "The result exceeds the memory budget of this view"));
         }
       }
     } catch (error) {
-      if (!this.isCurrent(run)) return false;
-      if (run.cancelRequested) {
-        this.finishCancelled(run);
-        return false;
-      }
-      this.cancelRemotely(queryId);
-      this.fail(run, this.apiErrorOf(error, "stream_error"));
-      return false;
+      if (this.isStopped(run)) return this.finishStopped(run);
+      this.cancelRemotely(started.queryId);
+      return this.fail(run, ApiError.from(error, "stream_error"));
     }
-    if (!this.isCurrent(run)) return false;
-    if (run.cancelRequested) {
-      this.finishCancelled(run);
-      return false;
-    }
+    if (this.isStopped(run)) return this.finishStopped(run);
     return true;
   }
 
   /** A clean end of stream is not success until the server confirms it. */
-  private async confirm(run: Run): Promise<void> {
-    const queryId = run.queryId ?? "";
+  private async confirm(run: Run, queryId: string): Promise<void> {
     let status: QueryStatus;
     try {
-      status = await this.transport.status(queryId, run.abort.signal);
+      status = await this.transport.status(queryId, { signal: run.abort.signal });
     } catch (error) {
-      if (!this.isCurrent(run)) return;
-      if (run.cancelRequested) return void this.finishCancelled(run);
-      return void this.fail(run, this.apiErrorOf(error, "unconfirmed"));
+      if (this.isStopped(run)) return this.finishStopped(run);
+      return this.fail(run, ApiError.from(error, "unconfirmed"));
     }
-    if (!this.isCurrent(run)) return;
-    if (run.cancelRequested) return void this.finishCancelled(run);
-    if (status.state !== "completed") {
-      const code = status.error?.code ?? `query_${status.state}`;
-      const message = status.error?.message ?? `The server reported the query as ${status.state}`;
-      return void this.fail(run, ApiError.fromClientFailure(code, message));
-    }
+    if (this.isStopped(run)) return this.finishStopped(run);
+    const state = status.state;
+    if (state !== "completed") return this.fail(run, this.unfinishedError(state, status.error));
 
-    run.settled = true;
-    this.closeSink(run, "complete");
+    this.settle(run, "complete");
     this.setState({
       kind: "completed",
       generation: run.generation,
@@ -220,13 +224,15 @@ export class ArrowQueryController implements QueryController {
     });
   }
 
-  /** Any failure as an `ApiError`: a broken stream by its name, an `ApiError` as it is, anything else with `fallbackCode`. */
-  private apiErrorOf(error: unknown, fallbackCode: string): ApiError {
-    if (error instanceof ApiError) return error;
-    const name = error instanceof Error ? error.name : "";
-    const code = STREAM_ERROR_CODES[name];
-    if (code === undefined) return ApiError.from(error, fallbackCode);
-    return ApiError.fromClientFailure(code, error instanceof Error ? error.message : "Unexpected failure", error);
+  /** A status that is not `completed`: the server's own error when it gave one, otherwise the state as a code. */
+  private unfinishedError(state: UnfinishedState, error: QueryStatus["error"]): ApiError {
+    if (!error) return ApiError.fromClientFailure(UNFINISHED_CODES[state], `The server reported the query as ${state}`);
+    return new ApiError({ status: 0, code: error.code, message: error.message, isRetryable: false });
+  }
+
+  /** Closes the batches of a stream nobody will read, so its download stops. */
+  private async release(started: StartedQuery): Promise<void> {
+    await started.batches[Symbol.asyncIterator]().return?.()?.catch(() => undefined);
   }
 
   private setState(next: QueryExecution): void {
@@ -235,7 +241,18 @@ export class ArrowQueryController implements QueryController {
   }
 
   private isCurrent(run: Run): boolean {
-    return !this.destroyed && this.current === run;
+    return !this.isDestroyed && this.current === run;
+  }
+
+  /** Whether the run must stop: a newer run replaced it, the controller was destroyed, or it was cancelled. */
+  private isStopped(run: Run): boolean {
+    return !this.isCurrent(run) || run.isCancelRequested;
+  }
+
+  /** Ends a stopped run: a cancelled current run reports `cancelled`; a replaced one says nothing. */
+  private finishStopped(run: Run): undefined {
+    if (this.isCurrent(run)) this.finishCancelled(run);
+    return undefined;
   }
 
   private cancelRemotely(queryId: string | undefined): void {
@@ -244,30 +261,27 @@ export class ArrowQueryController implements QueryController {
 
   /** Abandons a run: from here on none of its continuations may touch the state or the sink. */
   private abandon(run: Run): void {
-    if (run.settled) return;
-    run.settled = true;
+    if (run.phase === "settled") return;
     run.abort.abort();
     this.cancelRemotely(run.queryId);
-    this.closeSink(run, "incomplete");
+    this.settle(run, "incomplete");
   }
 
-  private closeSink(run: Run, reason: "complete" | "incomplete"): void {
-    if (!run.sinkOpen) return;
-    run.sinkOpen = false;
-    this.sink.close(reason);
+  /** Marks the run settled, closing the sink when this run had opened it. */
+  private settle(run: Run, reason: SinkCloseReason): void {
+    if (run.phase === "streaming") this.sink.close(reason);
+    run.phase = "settled";
   }
 
   private fail(run: Run, error: ApiError): undefined {
-    run.settled = true;
     run.abort.abort();
-    this.closeSink(run, "incomplete");
+    this.settle(run, "incomplete");
     this.setState({ kind: "failed", generation: run.generation, queryId: run.queryId, error });
     return undefined;
   }
 
   private finishCancelled(run: Run): undefined {
-    run.settled = true;
-    this.closeSink(run, "incomplete");
+    this.settle(run, "incomplete");
     this.setState({ kind: "cancelled", generation: run.generation, queryId: run.queryId });
     return undefined;
   }

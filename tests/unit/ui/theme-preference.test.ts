@@ -1,35 +1,7 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LocalStoragePreferenceStore, type PreferenceStore } from "../../../src/ui/preference-store";
+import { LocalStoragePreferenceStore } from "../../../src/ui/preference-store";
 import { THEMES, ThemePreference } from "../../../src/ui/theme-preference";
-
-class MemoryPreferenceStore implements PreferenceStore {
-  readonly entries = new Map<string, string>();
-
-  load(key: string): string | null {
-    return this.entries.get(key) ?? null;
-  }
-
-  save(key: string, value: string): void {
-    this.entries.set(key, value);
-  }
-}
-
-/** Node >= 25 defines its own `localStorage`, which hides jsdom's: a memory stub keeps the snippet tests stable. */
-function memoryStorage(): Storage {
-  const entries = new Map<string, string>();
-  return {
-    get length() {
-      return entries.size;
-    },
-    clear: () => entries.clear(),
-    getItem: (key) => entries.get(key) ?? null,
-    key: (index) => [...entries.keys()][index] ?? null,
-    removeItem: (key) => void entries.delete(key),
-    setItem: (key, value) => void entries.set(key, String(value)),
-  };
-}
+import { MemoryPreferenceStore, memoryStorage } from "../../support/preference-doubles";
 
 let store: MemoryPreferenceStore;
 
@@ -94,10 +66,11 @@ describe("ThemePreference", () => {
 });
 
 describe("ThemePreference.bootstrapSnippet", () => {
-  const run = (snippet: string) => new Function(snippet)();
+  const run = (snippet: string | null) => new Function(snippet ?? "throw new Error('no snippet')")();
+  const local = () => new LocalStoragePreferenceStore();
 
   it("applies the stored theme before first paint", () => {
-    const snippet = new ThemePreference(store).bootstrapSnippet();
+    const snippet = new ThemePreference(local()).bootstrapSnippet();
     localStorage.setItem("loom.theme", "dark");
     run(snippet);
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
@@ -110,18 +83,18 @@ describe("ThemePreference.bootstrapSnippet", () => {
 
   it("reads the configured key", () => {
     localStorage.setItem("periplo.theme", "light");
-    run(new ThemePreference(store, "periplo.theme").bootstrapSnippet());
+    run(new ThemePreference(local(), "periplo.theme").bootstrapSnippet());
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 
   it("is constant for a given key, so a CSP hash can allow it", () => {
-    expect(new ThemePreference(store, "a").bootstrapSnippet()).toBe(new ThemePreference(store, "a").bootstrapSnippet());
-    expect(new ThemePreference(store, "a").bootstrapSnippet()).not.toBe(new ThemePreference(store, "b").bootstrapSnippet());
+    expect(new ThemePreference(local(), "a").bootstrapSnippet()).toBe(new ThemePreference(local(), "a").bootstrapSnippet());
+    expect(new ThemePreference(local(), "a").bootstrapSnippet()).not.toBe(new ThemePreference(local(), "b").bootstrapSnippet());
   });
 
   it("escapes a hostile key: it can neither close the script nor inject code", () => {
     const key = `x"</script><script>alert(1)</script><!--\u2028'`;
-    const snippet = new ThemePreference(store, key).bootstrapSnippet();
+    const snippet = new ThemePreference(local(), key).bootstrapSnippet() ?? "";
     expect(snippet.toLowerCase()).not.toContain("</script");
     expect(snippet).not.toContain("<!--");
     expect(snippet).not.toContain("\u2028");
@@ -131,8 +104,7 @@ describe("ThemePreference.bootstrapSnippet", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 
-  it("keeps the playground inline script identical to the snippet of its key", () => {
-    const html = readFileSync(join(import.meta.dirname, "..", "..", "..", "playground", "index.html"), "utf8");
-    expect(html).toContain(new ThemePreference(store).bootstrapSnippet());
+  it("gives no snippet for a store an inline script cannot read", () => {
+    expect(new ThemePreference(store).bootstrapSnippet()).toBeNull();
   });
 });

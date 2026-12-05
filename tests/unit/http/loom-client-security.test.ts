@@ -1,20 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { ApiError, type CsrfTokenSource, type TokenSource } from "../../../src/core";
-import { LoomClient, type LoomClientOptions } from "../../../src/http";
-import type { Paths } from "./paths";
-
-const TOKEN = "secret-bearer-token";
-const CSRF = "secret-csrf-token";
-const BASE_URL = "http://api.test/api/v1";
-
-const tokenSource: TokenSource = { loadToken: async () => TOKEN };
-const csrfSource: CsrfTokenSource = { loadCsrfToken: () => CSRF };
-
-function clientWith(options: Partial<LoomClientOptions> = {}, answer: () => Response | Promise<Response> = () => Response.json({})) {
-  const fetchMock = vi.fn<(input: Request) => Promise<Response>>(async () => answer());
-  const client = new LoomClient<Paths>({ baseUrl: BASE_URL, fetch: fetchMock, ...options });
-  return { client, sent: () => fetchMock.mock.calls.map(([request]) => request) };
-}
+import { describe, expect, it } from "vitest";
+import { ApiError, type TokenSource } from "../../../src/core";
+import { CSRF, TOKEN, clientWith, csrfSource, tokenSource } from "./client-doubles";
 
 describe("LoomClient security (architecture §4.5, FR-023 to FR-026)", () => {
   describe("the credential only travels to the configured origin, compared with WHATWG URL", () => {

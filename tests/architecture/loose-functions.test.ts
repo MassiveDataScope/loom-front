@@ -49,4 +49,21 @@ describe("module-level functions (constitution III)", () => {
     );
     expect(found).toEqual([]);
   });
+
+  it("flags functions hidden in a module-level object literal (altitude review)", () => {
+    const found = scanner.functionsIn(
+      "src/core/x.ts",
+      "export const helpers = { totalOf: (v: number[]) => v.length, sumOf(v: number[]) { return 0; }, LIMIT: 3 };",
+    );
+    expect(found).toEqual([
+      { file: "src/core/x.ts", name: "helpers.totalOf" },
+      { file: "src/core/x.ts", name: "helpers.sumOf" },
+    ]);
+  });
+
+  it("flags an anonymous default export (altitude review)", () => {
+    expect(scanner.functionsIn("src/core/x.ts", "export default (v: number[]) => v.length;")).toEqual([
+      { file: "src/core/x.ts", name: "default" },
+    ]);
+  });
 });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocalStoragePreferenceStore } from "../../../src/ui/preference-store";
+import { memoryStorage } from "../../support/preference-doubles";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -9,11 +10,7 @@ function failing(): never {
 
 describe("LocalStoragePreferenceStore", () => {
   it("reads back what it saved", () => {
-    const entries = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => entries.get(key) ?? null,
-      setItem: (key: string, value: string) => void entries.set(key, value),
-    });
+    vi.stubGlobal("localStorage", memoryStorage());
     const store = new LocalStoragePreferenceStore();
     expect(store.load("k")).toBeNull();
     store.save("k", "v");

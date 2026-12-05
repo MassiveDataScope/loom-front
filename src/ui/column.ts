@@ -57,20 +57,21 @@ export class ColumnType {
   }
 }
 
-/** A named column of a result, and how it reads. */
+export const COLUMN_ALIGNMENTS = ["start", "end"] as const;
+export type ColumnAlignment = (typeof COLUMN_ALIGNMENTS)[number];
+
+/** A named column of a result, and how it reads. Both answers are fixed at construction: a grid reads them per cell. */
 export class Column {
+  /** Whether the name reads as an identifier (`id`, `customer_id`, `sku_code`) rather than a measure. */
+  readonly isIdentifier: boolean;
+  /** Magnitudes read best right-aligned; identifiers are numbers nobody compares by size. */
+  readonly alignment: ColumnAlignment;
+
   constructor(
     readonly name: string,
     readonly type: ColumnType,
-  ) {}
-
-  /** Whether the name reads as an identifier (`id`, `customer_id`, `sku_code`) rather than a measure. */
-  get isIdentifier(): boolean {
-    return IDENTIFIER_NAME.test(this.name);
-  }
-
-  /** Magnitudes read best right-aligned; identifiers are numbers nobody compares by size. */
-  get alignment(): "start" | "end" {
-    return MAGNITUDES.has(this.type.family) && !this.isIdentifier ? "end" : "start";
+  ) {
+    this.isIdentifier = IDENTIFIER_NAME.test(name);
+    this.alignment = MAGNITUDES.has(type.family) && !this.isIdentifier ? "end" : "start";
   }
 }

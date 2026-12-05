@@ -1,4 +1,4 @@
-import { Decimal, Timestamp, makeData, makeVector, type TimeUnit, type Vector } from "apache-arrow";
+import { Decimal, Timestamp, makeData, makeVector, tableFromArrays, type RecordBatch, type TimeUnit, type Vector } from "apache-arrow";
 
 function decimalWords(unscaled: bigint): Uint32Array {
   let rest = BigInt.asUintN(128, unscaled);
@@ -33,4 +33,11 @@ export function mulberry32(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** The single record batch of a table built from plain arrays, for tests that feed batches by hand. */
+export function recordBatchOf(columns: Parameters<typeof tableFromArrays>[0]): RecordBatch {
+  const batch = tableFromArrays(columns).batches[0];
+  if (!batch) throw new Error("fixture has no batch");
+  return batch;
 }

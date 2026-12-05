@@ -4,10 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>loom-front playground</title>
-    <!-- Same code as `new ThemePreference(store).bootstrapSnippet()`; a test keeps both in sync. -->
-    <script>
-      try{var t=localStorage.getItem("loom.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}
-    </script>
+    <!-- The theme bootstrap is injected by playground/vite.config.ts from ThemePreference itself. -->
   </head>
   <body>
     <div id="root"></div>

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { Icon, type IconName } from "./Icon.js";
 import styles from "./StatusSwatch.module.css";
+import { classNames } from "./class-names.js";
 
 /** How a run, a process or a step stands, in the five looks the state colours draw. */
 export const EXECUTION_STATUSES = ["completed", "failed", "running", "scheduled", "stopped"] as const;
@@ -37,7 +38,7 @@ export function StatusSwatch({ status, shape = "dot", className, style, supersed
       data-status={status}
       data-shape={shape}
       data-superseded={superseded || undefined}
-      className={[styles.swatch, className].filter(Boolean).join(" ")}
+      className={classNames(styles.swatch, className)}
       style={style}
     >
       {glyph !== undefined ? <Icon name={glyph} className={styles.glyph} /> : null}

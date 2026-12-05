@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import styles from "./Dialog.module.css";
+import { classNames } from "./class-names.js";
 
 export const DIALOG_ANCHORS = ["center", "corner", "corner-end"] as const;
 export type DialogAnchor = (typeof DIALOG_ANCHORS)[number];
@@ -60,9 +61,10 @@ export function Dialog({ open, titleId, anchor = "center", size, className, chil
     };
     // A click lands on the dialog element itself only when it falls outside its box: on the `::backdrop`.
     const onClick = (event: MouseEvent) => {
+      if (event.target !== dialog) return;
       const box = dialog.getBoundingClientRect();
-      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-      if (event.target === dialog && !inside) onCloseRef.current();
+      const isInside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      if (!isInside) onCloseRef.current();
     };
     dialog.addEventListener("cancel", onCancel);
     dialog.addEventListener("click", onClick);
@@ -77,7 +79,7 @@ export function Dialog({ open, titleId, anchor = "center", size, className, chil
       ref={ref}
       aria-labelledby={titleId}
       data-anchor={anchor}
-      className={[styles.dialog, className].filter(Boolean).join(" ")}
+      className={classNames(styles.dialog, className)}
       style={size ? { width: size.width, height: size.height } : undefined}
     >
       {open ? children : null}

@@ -59,7 +59,7 @@ describe("the built package", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets.length).toBe(14);
+    expect(targets.length).toBe(15);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 
@@ -83,7 +83,7 @@ import { Column, ColumnType, ErrorNotice, ThemePreference } from "${PACKAGE.name
 import { ResultsGrid, type GridColumn } from "${PACKAGE.name}/grid";
 
 const header: GridColumn = { index: 0, column: new Column("id", ColumnType.parse("int64")) };
-const status: number = ApiError.fromClientFailure("code", "message").status;
+const status: number = ApiError.fromClientFailure("over_budget", "message").status;
 // The one expected error: if types were lost to \`any\`, this would compile.
 const wrong: number = header.column.name;
 
