@@ -3,22 +3,209 @@
 Base de front agnóstica para sistemas hechos con [loom](https://github.com/MassiveDataScope/loom-py):
 es al front lo que `loom-kernel` es al back.
 
-Consume el contrato HTTP de `loom.rest` (OpenAPI, cuerpo de error, `QuerySpec`, páginas offset/cursor,
-JWT, `trace_id`) en dos formatos, JSON y Arrow IPC, y ofrece las piezas por capas para que cada producto,
-o cada cliente, monte su propio front.
+Consume el contrato HTTP de `loom.rest` en dos formatos, JSON y Arrow IPC, y ofrece piezas por capas para que
+cada producto, o cada cliente, monte su propio front. No importa nada de ningún producto.
 
-Estado: diseño. Aún no hay código publicado.
+## Instalación
 
-## Capas previstas
+El paquete se publica en GitHub Packages. En el proyecto consumidor, un `.npmrc`:
 
-| Subpath | Qué da |
-|---|---|
-| `core` | `ApiError`, `QuerySpec`, `Page`, `TabularSource`, `TokenSource` (TS puro, sin dependencias) |
-| `http` | Cliente tipado sobre `openapi-fetch`, `RestResource` (JSON) |
-| `arrow` | Transporte y controlador de streams Arrow IPC |
-| `query` | Integración con `@tanstack/query-core` |
-| `testing` | Dobles en memoria y baterías de contrato |
-| `react` | Provider y hooks |
-| `ui` | Componentes accesibles y tematizables con `tokens.css` |
+```ini
+@massivedatascope:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
 
-Consumidores previstos: periplo (sistema de UI) y beecrawl.
+`NODE_AUTH_TOKEN` es un token con el permiso `read:packages` (en CI, el `GITHUB_TOKEN` del workflow basta si el
+repositorio tiene acceso al paquete). Después:
+
+```sh
+npm install @massivedatascope/loom-front
+```
+
+Solo ESM. Los tipos se resuelven con `moduleResolution` `Bundler`, `Node16` o `NodeNext`.
+
+## Capas
+
+Cada capa es un subpath. Las dependencias de cada una son peers opcionales: quien solo usa JSON no instala
+Arrow ni React.
+
+| Subpath | Qué da | Necesita |
+|---|---|---|
+| `core` | `ApiError` (el único error que ven las pantallas), `Violation`, los puertos `TokenSource` y `CsrfTokenSource`, `CLIENT_ERROR_CODES` | nada |
+| `http` | `LoomClient<Paths>` sobre `openapi-fetch`, con credenciales seguras (ver Seguridad); `CookieCsrfTokenSource` | `openapi-fetch` (incluida) |
+| `arrow` | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, el puerto `ArrowQueryTransport` y `ArrowQueryController` | `apache-arrow` |
+| `react` | `useQuerySession` | `react` |
+| `ui` | Componentes accesibles (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `StatusSwatch`…), `Column`/`ColumnType`, `ThemePreference` | `react` |
+| `grid` | `ResultsGrid`, tabla virtualizada sobre un `ResultBuffer` | `react`, `@tanstack/react-virtual` |
+| `tokens.css`, `styles.css` | Tokens de diseño neutros y los estilos de los componentes | — |
+
+## Ejemplo: una API loom y su error de validación
+
+`paths` lo genera `openapi-typescript` a partir del contrato que publica la API. Cualquier respuesta que no sea
+2xx llega como `ApiError`, con el mensaje, las violaciones por campo y el `trace_id` del cuerpo de error de loom.
+
+<!-- readme-example:start -->
+```tsx
+import { useState } from "react";
+import { ApiError } from "@massivedatascope/loom-front/core";
+import { LoomClient } from "@massivedatascope/loom-front/http";
+import { Button, ErrorNotice } from "@massivedatascope/loom-front/ui";
+import type { paths } from "./schema";
+
+const client = new LoomClient<paths>({ baseUrl: "/api/v1" });
+
+export function CreateTable() {
+  const [error, setError] = useState<ApiError | null>(null);
+
+  async function create() {
+    try {
+      await client.api.POST("/tables", { body: { name: "orders" } });
+      setError(null);
+    } catch (failure) {
+      setError(ApiError.from(failure, "request_failed"));
+    }
+  }
+
+  return (
+    <>
+      <Button onClick={create}>Create table</Button>
+      {error ? <ErrorNotice title="Could not create the table" error={error} /> : null}
+    </>
+  );
+}
+```
+<!-- readme-example:end -->
+
+Este bloque es el mismo fichero que ejecuta `tests/docs/readme-example.test.tsx` contra una API simulada que
+responde un 422 de loom: si el ejemplo deja de funcionar, falla el test.
+
+## Estilos, tema y marca
+
+Importa los dos CSS en este orden y, después, los tokens del producto, que sobrescriben los nombres neutros:
+
+```ts
+import "@massivedatascope/loom-front/tokens.css";
+import "@massivedatascope/loom-front/styles.css";
+import "./brand/tokens.css"; // opcional: los valores de marca sobre los mismos nombres --nt-*
+```
+
+Los nombres de los tokens (`--nt-color-*`, `--nt-space-*`…) son el contrato. Los valores por defecto son
+neutros: grises puros, fuentes del sistema y un acento cuyo tono respetan los tests de contraste.
+
+El tema (claro, oscuro o el del sistema) lo guarda `ThemePreference` tras el puerto `PreferenceStore`:
+
+```ts
+import { LocalStoragePreferenceStore, ThemePreference } from "@massivedatascope/loom-front/ui";
+
+export const theme = new ThemePreference(new LocalStoragePreferenceStore(), "mi-producto.theme");
+theme.apply(theme.load());
+```
+
+Para que el tema elegido no parpadee al cargar, `theme.bootstrapSnippet()` devuelve el código de un `<script>`
+en línea para el `<head>`. Es constante para una clave dada, así que bajo una CSP estricta se permite por su
+hash (`script-src 'sha256-…'`) o con un `nonce`, nunca con `unsafe-inline`.
+
+## Regla de la casa: cada lógica tiene un dueño
+
+La lógica vive en el objeto que tiene los datos. Una función de nivel de módulo solo se admite por uno de estos
+motivos, y un test de arquitectura (`tests/architecture/loose-functions.test.ts`) lo vigila:
+
+- **pura** sobre datos primitivos o ajenos;
+- **framework**: un componente (`UpperCamelCase`) o un hook (`use…`) en `react/`, `ui/` o `grid/`, o un
+  callback que exige una librería;
+- **composición**: monta varios objetos y no pertenece a ninguno.
+
+Una función suelta nueva se registra en `ALLOWED_LOOSE_FUNCTIONS` (`tests/architecture/loose-functions.ts`),
+con su fichero, su motivo y una línea que lo justifique. Las fronteras entre capas las declara `LAYERS` en
+`eslint.config.js`: una capa solo importa lo que tiene declarado.
+
+## Seguridad
+
+Resumen de las decisiones; el detalle está en la arquitectura (§4.5).
+
+### Modo BFF (recomendado)
+
+- El navegador nunca tiene access ni refresh tokens: solo la cookie de sesión del BFF, con `__Host-`,
+  `HttpOnly`, `Secure` y `SameSite=Lax` o `Strict`. El BFF hace OAuth como cliente confidencial.
+- `LoomClient` se configura sin `tokenSource`, con `credentials: "same-origin"` (el valor por defecto).
+- Anti-CSRF por doble envío firmado: el BFF emite `__Host-loom-csrf`, legible por JS y ligado a la sesión con
+  HMAC; `CookieCsrfTokenSource` la lee y `LoomClient` la envía en `X-CSRF-Token`, solo en POST, PUT, PATCH y
+  DELETE y solo al mismo origen.
+
+```ts
+const client = new LoomClient<paths>({ baseUrl: "/api/v1", csrf: { source: new CookieCsrfTokenSource() } });
+```
+
+### Modo bearer (sin BFF)
+
+- Authorization Code con PKCE S256 (RFC 9700), nunca el flujo implícito. Lo implementa el consumidor en su
+  `TokenSource`, con la librería OIDC de su proveedor: loom-front no implementa OAuth ni guarda tokens.
+- El token vive solo en memoria: nunca en `localStorage`, `sessionStorage`, IndexedDB, una cookie legible por
+  JS ni la URL. `TokenSource.loadToken()` se consulta en cada petición.
+- Sin token anti-CSRF: el navegador no añade `Authorization` por sí solo.
+
+### Qué garantiza `LoomClient`
+
+- El token y el token CSRF solo viajan al origen de `baseUrl`, comparado con el algoritmo WHATWG sobre la URL
+  ya resuelta, nunca con patrones de texto (la lección del CVE-2025-66035 de Angular).
+- Una petición con credencial o con token CSRF nunca sigue una redirección, la ponga `LoomClient` o el
+  llamante.
+- Un parámetro de ruta que no es un primitivo (o un array de primitivos), o que acabaría en `.` o `..` (también
+  codificado como `%2e`), se rechaza (`invalid_path_parameter`): convertiría la petición en otra ruta.
+- Un `baseUrl` con query, fragmento o credenciales en la URL se rechaza al construir el cliente.
+- Un token que no es un token de cabecera bien formado no se envía (`credentials_unavailable`).
+- Los errores no contienen secretos: `ApiError` no copia cabeceras de la petición, y un fallo de la
+  `TokenSource` o de la `CsrfTokenSource` sale sin su causa.
+- El cuerpo de un error se lee como mucho hasta 64 KiB; `Retry-After` se acepta solo con su gramática y hasta
+  un día.
+- `http:` se acepta para redes internas de confianza (una VPC); en cualquier otra, el token debe viajar por
+  `https:` (RFC 6750 §5.3). En modo BFF sobre `http:` no hay cookie `__Host-` (exige `Secure`), así que las
+  peticiones que cambian estado fallan cerradas: no se arregla quitando el prefijo.
+
+Límites que conviene conocer:
+
+- La frontera es el origen, no la ruta base: cualquier ruta del origen de `baseUrl` recibe el token. La API debe
+  tener un origen propio, no compartir host con otros servicios tras un balanceador por rutas.
+- Las garantías valen mientras la petición use el `fetch` y el `pathSerializer` del cliente; pasar cualquiera de
+  los dos por petición (opción de openapi-fetch) se las salta.
+- `ApiError.fields` solo filtra claves de prototipo en el primer nivel: si se fusiona en profundidad, que sea con
+  una función que ignore `__proto__`.
+- `openapi-fetch` está fijado a una versión exacta porque las guardas dependen de su comportamiento: cada
+  subida se revisa como un cambio de seguridad.
+
+El lint prohíbe `eval`, `new Function`, `dangerouslySetInnerHTML`, `innerHTML` y demás sumideros de HTML,
+IndexedDB y Cache Storage, el almacenamiento del navegador fuera de `ui/preference-store.ts` y `document.cookie`
+fuera de `http/cookie-csrf-token-source.ts`. Es una barandilla, no una frontera: una revisión sigue haciendo
+falta.
+
+### Lo que debe hacer el servidor
+
+- Cabeceras: CSP sin `unsafe-inline` ni `unsafe-eval`, `Strict-Transport-Security`, `X-Content-Type-Options:
+  nosniff`, `Referrer-Policy` y `frame-ancestors`.
+- BFF: comparar la cookie y la cabecera CSRF (HMAC ligado a la sesión) y rechazar con
+  `Sec-Fetch-Site: cross-site` los métodos que cambian estado.
+- Tokens de vida corta y revocados al cerrar sesión.
+
+### Trazabilidad
+
+| Medida | ISO/IEC 27001:2022 A. | OWASP / IETF |
+|---|---|---|
+| BFF o PKCE, nada de flujo implícito | 8.5 | RFC 9700; OAuth 2.0 for Browser-Based Apps |
+| Token solo en memoria, solo a su origen, nunca en la URL, sin redirecciones | 8.5, 8.24 | ASVS (tokens, front web); cheat sheet de sesión |
+| Rechazo de parámetros de ruta no primitivos o `.`/`..`, de `baseUrl` con query o credenciales, y de tokens mal formados | 8.9, 8.26, 8.28 | ASVS (validación de entrada); OWASP Top 10 A01, A05 |
+| CSRF: doble envío firmado en modo BFF; nada en bearer | 8.26, 8.28 | Cheat sheet de CSRF (doble envío firmado, Fetch Metadata) |
+| Errores sin secretos; cuerpos de error acotados | 8.28 | ASVS (manejo de errores, recursos) |
+| Sin HTML ni JS dinámico; compatible con CSP | 8.26, 8.28 | ASVS (front web); cheat sheet de CSP |
+| Auditoría de dependencias, lockfile, acciones fijadas por SHA | 8.25, 8.28 | ASVS (configuración y dependencias) |
+| Revisión de seguridad antes de publicar | 8.25, 8.29 | — |
+
+## Desarrollo
+
+```sh
+npm ci
+npm run lint && npm run typecheck && npm test   # unit, contrato y arquitectura
+npm run build && npm run test:dist              # el paquete tal como se distribuye
+npm run test:e2e                                # playground con Playwright y axe
+```
+
+Consumidores: periplo (sistema de UI) y beecrawl.
