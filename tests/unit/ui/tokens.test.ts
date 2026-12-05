@@ -1,16 +1,10 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SourceTree } from "../../support/source-tree";
 
 const SRC = join(import.meta.dirname, "..", "..", "..", "src");
 
-function moduleCssFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) return moduleCssFiles(path);
-    return entry.name.endsWith(".module.css") ? [path] : [];
-  });
-}
 
 describe("design tokens", () => {
   const tokens = readFileSync(join(SRC, "ui", "tokens.css"), "utf8");
@@ -227,7 +221,7 @@ describe("design tokens", () => {
   });
 
   it("keeps component styles free of loose colours and pixel values", () => {
-    const files = moduleCssFiles(SRC);
+    const files = new SourceTree(SRC).files((name) => name.endsWith(".module.css"));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

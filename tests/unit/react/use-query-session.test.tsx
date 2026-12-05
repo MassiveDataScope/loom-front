@@ -7,29 +7,32 @@ import { useQuerySession, type QuerySession } from "../../../src/react";
 
 afterEach(cleanup);
 
-function fakeController() {
-  let state: QueryExecution = { kind: "idle" };
-  const listeners = new Set<() => void>();
-  const controller: QueryController = {
-    run: vi.fn(() => {
-      state = { kind: "starting", generation: 1 };
-      listeners.forEach((listener) => listener());
-      return 1;
-    }),
-    cancel: vi.fn(),
-    destroy: vi.fn(),
-    subscribe: (listener) => (listeners.add(listener), () => listeners.delete(listener)),
-    getState: () => state,
+/** A `QueryController` whose `run` only moves to `starting`; it exposes its listeners to check unsubscription. */
+class FakeQueryController implements QueryController {
+  readonly listeners = new Set<() => void>();
+  readonly cancel = vi.fn();
+  readonly destroy = vi.fn();
+  readonly run = vi.fn(() => {
+    this.state = { kind: "starting", generation: 1 };
+    this.listeners.forEach((listener) => listener());
+    return 1;
+  });
+  private state: QueryExecution = { kind: "idle" };
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   };
-  return { controller, listeners };
+
+  getState = () => this.state;
 }
 
 function setup() {
-  const sessions: Array<QuerySession<{ id: number; alive: boolean }> & ReturnType<typeof fakeController>> = [];
+  const sessions: Array<QuerySession<{ id: number; alive: boolean }> & { controller: FakeQueryController; listeners: Set<() => void> }> = [];
   const factory = vi.fn(() => {
-    const fake = fakeController();
+    const controller = new FakeQueryController();
     const resource = { id: sessions.length + 1, alive: true };
-    const session = { ...fake, resource, dispose: vi.fn(() => void (resource.alive = false)) };
+    const session = { controller, listeners: controller.listeners, resource, dispose: vi.fn(() => void (resource.alive = false)) };
     sessions.push(session);
     return session;
   });
@@ -117,7 +120,7 @@ describe("useQuerySession view.isCompletedFor", () => {
     return Probe;
   }
 
-  const COMPLETED: QueryExecution = { kind: "completed", generation: 1, queryId: "q-1", rows: 1, bytes: 8, truncated: false, snapshots: {} };
+  const COMPLETED: QueryExecution = { kind: "completed", generation: 1, queryId: "q-1", rows: 1, bytes: 8, isTruncated: false, snapshots: {} };
 
   it("is true only for the completed state matching the given generation", () => {
     const Probe = settledProbe(COMPLETED);

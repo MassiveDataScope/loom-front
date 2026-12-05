@@ -7,7 +7,7 @@ export interface CellValue {
   /** Display text, possibly shortened. */
   readonly text: string;
   readonly kind: CellKind;
-  readonly truncated: boolean;
+  readonly isTruncated: boolean;
   /** Exact, unshortened value; computed on demand, only when asked. */
   fullText(): string;
 }
@@ -20,7 +20,7 @@ export interface CellFormatOptions {
 export const DEFAULT_MAX_CELL_LENGTH = 256;
 export const NULL_TEXT = "NULL";
 
-const NULL_CELL: CellValue = { text: NULL_TEXT, kind: "null", truncated: false, fullText: () => NULL_TEXT };
+const NULL_CELL: CellValue = { text: NULL_TEXT, kind: "null", isTruncated: false, fullText: () => NULL_TEXT };
 
 const FRACTION_DIGITS = {
   [TimeUnit.SECOND]: 0,
@@ -54,11 +54,11 @@ export class CellFormatter {
 
     const limit = exact.kind === "binary" ? 2 + this.maxLength * 2 : this.maxLength;
     const shown = exact.text;
-    if (shown.length <= limit) return { text: shown, kind: exact.kind, truncated: false, fullText: () => shown };
+    if (shown.length <= limit) return { text: shown, kind: exact.kind, isTruncated: false, fullText: () => shown };
     return {
       text: `${shown.slice(0, limit)}…`,
       kind: exact.kind,
-      truncated: true,
+      isTruncated: true,
       fullText: () => this.safeExactValue(vector, index, Number.POSITIVE_INFINITY).text,
     };
   }

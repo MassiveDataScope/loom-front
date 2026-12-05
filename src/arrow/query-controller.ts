@@ -13,7 +13,7 @@ export type QueryExecution =
       readonly queryId: string;
       readonly rows: number;
       readonly bytes: number;
-      readonly truncated: boolean;
+      readonly isTruncated: boolean;
       readonly snapshots: Readonly<Record<string, number>>;
     }
   | { readonly kind: "failed"; readonly generation: number; readonly queryId?: string; readonly error: ApiError }
@@ -219,7 +219,7 @@ export class ArrowQueryController implements QueryController {
       queryId,
       rows: status.rows,
       bytes: status.bytes,
-      truncated: status.truncated,
+      isTruncated: status.isTruncated,
       snapshots: status.snapshots,
     });
   }

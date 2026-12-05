@@ -18,7 +18,7 @@ export interface StatusSwatchProps {
   /** A bar's live geometry (offset, length), which only its consumer knows. */
   readonly style?: CSSProperties;
   /** A state another one replaced (a failure tried again): drawn dimmed, its word ("retried") said beside it. */
-  readonly superseded?: boolean;
+  readonly isSuperseded?: boolean;
 }
 
 /** The two states whose colour is not enough on its own: red needs its cross, and stopped's grey sits too close to
@@ -30,14 +30,14 @@ const GLYPHS: Readonly<Partial<Record<ExecutionStatus, IconName>>> = { failed: "
  * (an empty slot) on scheduled, an outline around a stop square on stopped, a solid fill on completed. Decorative:
  * the state's word is announced next to it, as a label beside it or the accessible name of the link around it.
  */
-export function StatusSwatch({ status, shape = "dot", className, style, superseded = false }: StatusSwatchProps) {
+export function StatusSwatch({ status, shape = "dot", className, style, isSuperseded = false }: StatusSwatchProps) {
   const glyph = GLYPHS[status];
   return (
     <span
       aria-hidden="true"
       data-status={status}
       data-shape={shape}
-      data-superseded={superseded || undefined}
+      data-superseded={isSuperseded || undefined}
       className={classNames(styles.swatch, className)}
       style={style}
     >

@@ -29,7 +29,7 @@ describe("ResultsGrid", () => {
   it("draws its own frame unless its container already draws one", () => {
     const { container, rerender } = render(<ResultsGrid buffer={filledBuffer(3)} status={{ kind: "complete" }} />);
     expect(container.firstElementChild?.getAttribute("data-framed")).toBeNull();
-    rerender(<ResultsGrid buffer={filledBuffer(3)} status={{ kind: "complete" }} framed={false} />);
+    rerender(<ResultsGrid buffer={filledBuffer(3)} status={{ kind: "complete" }} isFramed={false} />);
     expect(container.firstElementChild?.getAttribute("data-framed")).toBe("false");
   });
 

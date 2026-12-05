@@ -1,6 +1,8 @@
 type JsonRecord = Readonly<Record<string, unknown>>;
 
 const EMPTY: JsonRecord = Object.freeze({});
+/** Keys that would reparent an object a consumer merges the entries into. */
+const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /**
  * Defensive reading of JSON the library did not produce, such as a server's error body.
@@ -41,6 +43,21 @@ export class JsonBody {
   array(key: string): readonly unknown[] {
     const value = this.own(key);
     return Array.isArray(value) ? value : [];
+  }
+
+  /** The non-empty strings of the array under `key`, or `undefined` when there are none. */
+  texts(key: string): string[] | undefined {
+    const texts = this.array(key).filter((value): value is string => typeof value === "string" && value.length > 0);
+    return texts.length > 0 ? texts : undefined;
+  }
+
+  /**
+   * Every own entry except `excluded`, as a new object. A key that would reparent the object (`__proto__`) is
+   * dropped; the values are the parsed JSON as is.
+   */
+  entriesExcept(excluded: ReadonlySet<string>): Record<string, unknown> {
+    const kept = this.keys().filter((key) => !excluded.has(key) && !PROTOTYPE_KEYS.has(key));
+    return Object.fromEntries(kept.map((key) => [key, this.own(key)]));
   }
 
   /** The raw value under `key`, unchecked. */

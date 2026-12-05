@@ -27,7 +27,7 @@ describe("CellFormatter", () => {
     expect(formatCell(vectorFromArray([9007199254740993n], new Int64()), 0)).toMatchObject({
       text: "9007199254740993",
       kind: "number",
-      truncated: false,
+      isTruncated: false,
     });
     expect(formatCell(vectorFromArray([18446744073709551615n], new Uint64()), 0).text).toBe(
       "18446744073709551615",
@@ -108,7 +108,7 @@ describe("CellFormatter", () => {
     const bytes = Uint8Array.from({ length: 100 }, (_, index) => index);
     const cell = formatCell(vectorFromArray([bytes], new Binary()), 0, { maxLength: 16 });
     expect(cell.kind).toBe("binary");
-    expect(cell.truncated).toBe(true);
+    expect(cell.isTruncated).toBe(true);
     expect(cell.text.startsWith("0x0001020304050607")).toBe(true);
     expect(cell.fullText()).toBe(`0x${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`);
   });
@@ -116,7 +116,7 @@ describe("CellFormatter", () => {
   it("truncates long text for display but keeps the exact value available", () => {
     const value = "x".repeat(1000);
     const cell = formatCell(vectorFromArray([value], new Utf8()), 0, { maxLength: 10 });
-    expect(cell).toMatchObject({ text: `${"x".repeat(10)}…`, truncated: true });
+    expect(cell).toMatchObject({ text: `${"x".repeat(10)}…`, isTruncated: true });
     expect(cell.fullText()).toBe(value);
   });
 });
@@ -127,7 +127,7 @@ describe("CellFormatter bounds (security review)", () => {
     const vector = vectorFromArray([bytes], new Binary());
     const formatter = new CellFormatter({ maxLength: 4 });
     const cell = formatter.format(vector, 0);
-    expect(cell).toMatchObject({ text: "0xabababab…", kind: "binary", truncated: true });
+    expect(cell).toMatchObject({ text: "0xabababab…", kind: "binary", isTruncated: true });
     expect(cell.fullText()).toHaveLength(2 + bytes.length * 2);
   });
 

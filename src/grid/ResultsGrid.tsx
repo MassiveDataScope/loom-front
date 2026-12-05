@@ -11,11 +11,12 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { Completeness, ResultBuffer } from "../arrow/index.js";
+import type { ResultBuffer } from "../arrow/index.js";
 import { Column, ColumnType, EmptyState, TypeBadge } from "../ui/index.js";
 import { CellDetail } from "./CellDetail.js";
 import { GridStatus } from "./GridStatus.js";
-import { DEFAULT_GRID_LABELS, type GridLabels, type GridStatusInput } from "./labels.js";
+import { DEFAULT_GRID_LABELS, type GridLabels } from "./labels.js";
+import { ShownStatus, type GridStatusInput } from "./shown-status.js";
 import styles from "./ResultsGrid.module.css";
 
 /** A column of the grid: its position and what it is. */
@@ -38,7 +39,7 @@ export interface ResultsGridProps {
   readonly onCopyCell?: (text: string) => void;
   readonly labels?: Partial<GridLabels>;
   /** Draws its own frame (the default); false inside a container that already draws one. */
-  readonly framed?: boolean;
+  readonly isFramed?: boolean;
 }
 
 const HEADER_ROW = -1;
@@ -74,22 +75,15 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** The host's status, unless the buffer knows better: it ran out of budget, or it is not the whole answer. */
-function shownStatus(host: GridStatusInput, completeness: Completeness): GridStatusInput {
-  if (completeness === "over_budget") return { kind: "over_budget", message: host.message };
-  if (completeness === "incomplete" && host.kind === "complete") return { kind: "incomplete", message: host.message };
-  return host;
-}
-
 /**
  * Virtualized view over a `ResultBuffer`: only visible cells are formatted or
  * mounted. It never sorts or filters, because the rows may be a partial result
  * and any local order would pass for a global one.
  */
-export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu, onCopyCell, labels: labelOverrides, framed = true }: ResultsGridProps) {
+export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu, onCopyCell, labels: labelOverrides, isFramed = true }: ResultsGridProps) {
   const labels = { ...DEFAULT_GRID_LABELS, ...labelOverrides };
   const snapshot = useSyncExternalStore(buffer.subscribe, buffer.getSnapshot, buffer.getSnapshot);
-  const status = shownStatus(hostStatus, snapshot.completeness);
+  const status = ShownStatus.from(hostStatus, snapshot.completeness);
   const schema = buffer.schema;
   const fields = useMemo(() => schema?.fields ?? [], [schema]);
   const columnCount = fields.length;
@@ -231,9 +225,9 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
 
   if (columnCount === 0) {
     return (
-      <div className={styles.wrapper} data-framed={framed ? undefined : "false"}>
+      <div className={styles.wrapper} data-framed={isFramed ? undefined : "false"}>
         <GridStatus status={status} labels={labels} />
-        {status.kind === "idle" ? <EmptyState title={labels.idleTitle} description={labels.idleDescription} /> : null}
+        {status.isIdle ? <EmptyState title={labels.idleTitle} description={labels.idleDescription} /> : null}
       </div>
     );
   }
@@ -246,10 +240,10 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
   // With no data rows the header is the only place the tab stop can live.
   const tabStopRow = rowCount === 0 ? HEADER_ROW : focused.row;
   const isTabStop = (row: number, column: number) => row === tabStopRow && column === focused.column;
-  const isEmptyResult = rowCount === 0 && status.kind === "complete";
+  const isEmptyResult = status.isEmptyAnswer(rowCount);
 
   return (
-    <div className={styles.wrapper} data-framed={framed ? undefined : "false"}>
+    <div className={styles.wrapper} data-framed={isFramed ? undefined : "false"}>
       <GridStatus status={status} labels={labels} />
       <div
         ref={scrollRef}
@@ -257,7 +251,7 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
         aria-label={labels.gridName}
         aria-rowcount={rowCount + 1}
         aria-colcount={columnCount}
-        aria-busy={status.kind === "running"}
+        aria-busy={status.isRunning}
         className={styles.scroll}
         onKeyDown={onKeyDown}
       >

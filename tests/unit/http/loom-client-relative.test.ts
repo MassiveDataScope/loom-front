@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoomClient } from "../../../src/http";
-import { CSRF, TOKEN, clientWith as clientOn, csrfSource, tokenSource } from "./client-doubles";
+import { CSRF, TOKEN, clientWith, csrfSource, tokenSource } from "./client-doubles";
 import type { Paths } from "./paths";
 
 /**
@@ -15,8 +15,8 @@ class BrowserRequest extends Request {
   }
 }
 
-function clientWith(baseUrl = "/api/v1") {
-  return clientOn({ baseUrl, tokenSource, csrf: { source: csrfSource } });
+function relativeClient(baseUrl = "/api/v1") {
+  return clientWith({ baseUrl, tokenSource, csrf: { source: csrfSource } });
 }
 
 describe("LoomClient with a relative baseUrl, as in a same-origin BFF", () => {
@@ -24,7 +24,7 @@ describe("LoomClient with a relative baseUrl, as in a same-origin BFF", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("resolves the base against the page and sends the credential to the page's origin", async () => {
-    const { client, sent } = clientWith();
+    const { client, sent } = relativeClient();
     await client.api.POST("/tables", { body: { name: "x" } });
 
     const request = sent()[0];
@@ -39,7 +39,7 @@ describe("LoomClient with a relative baseUrl, as in a same-origin BFF", () => {
     ["a control character the parser strips", "/\t/evil.example"],
     ["a newline the parser strips", "/\n/evil.example"],
   ])("sends neither credential nor CSRF token to %s (%j)", async (_case, disguisedBaseUrl) => {
-    const { client, sent } = clientWith();
+    const { client, sent } = relativeClient();
     await client.api.POST("/tables", { baseUrl: disguisedBaseUrl, body: { name: "x" } });
 
     const request = sent()[0];

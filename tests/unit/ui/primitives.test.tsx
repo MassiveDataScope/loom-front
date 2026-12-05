@@ -72,7 +72,7 @@ describe("Panel", () => {
         <Panel title="Framed">
           <p>a</p>
         </Panel>
-        <Panel title="Flush" flush>
+        <Panel title="Flush" isFlush>
           <p>b</p>
         </Panel>
       </>,

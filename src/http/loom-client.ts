@@ -1,5 +1,6 @@
 import createClient, { defaultPathSerializer, type Client } from "openapi-fetch";
 import { ApiError, type CsrfTokenSource, type TokenSource } from "../core/index.js";
+import { HttpErrorResponse } from "./http-error-response.js";
 
 /** BFF mode's double-submit protection: the token's source, and the header it travels in. */
 export interface CsrfOptions {
@@ -131,7 +132,7 @@ export class LoomClient<Paths extends object> {
     } catch (error) {
       throw this.#isAbort(error) ? error : ApiError.fromNetworkFailure(error);
     }
-    if (!response.ok) throw await ApiError.fromResponse(response);
+    if (!response.ok) throw await new HttpErrorResponse(response).toApiError();
     return response;
   }
 

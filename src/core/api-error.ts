@@ -44,15 +44,6 @@ export interface ApiErrorInit {
 const LOOM_DETAIL_KEYS = new Set(["code", "message", "trace_id", "entity", "id", "violations", "committed", "reason", "missing"]);
 const RETRYABLE_STATUSES = new Set([429, 503]);
 const NO_RESPONSE = 0;
-/** Enough for any loom error body; a longer one is not read, so a hostile server cannot exhaust memory. */
-const MAX_ERROR_BODY_BYTES = 64 * 1024;
-/** One day: a longer wait would overflow a browser timer and fire at once. */
-const MAX_RETRY_AFTER_SECONDS = 86_400;
-/** RFC 9110 §10.2.3: `delay-seconds`, or an HTTP-date in the IMF-fixdate form every sender must use. */
-const DELAY_SECONDS = /^\d+$/;
-const IMF_FIXDATE = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
-/** Keys that would reparent an object a consumer merges the extra fields into. */
-const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /**
  * The single error screens deal with, whatever the server or the network produced.
@@ -105,13 +96,13 @@ export class ApiError extends Error {
   }
 
   /**
-   * Reads any non-2xx response. Never throws, and only shows text the server put in a recognised field.
+   * Reads loom's error body, `{"detail": {code, message, trace_id, …}}`, already parsed. Never throws, and only
+   * shows text the server put in a recognised field. Reading the bytes is the transport's job (`http`).
    *
-   * @param now - Epoch milliseconds, to turn an HTTP-date `Retry-After` into seconds.
+   * @param body - The parsed JSON, or `undefined` when there was none or it could not be read.
    */
-  static async fromResponse(response: Response, now: number = Date.now()): Promise<ApiError> {
-    const status = response.status;
-    const root = JsonBody.from(await ApiError.readJson(response));
+  static fromLoomBody(status: number, body: unknown, retryAfterSeconds?: number): ApiError {
+    const root = JsonBody.from(body);
     const rawDetail = root.value("detail");
     const detail = root.object("detail");
     const message = detail.text("message") ?? (typeof rawDetail === "string" ? rawDetail : undefined);
@@ -125,11 +116,11 @@ export class ApiError extends Error {
       entityId: detail.stringOrNumber("id"),
       violations: Violation.listFrom(detail.value("violations")),
       reason: detail.text("reason"),
-      missing: ApiError.textsOf(detail.array("missing")),
+      missing: detail.texts("missing"),
       isCommitted: detail.boolean("committed"),
-      retryAfterSeconds: ApiError.retryAfterSecondsOf(response.headers.get("retry-after"), now),
+      retryAfterSeconds,
       isRetryable: detail.boolean("retryable"),
-      fields: ApiError.extraFieldsOf(detail),
+      fields: detail.entriesExcept(LOOM_DETAIL_KEYS),
     });
   }
 
@@ -157,51 +148,5 @@ export class ApiError extends Error {
     if (error instanceof ApiError) return error;
     const message = error instanceof Error ? error.message : "Unexpected failure";
     return ApiError.fromClientFailure(fallbackCode, message, error);
-  }
-
-  private static async readJson(response: Response): Promise<unknown> {
-    try {
-      const text = await ApiError.readCappedText(response);
-      return text === undefined ? undefined : JSON.parse(text);
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** The body as text, or `undefined` once it passes `MAX_ERROR_BODY_BYTES`; the rest is never downloaded. */
-  private static async readCappedText(response: Response): Promise<string | undefined> {
-    if (!response.body) return "";
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let received = 0;
-    let text = "";
-    try {
-      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-        received += chunk.value.byteLength;
-        if (received > MAX_ERROR_BODY_BYTES) return undefined;
-        text += decoder.decode(chunk.value, { stream: true });
-      }
-      return text + decoder.decode();
-    } finally {
-      await reader.cancel().catch(() => undefined);
-    }
-  }
-
-  private static textsOf(values: readonly unknown[]): string[] | undefined {
-    const texts = values.filter((value): value is string => typeof value === "string" && value.length > 0);
-    return texts.length > 0 ? texts : undefined;
-  }
-
-  private static retryAfterSecondsOf(header: string | null, now: number): number | undefined {
-    if (!header) return undefined;
-    if (DELAY_SECONDS.test(header)) return Math.min(Number(header), MAX_RETRY_AFTER_SECONDS);
-    const date = IMF_FIXDATE.test(header) ? Date.parse(header) : Number.NaN;
-    if (Number.isNaN(date)) return undefined;
-    return Math.min(Math.max(0, Math.round((date - now) / 1000)), MAX_RETRY_AFTER_SECONDS);
-  }
-
-  private static extraFieldsOf(detail: JsonBody): Record<string, unknown> {
-    const extra = detail.keys().filter((key) => !LOOM_DETAIL_KEYS.has(key) && !PROTOTYPE_KEYS.has(key));
-    return Object.fromEntries(extra.map((key) => [key, detail.value(key)]));
   }
 }

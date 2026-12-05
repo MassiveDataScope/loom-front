@@ -12,60 +12,60 @@ async function restrictedImports(file: string, code: string): Promise<string[]> 
     .map((message) => message.message);
 }
 
-const use = (specifier: string, name = "x") => `import { ${name} } from "${specifier}";\nexport const a = ${name};`;
-const useType = (specifier: string, name = "X") => `import type { ${name} } from "${specifier}";\nexport type A = ${name};`;
+const importOf = (specifier: string, name = "x") => `import { ${name} } from "${specifier}";\nexport const a = ${name};`;
+const typeImportOf = (specifier: string, name = "X") => `import type { ${name} } from "${specifier}";\nexport type A = ${name};`;
 
 describe("layer boundaries (constitution IV)", () => {
   it.each([
-    ["src/core/x.ts", use("react")],
-    ["src/core/x.ts", use("../http")],
-    ["src/http/x.ts", use("react")],
-    ["src/http/x.ts", use("apache-arrow")],
-    ["src/http/x.ts", use("../arrow")],
-    ["src/arrow/x.ts", use("react")],
-    ["src/arrow/x.ts", use("../http")],
-    ["src/react/x.ts", use("../arrow")],
-    ["src/react/x.ts", use("apache-arrow")],
-    ["src/react/x.ts", use("../http")],
-    ["src/ui/x.ts", use("../http")],
-    ["src/ui/x.ts", use("../arrow")],
-    ["src/ui/x.ts", use("../grid")],
-    ["src/ui/x.ts", use("../core")],
-    ["src/grid/x.ts", use("../http")],
-    ["src/grid/x.ts", use("../core")],
-    ["src/grid/x.ts", use("../arrow")],
-    ["src/arrow/x.ts", use("@massivedatascope/loom-front/core")],
-    ["src/ui/x.ts", use("@periplo/core/ui")],
-    ["src/core/x.ts", use("periplo-web/src/app/App")],
-    ["src/grid/x.ts", use("../../../periplo/apps/web/src/app/App")],
-    ["src/core/x.ts", use("lodash")],
-    ["src/http/x.ts", use("axios")],
-    ["src/arrow/x.ts", use("@tanstack/query-core")],
-    ["src/ui/x.ts", use("react-dom")],
-    ["src/ui/x.ts", use("@tanstack/react-virtual")],
-    ["src/grid/x.ts", use("apache-arrow")],
-    ["src/react/x.ts", use("react-dom/client")],
+    ["src/core/x.ts", importOf("react")],
+    ["src/core/x.ts", importOf("../http")],
+    ["src/http/x.ts", importOf("react")],
+    ["src/http/x.ts", importOf("apache-arrow")],
+    ["src/http/x.ts", importOf("../arrow")],
+    ["src/arrow/x.ts", importOf("react")],
+    ["src/arrow/x.ts", importOf("../http")],
+    ["src/react/x.ts", importOf("../arrow")],
+    ["src/react/x.ts", importOf("apache-arrow")],
+    ["src/react/x.ts", importOf("../http")],
+    ["src/ui/x.ts", importOf("../http")],
+    ["src/ui/x.ts", importOf("../arrow")],
+    ["src/ui/x.ts", importOf("../grid")],
+    ["src/ui/x.ts", importOf("../core")],
+    ["src/grid/x.ts", importOf("../http")],
+    ["src/grid/x.ts", importOf("../core")],
+    ["src/grid/x.ts", importOf("../arrow")],
+    ["src/arrow/x.ts", importOf("@massivedatascope/loom-front/core")],
+    ["src/ui/x.ts", importOf("@periplo/core/ui")],
+    ["src/core/x.ts", importOf("periplo-web/src/app/App")],
+    ["src/grid/x.ts", importOf("../../../periplo/apps/web/src/app/App")],
+    ["src/core/x.ts", importOf("lodash")],
+    ["src/http/x.ts", importOf("axios")],
+    ["src/arrow/x.ts", importOf("@tanstack/query-core")],
+    ["src/ui/x.ts", importOf("react-dom")],
+    ["src/ui/x.ts", importOf("@tanstack/react-virtual")],
+    ["src/grid/x.ts", importOf("apache-arrow")],
+    ["src/react/x.ts", importOf("react-dom/client")],
   ])("rejects a forbidden import in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).not.toEqual([]);
   });
 
   it.each([
-    ["src/http/x.ts", use("../core")],
-    ["src/http/x.ts", use("openapi-fetch")],
-    ["src/arrow/x.ts", use("apache-arrow")],
-    ["src/react/x.ts", useType("../arrow")],
-    ["src/react/x.ts", useType("apache-arrow")],
-    ["src/react/x.ts", use("react")],
-    ["src/ui/x.ts", use("react")],
-    ["src/ui/x.ts", useType("../core", "ApiError")],
-    ["src/grid/x.ts", useType("../arrow")],
-    ["src/grid/x.ts", use("../ui")],
-    ["src/grid/x.ts", use("@tanstack/react-virtual")],
-    ["tests/unit/x.test.ts", use("../../src/http")],
-    ["src/ui/x.tsx", use("./Button.module.css")],
-    ["src/ui/x.tsx", use("./column.js")],
-    ["src/react/x.ts", use("react/jsx-runtime")],
-    ["src/grid/x.ts", useType("@tanstack/react-virtual", "Range")],
+    ["src/http/x.ts", importOf("../core")],
+    ["src/http/x.ts", importOf("openapi-fetch")],
+    ["src/arrow/x.ts", importOf("apache-arrow")],
+    ["src/react/x.ts", typeImportOf("../arrow")],
+    ["src/react/x.ts", typeImportOf("apache-arrow")],
+    ["src/react/x.ts", importOf("react")],
+    ["src/ui/x.ts", importOf("react")],
+    ["src/ui/x.ts", typeImportOf("../core", "ApiError")],
+    ["src/grid/x.ts", typeImportOf("../arrow")],
+    ["src/grid/x.ts", importOf("../ui")],
+    ["src/grid/x.ts", importOf("@tanstack/react-virtual")],
+    ["tests/unit/x.test.ts", importOf("../../src/http")],
+    ["src/ui/x.tsx", importOf("./Button.module.css")],
+    ["src/ui/x.tsx", importOf("./column.js")],
+    ["src/react/x.ts", importOf("react/jsx-runtime")],
+    ["src/grid/x.ts", typeImportOf("@tanstack/react-virtual", "Range")],
   ])("allows the declared dependency in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).toEqual([]);
   });
@@ -104,22 +104,22 @@ const PRODUCT_IMPORTS = ["@periplo/core", "@periplo/core/ui", "periplo-web", "..
 
 describe("every pair of the layer table (US5)", () => {
   it.each(forbiddenValueImports)("src/%s may not import %s at run time", async (from, to) => {
-    expect(await restrictedImports(`src/${from}/x.ts`, use(`../${to}`))).not.toEqual([]);
-    expect(await restrictedImports(`src/${from}/deep/x.ts`, use(`../../${to}/index.js`))).not.toEqual([]);
+    expect(await restrictedImports(`src/${from}/x.ts`, importOf(`../${to}`))).not.toEqual([]);
+    expect(await restrictedImports(`src/${from}/deep/x.ts`, importOf(`../../${to}/index.js`))).not.toEqual([]);
   });
 
   it.each(forbiddenTypeImports)("src/%s may not even import types from %s", async (from, to) => {
-    expect(await restrictedImports(`src/${from}/x.ts`, useType(`../${to}`))).not.toEqual([]);
+    expect(await restrictedImports(`src/${from}/x.ts`, typeImportOf(`../${to}`))).not.toEqual([]);
   });
 
   it.each(allowedTypeImports)("src/%s may import types from %s", async (from, to) => {
-    expect(await restrictedImports(`src/${from}/x.ts`, useType(`../${to}`))).toEqual([]);
+    expect(await restrictedImports(`src/${from}/x.ts`, typeImportOf(`../${to}`))).toEqual([]);
   });
 
   it.each(LAYER_NAMES.flatMap((layer) => PRODUCT_IMPORTS.map((product) => [layer, product] as const)))(
     "src/%s never imports the product %s",
     async (layer, product) => {
-      expect(await restrictedImports(`src/${layer}/x.ts`, use(product))).not.toEqual([]);
+      expect(await restrictedImports(`src/${layer}/x.ts`, importOf(product))).not.toEqual([]);
     },
   );
 });

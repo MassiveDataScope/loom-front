@@ -75,7 +75,7 @@ describe("StatusSwatch", () => {
   it("marks a superseded state (a failure tried again) so it reads dimmed, and nothing else", () => {
     const { container } = render(
       <>
-        <StatusSwatch status="failed" shape="bar" superseded />
+        <StatusSwatch status="failed" shape="bar" isSuperseded />
         <StatusSwatch status="failed" shape="bar" />
       </>,
     );

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalStoragePreferenceStore } from "../../../src/ui/preference-store";
 import { THEMES, ThemePreference } from "../../../src/ui/theme-preference";
-import { MemoryPreferenceStore, memoryStorage } from "../../support/preference-doubles";
+import { MemoryPreferenceStore, MemoryStorage } from "../../support/preference-doubles";
 
 let store: MemoryPreferenceStore;
 
 beforeEach(() => {
   store = new MemoryPreferenceStore();
-  vi.stubGlobal("localStorage", memoryStorage());
+  vi.stubGlobal("localStorage", new MemoryStorage());
 });
 
 afterEach(() => {
@@ -57,7 +57,7 @@ describe("ThemePreference", () => {
     const blocked = () => {
       throw new Error("blocked");
     };
-    vi.stubGlobal("localStorage", { ...memoryStorage(), getItem: blocked, setItem: blocked });
+    vi.stubGlobal("localStorage", Object.assign(new MemoryStorage(), { getItem: blocked, setItem: blocked }));
     const preference = new ThemePreference(new LocalStoragePreferenceStore());
     expect(preference.load()).toBe("system");
     expect(() => preference.apply("light")).not.toThrow();

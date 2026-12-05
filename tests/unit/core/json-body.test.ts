@@ -35,4 +35,18 @@ describe("JsonBody", () => {
     expect(body.keys()).toEqual(["code", "query_id"]);
     expect(body.value("query_id")).toBe("q-1");
   });
+
+  it("reads only the non-empty strings of an array, and undefined when there are none", () => {
+    const body = JsonBody.from({ missing: ["operator", 7, "", "auditor"], none: [1, ""] });
+    expect(body.texts("missing")).toEqual(["operator", "auditor"]);
+    expect(body.texts("none")).toBeUndefined();
+    expect(body.texts("absent")).toBeUndefined();
+  });
+
+  it("hands back every own entry except the excluded keys and the prototype keys", () => {
+    const body = JsonBody.from(JSON.parse('{"code":"x","query_id":"q-1","__proto__":{"admin":true},"constructor":1}'));
+    const entries = body.entriesExcept(new Set(["code"]));
+    expect(entries).toEqual({ query_id: "q-1" });
+    expect(Object.getPrototypeOf(entries)).toBe(Object.prototype);
+  });
 });

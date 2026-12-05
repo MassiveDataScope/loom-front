@@ -18,12 +18,23 @@ export interface TabsProps {
   onSelect(id: string): void;
 }
 
-const tabDomId = (idPrefix: string, id: string) => `${idPrefix}-tab-${id}`;
-const panelDomId = (idPrefix: string, id: string) => `${idPrefix}-tabpanel-${id}`;
+/** The DOM ids that tie each tab of one list to its panel: both halves of the ARIA relationship, in one place. */
+class TabIds {
+  constructor(private readonly idPrefix: string) {}
+
+  tab(id: string): string {
+    return `${this.idPrefix}-tab-${id}`;
+  }
+
+  panel(id: string): string {
+    return `${this.idPrefix}-tabpanel-${id}`;
+  }
+}
 
 /** A tab list with one tab stop: arrows, Home and End move and select, as the ARIA pattern asks. */
 export function Tabs({ idPrefix, label, tabs, selected, onSelect }: TabsProps) {
   const listRef = useRef<HTMLDivElement>(null);
+  const ids = new TabIds(idPrefix);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     const current = tabs.findIndex((tab) => tab.id === selected);
@@ -38,7 +49,7 @@ export function Tabs({ idPrefix, label, tabs, selected, onSelect }: TabsProps) {
     if (!next) return;
     event.preventDefault();
     onSelect(next.id);
-    listRef.current?.querySelector<HTMLElement>(`#${CSS.escape(tabDomId(idPrefix, next.id))}`)?.focus();
+    listRef.current?.querySelector<HTMLElement>(`#${CSS.escape(ids.tab(next.id))}`)?.focus();
   }
 
   return (
@@ -46,11 +57,11 @@ export function Tabs({ idPrefix, label, tabs, selected, onSelect }: TabsProps) {
       {tabs.map((tab) => (
         <button
           key={tab.id}
-          id={tabDomId(idPrefix, tab.id)}
+          id={ids.tab(tab.id)}
           type="button"
           role="tab"
           aria-selected={tab.id === selected}
-          aria-controls={panelDomId(idPrefix, tab.id)}
+          aria-controls={ids.panel(tab.id)}
           tabIndex={tab.id === selected ? 0 : -1}
           className={styles.tab}
           onClick={() => onSelect(tab.id)}
@@ -73,8 +84,9 @@ export interface TabPanelProps {
 
 /** The panel of the selected tab; render only the selected one. */
 export function TabPanel({ idPrefix, tab, children, className }: TabPanelProps) {
+  const ids = new TabIds(idPrefix);
   return (
-    <div id={panelDomId(idPrefix, tab)} role="tabpanel" aria-labelledby={tabDomId(idPrefix, tab)} className={className}>
+    <div id={ids.panel(tab)} role="tabpanel" aria-labelledby={ids.tab(tab)} className={className}>
       {children}
     </div>
   );

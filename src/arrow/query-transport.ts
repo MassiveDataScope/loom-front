@@ -7,7 +7,7 @@ export interface QueryStatus {
   readonly state: QueryState;
   readonly rows: number;
   readonly bytes: number;
-  readonly truncated: boolean;
+  readonly isTruncated: boolean;
   readonly snapshots: Readonly<Record<string, number>>;
   readonly error?: { readonly code: string; readonly message: string } | null;
 }

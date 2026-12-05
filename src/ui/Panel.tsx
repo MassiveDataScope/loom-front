@@ -8,14 +8,14 @@ export interface PanelProps {
   readonly children: ReactNode;
   readonly className?: string;
   /** Lays the content edge to edge, for content that is itself a framed surface (a results sheet). */
-  readonly flush?: boolean;
+  readonly isFlush?: boolean;
 }
 
 /** A titled surface; exposed as a landmark region named by its heading. */
-export function Panel({ title, actions, children, className, flush = false }: PanelProps) {
+export function Panel({ title, actions, children, className, isFlush = false }: PanelProps) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} data-flush={flush || undefined} className={classNames(styles.panel, className)}>
+    <section aria-labelledby={headingId} data-flush={isFlush || undefined} className={classNames(styles.panel, className)}>
       <header className={styles.header}>
         <h2 id={headingId} className={styles.title}>
           {title}
