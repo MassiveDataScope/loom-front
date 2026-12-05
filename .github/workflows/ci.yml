@@ -13,20 +13,15 @@ concurrency:
 
 permissions: {}
 
-jobs:
-  node:
-    permissions:
-      contents: read
-    uses: MassiveDataScope/loom-actions/.github/workflows/node-ci.yml@162f79c6b75e77b9f090df823db968cbb93fa817 # v1.13.3
-    with:
-      node-version: "22"
-      # The e2e suite arrives with US3 (tasks T044, T053); Playwright fails when it finds no test, so the
-      # command is added back then: e2e-command: "npm run test:e2e"
+defaults:
+  run:
+    shell: bash
 
-  package:
-    name: package
+jobs:
+  check:
+    name: check
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -40,13 +35,56 @@ jobs:
       - run: npm ci
       # Production dependencies only: a high or critical advisory blocks the change (constitution V, FR-028).
       - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:coverage
       - run: npm run build
       - run: npm publish --dry-run
 
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      # --no keeps npx on the locked Playwright: the browser build must match it.
+      - run: npx --no playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Store the Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  security:
+    permissions:
+      contents: read
+      security-events: write # CodeQL
+      pull-requests: write # dependency review comment
+      actions: read # CodeQL
+    uses: MassiveDataScope/loom-actions/.github/workflows/repo-security.yml@162f79c6b75e77b9f090df823db968cbb93fa817 # v1.13.3
+    with:
+      codeql-languages: "javascript-typescript"
+      dependency-review: true
+
   gate:
     name: gate
-    if: always()
-    needs: [node, package]
+    if: ${{ always() }}
+    needs: [check, e2e, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
