@@ -1,0 +1,60 @@
+name: ci
+
+# `gate` is the single required check: it fails when any job it waits for did not succeed.
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  node:
+    permissions:
+      contents: read
+    uses: MassiveDataScope/loom-actions/.github/workflows/node-ci.yml@162f79c6b75e77b9f090df823db968cbb93fa817 # v1.13.3
+    with:
+      node-version: "22"
+      # The e2e suite arrives with US3 (tasks T044, T053); Playwright fails when it finds no test, so the
+      # command is added back then: e2e-command: "npm run test:e2e"
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      # Production dependencies only: a high or critical advisory blocks the change (constitution V, FR-028).
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+      - run: npm publish --dry-run
+
+  gate:
+    name: gate
+    if: always()
+    needs: [node, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || { echo "a job ended in: $result"; exit 1; }
+          done

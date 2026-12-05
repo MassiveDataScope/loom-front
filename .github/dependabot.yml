@@ -1,0 +1,32 @@
+version: 2
+
+updates:
+  # Titles become `build(deps): bump …`: a Conventional Commit that makes no release.
+  - package-ecosystem: "npm"
+    directory: "/"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    schedule:
+      interval: "weekly"
+    # A brand-new release waits a week: most hijacked versions are yanked within days.
+    cooldown:
+      default-days: 7
+    versioning-strategy: "increase-if-necessary"
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
