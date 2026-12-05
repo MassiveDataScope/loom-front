@@ -246,7 +246,7 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     file: "tests/unit/grid/ResultsGrid.test.tsx",
     name: "filledBuffer",
     motive: "pure",
-    why: "a closed ResultBuffer holding a number of rows",
+    why: "an open ResultBuffer holding a number of rows",
   },
   {
     file: "tests/unit/grid/shown-status.test.ts",
