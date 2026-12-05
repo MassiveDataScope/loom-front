@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.DS_Store
+
+# Spec Kit and local tooling: working state, not versioned
+.specify/
+specs/
+.codegraph/
+.playwright-mcp/
