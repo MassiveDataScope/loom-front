@@ -70,3 +70,68 @@ describe("layer boundaries (constitution IV)", () => {
     expect(await restrictedImports(file, code)).toEqual([]);
   });
 });
+
+/**
+ * The layer table of contracts/public-api.md, restated here on purpose: the test is the specification the lint
+ * configuration must satisfy, not a copy of it. `types` are allowed as `import type` only.
+ */
+const LAYER_TABLE = {
+  core: { values: [], types: [] },
+  http: { values: ["core"], types: [] },
+  arrow: { values: ["core"], types: [] },
+  react: { values: ["core"], types: ["arrow"] },
+  ui: { values: [], types: ["core"] },
+  grid: { values: ["ui"], types: ["core", "arrow"] },
+} as const satisfies Record<string, { values: readonly string[]; types: readonly string[] }>;
+type Layer = keyof typeof LAYER_TABLE;
+const LAYER_NAMES = Object.keys(LAYER_TABLE) as Layer[];
+
+const forbiddenValueImports = LAYER_NAMES.flatMap((from) =>
+  LAYER_NAMES.filter((to) => to !== from && !(LAYER_TABLE[from].values as readonly string[]).includes(to)).map(
+    (to) => [from, to] as const,
+  ),
+);
+const forbiddenTypeImports = LAYER_NAMES.flatMap((from) =>
+  LAYER_NAMES.filter(
+    (to) =>
+      to !== from &&
+      !(LAYER_TABLE[from].values as readonly string[]).includes(to) &&
+      !(LAYER_TABLE[from].types as readonly string[]).includes(to),
+  ).map((to) => [from, to] as const),
+);
+const allowedTypeImports = LAYER_NAMES.flatMap((from) => LAYER_TABLE[from].types.map((to) => [from, to] as const));
+const PRODUCT_IMPORTS = ["@periplo/core", "@periplo/core/ui", "periplo-web", "../../../periplo/apps/web/src/main"];
+
+describe("every pair of the layer table (US5)", () => {
+  it.each(forbiddenValueImports)("src/%s may not import %s at run time", async (from, to) => {
+    expect(await restrictedImports(`src/${from}/x.ts`, use(`../${to}`))).not.toEqual([]);
+    expect(await restrictedImports(`src/${from}/deep/x.ts`, use(`../../${to}/index.js`))).not.toEqual([]);
+  });
+
+  it.each(forbiddenTypeImports)("src/%s may not even import types from %s", async (from, to) => {
+    expect(await restrictedImports(`src/${from}/x.ts`, useType(`../${to}`))).not.toEqual([]);
+  });
+
+  it.each(allowedTypeImports)("src/%s may import types from %s", async (from, to) => {
+    expect(await restrictedImports(`src/${from}/x.ts`, useType(`../${to}`))).toEqual([]);
+  });
+
+  it.each(LAYER_NAMES.flatMap((layer) => PRODUCT_IMPORTS.map((product) => [layer, product] as const)))(
+    "src/%s never imports the product %s",
+    async (layer, product) => {
+      expect(await restrictedImports(`src/${layer}/x.ts`, use(product))).not.toEqual([]);
+    },
+  );
+});
+
+describe("the real source (US5)", () => {
+  it("respects the layer boundaries in every file under src/", async () => {
+    const results = await eslint.lintFiles(["src/**/*.{ts,tsx}"]);
+    const violations = results.flatMap((result) =>
+      result.messages
+        .filter((message) => message.ruleId === "@typescript-eslint/no-restricted-imports")
+        .map((message) => `${result.filePath.slice(ROOT.length + 1)}:${message.line}: ${message.message}`),
+    );
+    expect(violations).toEqual([]);
+  }, 60_000);
+});
