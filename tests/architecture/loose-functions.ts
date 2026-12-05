@@ -16,7 +16,17 @@ export interface AllowedLooseFunction {
  * Module-level functions allowed outside a class, each with its motive (constitution III).
  * Components (`UpperCamelCase`) and hooks (`use…`) in `react/`, `ui/` and `grid/` need no entry.
  */
-export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [];
+export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
+  {
+    file: "src/grid/ResultsGrid.tsx",
+    name: "keepMounted",
+    motive: "framework",
+    why: "builds the rangeExtractor callback @tanstack/react-virtual asks for",
+  },
+  { file: "src/grid/ResultsGrid.tsx", name: "clamp", motive: "pure", why: "bounds a number between two others" },
+  { file: "src/ui/Tabs.tsx", name: "tabDomId", motive: "pure", why: "the DOM id of a tab, from its id" },
+  { file: "src/ui/Tabs.tsx", name: "panelDomId", motive: "pure", why: "the DOM id of a tab panel, from its tab id" },
+];
 
 export interface ModuleFunction {
   readonly file: string;
