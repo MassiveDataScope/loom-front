@@ -1,11 +1,11 @@
 name: release
 
-# On every push to master, release-please keeps one release PR up to date (version + CHANGELOG).
+# Run by hand until the first release: release-please then opens one release PR (version + CHANGELOG).
 # Merging it creates the vX.Y.Z tag and the GitHub release, and only then is the package published.
+# Once releases start, add `push: branches: [master]` so the release PR stays up to date by itself.
 
 on:
-  push:
-    branches: [master]
+  workflow_dispatch:
 
 permissions: {}
 
