@@ -78,13 +78,13 @@ describe("QueryController", () => {
     h.transport.streams[0]?.end();
     await flush();
 
-    expect(h.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-1", rows: 1, isTruncated: false });
+    expect(h.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-1", status: { rows: 1, isTruncated: false } });
     expect(h.sink.events).toEqual(["open", "push:1", "close:complete"]);
     expect(h.states).toEqual(["starting", "streaming", "completed"]);
     expect(h.transport.start).toHaveBeenCalledWith("select 1", expect.objectContaining({ maxRows: 5 }));
   });
 
-  it("completes with a product's wider status, and keeps only the library's fields in its state", async () => {
+  it("completes with a product's wider status, and keeps all of it in its state", async () => {
     const wider = { ...COMPLETED, rows: 2, snapshots: { orders: 4 }, bytes: 512 };
     const h = new ControllerHarness({ status: async () => wider });
     h.controller.run("select 1");
@@ -93,7 +93,7 @@ describe("QueryController", () => {
     h.transport.streams[0]?.end();
     await flush();
 
-    expect(h.controller.getState()).toEqual({ kind: "completed", generation: 1, queryId: "q-1", rows: 2, isTruncated: false });
+    expect(h.controller.getState()).toEqual({ kind: "completed", generation: 1, queryId: "q-1", status: wider });
   });
 
   it("returns the generation of the run just started, increasing on every call", () => {

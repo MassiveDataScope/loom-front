@@ -5,7 +5,8 @@ export type QueryState = (typeof QUERY_STATES)[number];
 
 /**
  * What any product's server says about a finished query: its state, how many rows, whether a limit cut it, and
- * its error. A product's transport may return more (sizes, snapshots); the controller reads only these.
+ * its error. A product's transport may return a wider status (sizes, snapshots): the controller decides on these
+ * fields and hands the whole status on in its `completed` state.
  */
 export interface QueryStatus {
   readonly state: QueryState;
@@ -43,8 +44,8 @@ export interface StartedQuery {
  * - `status` is asked after a clean end of stream: a stream is not a success until the server confirms it.
  * - `cancel` is best effort; its failures are ignored.
  */
-export interface ArrowQueryTransport {
+export interface ArrowQueryTransport<TStatus extends QueryStatus = QueryStatus> {
   start(sql: string, options: QueryStartOptions): Promise<StartedQuery>;
-  status(queryId: string, options: TransportCallOptions): Promise<QueryStatus>;
+  status(queryId: string, options: TransportCallOptions): Promise<TStatus>;
   cancel(queryId: string): Promise<void>;
 }
