@@ -1,7 +1,8 @@
 import { vi } from "vitest";
 import { LoomClient, type LoomClientOptions } from "../../../src/http";
 import type { Paths } from "./paths";
-import { MemoryCsrfTokenSource, MemoryTokenSource } from "../../support/credential-doubles";
+import { MemoryCsrfTokenSource } from "../../../src/testing";
+import { MemoryTokenSource } from "../../support/credential-doubles";
 
 /** The doubles every LoomClient test shares: a change of options or ports touches only this file. */
 export const TOKEN = "secret-bearer-token";

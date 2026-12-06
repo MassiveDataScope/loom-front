@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, vi } from "vitest";
 import { LocalStoragePreferenceStore } from "../../src/ui";
-import { MemoryPreferenceStore, MemoryStorage } from "../support/preference-doubles";
-import { describePreferenceStoreContract } from "./preference-store.contract";
+import { describePreferenceStoreContract, MemoryPreferenceStore } from "../../src/testing";
+import { MemoryStorage } from "../support/preference-doubles";
 
 beforeEach(() => vi.stubGlobal("localStorage", new MemoryStorage()));
 afterEach(() => vi.unstubAllGlobals());

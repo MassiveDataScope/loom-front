@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CsrfTokenSource } from "../../src/core";
+import type { CsrfTokenSource } from "../core/index.js";
 
 /** Builds a source whose BFF set `token`, or set nothing when it is null. */
 export type CsrfSourceFactory = (token: string | null) => CsrfTokenSource;
@@ -17,7 +17,8 @@ export function describeCsrfTokenSourceContract(name: string, makeSource: CsrfSo
 
     it("answers the same token on every call", () => {
       const source = makeSource("t-1");
-      expect([source.loadCsrfToken(), source.loadCsrfToken()]).toEqual(["t-1", "t-1"]);
+      const first = source.loadCsrfToken();
+      expect(source.loadCsrfToken()).toBe(first);
     });
   });
 }

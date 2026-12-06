@@ -44,6 +44,24 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "bounds a number between two others",
   },
   {
+    file: "src/testing/arrow-query-transport.contract.ts",
+    name: "describeArrowQueryTransportContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery a consumer runs against its own ArrowQueryTransport",
+  },
+  {
+    file: "src/testing/csrf-token-source.contract.ts",
+    name: "describeCsrfTokenSourceContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any CsrfTokenSource runs",
+  },
+  {
+    file: "src/testing/preference-store.contract.ts",
+    name: "describePreferenceStoreContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any PreferenceStore runs",
+  },
+  {
     file: "src/ui/class-names.ts",
     name: "classNames",
     motive: "pure",
@@ -105,16 +123,16 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "the source of a type-only import from a specifier",
   },
   {
-    file: "tests/contract/csrf-token-source.contract.ts",
-    name: "describeCsrfTokenSourceContract",
+    file: "tests/contract/batch-sink.contract.ts",
+    name: "describeBatchSinkContract",
     motive: "framework",
-    why: "registers a Vitest contract battery any CsrfTokenSource runs",
+    why: "registers a Vitest contract battery the BatchSink double and ResultBuffer run",
   },
   {
-    file: "tests/contract/preference-store.contract.ts",
-    name: "describePreferenceStoreContract",
+    file: "tests/contract/token-source.contract.ts",
+    name: "describeTokenSourceContract",
     motive: "framework",
-    why: "registers a Vitest contract battery any PreferenceStore runs",
+    why: "registers a Vitest contract battery any TokenSource runs",
   },
   {
     file: "tests/contract/security-lint.test.ts",

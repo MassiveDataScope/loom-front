@@ -117,13 +117,15 @@ import { ResultBuffer } from "${PACKAGE.name}/arrow";
 import { useQuerySession } from "${PACKAGE.name}/react";
 import { Column, ColumnType, ErrorNotice, ThemePreference } from "${PACKAGE.name}/ui";
 import { ResultsGrid, type GridColumn } from "${PACKAGE.name}/grid";
+import { MemoryCsrfTokenSource, describeCsrfTokenSourceContract } from "${PACKAGE.name}/testing";
 
 const header: GridColumn = { index: 0, column: new Column("id", ColumnType.parse("int64")) };
 const status: number = ApiError.fromClientFailure("over_budget", "message").status;
+const csrf: string | null = new MemoryCsrfTokenSource("a-token").loadCsrfToken();
 // The one expected error: if types were lost to \`any\`, this would compile.
 const wrong: number = header.column.name;
 
-export { LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, status, wrong };
+export { LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, describeCsrfTokenSourceContract, status, csrf, wrong };
 `;
 
 function diagnosticsFor(options: ts.CompilerOptions): string[] {

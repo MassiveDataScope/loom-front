@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PreferenceStore } from "../../src/ui";
+import type { PreferenceStore } from "../ui/index.js";
 
 /** What every `PreferenceStore` promises (its TSDoc), for the double and for each adapter alike. */
 export function describePreferenceStoreContract(name: string, makeStore: () => PreferenceStore): void {

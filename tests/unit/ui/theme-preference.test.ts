@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalStoragePreferenceStore } from "../../../src/ui/preference-store";
 import { THEMES, ThemePreference } from "../../../src/ui/theme-preference";
-import { MemoryPreferenceStore, MemoryStorage } from "../../support/preference-doubles";
+import { MemoryPreferenceStore } from "../../../src/testing";
+import { MemoryStorage } from "../../support/preference-doubles";
 
 let store: MemoryPreferenceStore;
 

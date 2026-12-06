@@ -5,10 +5,11 @@ import {
   ArrowStreamLimitError,
   ArrowStreamTruncatedError,
   type ArrowQueryTransport,
-  type BatchSink,
   type QueryStatus,
 } from "../../../src/arrow";
 import { ApiError } from "../../../src/core";
+import { ScriptedArrowQueryTransport } from "../../../src/testing";
+import { RecordingBatchSink } from "../../support/arrow-doubles";
 import { mulberry32, recordBatchOf } from "../../support/test-vectors";
 
 function batch(tag: number): RecordBatch {
@@ -34,104 +35,29 @@ function named(name: string): Error {
   return error;
 }
 
-class RecordingSink implements BatchSink {
-  readonly events: string[] = [];
-  resets = 0;
-  pushResult: "ok" | "over_budget" = "ok";
-  reset(): void {
-    this.resets += 1;
-    this.events.length = 0;
-  }
-  open(): void {
-    this.events.push("open");
-  }
-  push(item: RecordBatch): "ok" | "over_budget" {
-    this.events.push(`push:${String(item.getChildAt(0)?.get(0))}`);
-    return this.pushResult;
-  }
-  close(reason: "complete" | "incomplete"): void {
-    this.events.push(`close:${reason}`);
-  }
-}
-
-/** A stream the test feeds step by step; it honours the abort signal like fetch does. */
-class ControllableBatchStream {
-  readonly batches: AsyncGenerator<RecordBatch>;
-  private readonly queue: Array<{ batch?: RecordBatch; error?: Error; isDone?: boolean }> = [];
-  private wake: (() => void) | undefined;
-
-  constructor(private readonly signal: AbortSignal) {
-    signal.addEventListener("abort", () => this.notify());
-    this.batches = this.read();
-  }
-
-  emit(item: RecordBatch): void {
-    this.queue.push({ batch: item });
-    this.notify();
-  }
-
-  fail(error: Error): void {
-    this.queue.push({ error });
-    this.notify();
-  }
-
-  end(): void {
-    this.queue.push({ isDone: true });
-    this.notify();
-  }
-
-  private notify(): void {
-    this.wake?.();
-  }
-
-  private async *read(): AsyncGenerator<RecordBatch> {
-    while (true) {
-      if (this.signal.aborted) throw named("AbortError");
-      const next = this.queue.shift();
-      if (!next) {
-        await new Promise<void>((resolve) => (this.wake = resolve));
-        continue;
-      }
-      if (next.error) throw next.error;
-      if (next.isDone) return;
-      if (next.batch) yield next.batch;
-    }
-  }
-}
-
 interface ControllerHarnessOptions {
   readonly queryId?: string | null;
   readonly status?: () => Promise<QueryStatus>;
 }
 
-/** A controller over a transport whose starts the test releases and whose streams it feeds; it records every state. */
+/** A controller over the scripted transport, whose starts the test releases and whose streams it feeds; it records every state. */
 class ControllerHarness {
-  readonly sink = new RecordingSink();
-  readonly streams: ControllableBatchStream[] = [];
-  readonly starts: Array<ReturnType<typeof deferred<void>>> = [];
+  readonly sink = new RecordingBatchSink();
   readonly states: string[] = [];
-  readonly transport: ArrowQueryTransport;
+  readonly transport: ScriptedArrowQueryTransport;
   readonly controller: ArrowQueryController;
 
-  constructor(private readonly options: ControllerHarnessOptions = {}) {
-    this.transport = {
-      start: vi.fn(async (_sql, { signal }) => this.start(signal)),
-      status: vi.fn(options.status ?? (async () => COMPLETED)),
-      cancel: vi.fn(async () => undefined),
-    };
+  constructor(options: ControllerHarnessOptions = {}) {
+    const queryId = options.queryId === undefined ? {} : { queryId: options.queryId };
+    this.transport = new ScriptedArrowQueryTransport(
+      { schema: SCHEMA, batches: [], status: COMPLETED },
+      { holdStarts: true, holdStreams: true, ...queryId },
+    );
+    vi.spyOn(this.transport, "start");
+    vi.spyOn(this.transport, "cancel");
+    vi.spyOn(this.transport, "status").mockImplementation(options.status ?? (async () => COMPLETED));
     this.controller = new ArrowQueryController({ transport: this.transport, sink: this.sink });
     this.controller.subscribe(() => this.states.push(this.controller.getState().kind));
-  }
-
-  private async start(signal: AbortSignal) {
-    const gate = deferred<void>();
-    this.starts.push(gate);
-    signal.addEventListener("abort", () => gate.reject(named("AbortError")));
-    await gate.promise;
-    const stream = new ControllableBatchStream(signal);
-    this.streams.push(stream);
-    const queryId = this.options.queryId === undefined ? `q-${this.streams.length}` : this.options.queryId;
-    return { queryId, schema: SCHEMA, batches: stream.batches };
   }
 }
 
@@ -144,12 +70,12 @@ describe("QueryController", () => {
     h.controller.run("select 1", { maxRows: 5 });
     expect(h.controller.getState().kind).toBe("starting");
 
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
     expect(h.controller.getState()).toMatchObject({ kind: "streaming", queryId: "q-1" });
 
-    h.streams[0]?.emit(batch(1));
-    h.streams[0]?.end();
+    h.transport.streams[0]?.emit(batch(1));
+    h.transport.streams[0]?.end();
     await flush();
 
     expect(h.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-1", rows: 1, isTruncated: false });
@@ -162,9 +88,9 @@ describe("QueryController", () => {
     const wider = { ...COMPLETED, rows: 2, snapshots: { orders: 4 }, bytes: 512 };
     const h = new ControllerHarness({ status: async () => wider });
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[0]?.end();
+    h.transport.streams[0]?.end();
     await flush();
 
     expect(h.controller.getState()).toEqual({ kind: "completed", generation: 1, queryId: "q-1", rows: 2, isTruncated: false });
@@ -187,7 +113,7 @@ describe("QueryController", () => {
   it("fails with the server error when the request is rejected before streaming", async () => {
     const h = new ControllerHarness();
     h.controller.run("delete from orders");
-    h.starts[0]?.reject(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
+    h.transport.releaseStart(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
     await flush();
 
     expect(h.controller.getState()).toMatchObject({ kind: "failed", error: { code: "sql_not_allowed" } });
@@ -201,10 +127,10 @@ describe("QueryController", () => {
   ])("never reports success when the stream breaks with %s", async (_name, breakage, code) => {
     const h = new ControllerHarness();
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[0]?.emit(batch(1));
-    h.streams[0]?.fail(breakage());
+    h.transport.streams[0]?.emit(batch(1));
+    h.transport.streams[0]?.fail(breakage());
     await flush();
 
     expect(h.controller.getState()).toMatchObject({ kind: "failed", queryId: "q-1", error: { code } });
@@ -216,18 +142,18 @@ describe("QueryController", () => {
   it("fails when the server does not confirm completion", async () => {
     const failed = new ControllerHarness({ status: async () => ({ ...COMPLETED, state: "failed", error: { code: "storage", message: "S3 lost" } }) });
     failed.controller.run("select 1");
-    failed.starts[0]?.resolve();
+    failed.transport.releaseStart();
     await flush();
-    failed.streams[0]?.end();
+    failed.transport.streams[0]?.end();
     await flush();
     expect(failed.controller.getState()).toMatchObject({ kind: "failed", error: { code: "storage", message: "S3 lost" } });
     expect(failed.sink.events).toEqual(["open", "close:incomplete"]);
 
     const unreachable = new ControllerHarness({ status: async () => Promise.reject(new ApiError({ status: 404, code: "not_found", message: "Unknown query" })) });
     unreachable.controller.run("select 1");
-    unreachable.starts[0]?.resolve();
+    unreachable.transport.releaseStart();
     await flush();
-    unreachable.streams[0]?.end();
+    unreachable.transport.streams[0]?.end();
     await flush();
     expect(unreachable.controller.getState()).toMatchObject({ kind: "failed", error: { code: "not_found" } });
   });
@@ -235,7 +161,7 @@ describe("QueryController", () => {
   it("aborts and fails when the server query id is not readable", async () => {
     const h = new ControllerHarness({ queryId: null });
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
 
     expect(h.controller.getState()).toMatchObject({ kind: "failed", error: { code: "missing_query_id" } });
@@ -249,9 +175,9 @@ describe("QueryController", () => {
     const h = new ControllerHarness();
     h.sink.pushResult = "over_budget";
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[0]?.emit(batch(1));
+    h.transport.streams[0]?.emit(batch(1));
     await flush();
 
     expect(h.controller.getState()).toMatchObject({ kind: "failed", error: { code: "over_budget" } });
@@ -273,9 +199,9 @@ describe("QueryController", () => {
   it("cancels while streaming by aborting and asking the server to stop", async () => {
     const h = new ControllerHarness();
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[0]?.emit(batch(1));
+    h.transport.streams[0]?.emit(batch(1));
     await flush();
     h.controller.cancel();
     await flush();
@@ -293,7 +219,7 @@ describe("QueryController", () => {
 
     vi.mocked(h.transport.cancel).mockRejectedValue(new Error("boom"));
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
     h.controller.cancel();
     await flush();
@@ -303,16 +229,16 @@ describe("QueryController", () => {
   it("closes the previous result before a new run opens the sink again", async () => {
     const h = new ControllerHarness();
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[0]?.emit(batch(1));
+    h.transport.streams[0]?.emit(batch(1));
     await flush();
 
     h.controller.run("select 2");
-    h.starts[1]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[1]?.emit(batch(2));
-    h.streams[1]?.end();
+    h.transport.streams[1]?.emit(batch(2));
+    h.transport.streams[1]?.end();
     await flush();
 
     expect(h.sink.events).toEqual(["open", "push:2", "close:complete"]);
@@ -326,7 +252,7 @@ describe("QueryController", () => {
 
     for (let seed = 1; seed <= 100; seed++) {
       const random = mulberry32(seed);
-      const sink = new RecordingSink();
+      const sink = new RecordingBatchSink();
       const gates: Array<ReturnType<typeof deferred<void>>> = [];
       // Worst case transport: it ignores abort, so stale runs really do resolve late.
       const transport: ArrowQueryTransport = {
@@ -369,17 +295,17 @@ describe("QueryController", () => {
   it("discards the previous result as soon as a new run starts, even if that run never streams", async () => {
     const h = new ControllerHarness();
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[0]?.emit(batch(1));
-    h.streams[0]?.end();
+    h.transport.streams[0]?.emit(batch(1));
+    h.transport.streams[0]?.end();
     await flush();
     expect(h.sink.events).toEqual(["open", "push:1", "close:complete"]);
 
     h.controller.run("delete from orders");
     expect(h.sink.resets).toBe(2);
     expect(h.sink.events).toEqual([]);
-    h.starts[1]?.reject(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
+    h.transport.releaseStart(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
     await flush();
 
     expect(h.controller.getState()).toMatchObject({ kind: "failed", error: { code: "sql_not_allowed" } });
@@ -389,9 +315,9 @@ describe("QueryController", () => {
   it("never asks the server to cancel a query that already finished", async () => {
     const h = new ControllerHarness();
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[0]?.end();
+    h.transport.streams[0]?.end();
     await flush();
     expect(h.controller.getState().kind).toBe("completed");
 
@@ -404,9 +330,9 @@ describe("QueryController", () => {
   it("does not cancel remotely after a failure that was already reported", async () => {
     const h = new ControllerHarness({ status: async () => ({ ...COMPLETED, state: "failed", error: { code: "storage", message: "S3 lost" } }) });
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[0]?.end();
+    h.transport.streams[0]?.end();
     await flush();
     h.controller.destroy();
     expect(h.transport.cancel).not.toHaveBeenCalled();
@@ -415,9 +341,9 @@ describe("QueryController", () => {
   it("destroys silently without disposing the sink", async () => {
     const h = new ControllerHarness();
     h.controller.run("select 1");
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
     await flush();
-    h.streams[0]?.emit(batch(1));
+    h.transport.streams[0]?.emit(batch(1));
     await flush();
     const before = h.states.length;
 
@@ -438,7 +364,7 @@ describe("QueryController between a resolved start and the stream (architecture 
     let chain = Promise.resolve();
     for (let hop = 0; hop < hops; hop++) chain = chain.then(() => undefined);
     void chain.then(act);
-    h.starts[0]?.resolve();
+    h.transport.releaseStart();
   }
 
   function trackedStates(h: ControllerHarness): string[] {
