@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "forceConsistentCasingInFileNames": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "types": ["vite/client", "node"],
+    "paths": { "@massivedatascope/loom-front/*": ["./src/*/index.ts"] }
+  },
+  "include": [
+    "src",
+    "tests",
+    "playground",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "vitest.dist.config.ts",
+    "eslint.config.js",
+    "playwright.config.ts"
+  ]
+}

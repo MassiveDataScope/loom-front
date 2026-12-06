@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from "vitest";
+import { ApiError, type TokenSource } from "../../../src/core";
+import { LoomClient } from "../../../src/http";
+import type { Paths } from "./paths";
+
+function recordingFetch(answer: () => Response | Promise<Response> = () => Response.json({ tables: ["orders"] })) {
+  return vi.fn<(input: Request) => Promise<Response>>(async () => answer());
+}
+
+describe("LoomClient", () => {
+  it("returns typed data and sends requests under the base URL", async () => {
+    const fetchMock = recordingFetch();
+    const client = new LoomClient<Paths>({ baseUrl: "http://api.test/api/v1", fetch: fetchMock });
+
+    const { data } = await client.api.GET("/tables");
+
+    expect(data?.tables).toEqual(["orders"]);
+    expect(fetchMock.mock.calls[0]?.[0].url).toBe("http://api.test/api/v1/tables");
+  });
+
+  it("throws a normalised ApiError for any non-2xx response", async () => {
+    const client = new LoomClient<Paths>({
+      baseUrl: "http://api.test",
+      fetch: async () => Response.json({ detail: { code: "not_found", message: "Nope", trace_id: "t-9" } }, { status: 404 }),
+    });
+
+    const failure = await client.api.GET("/tables").catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: 404, code: "not_found", traceId: "t-9" });
+  });
+
+  it("turns network failures into ApiError but lets aborts through untouched", async () => {
+    const offline = new LoomClient<Paths>({
+      baseUrl: "http://api.test",
+      fetch: async () => Promise.reject(new TypeError("fetch failed")),
+    });
+    await expect(offline.api.GET("/tables")).rejects.toMatchObject({ name: "ApiError", code: "network_error", status: 0 });
+
+    const aborted = new LoomClient<Paths>({
+      baseUrl: "http://api.test",
+      fetch: async () => Promise.reject(new DOMException("The operation was aborted", "AbortError")),
+    });
+    await expect(aborted.api.GET("/tables")).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("hands back the untouched response for streamed bodies", async () => {
+    const client = new LoomClient<Paths>({
+      baseUrl: "http://api.test",
+      fetch: async () => new Response(new Uint8Array([1, 2, 3]), { headers: { "x-query-id": "q-7" } }),
+    });
+
+    const { response } = await client.api.POST("/queries", { body: { sql: "select 1" }, parseAs: "stream" });
+
+    expect(response.headers.get("x-query-id")).toBe("q-7");
+    expect(response.bodyUsed).toBe(false);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("sends the body of a request unchanged", async () => {
+    const fetchMock = recordingFetch(() => Response.json({ name: "orders" }));
+    const client = new LoomClient<Paths>({ baseUrl: "http://api.test", fetch: fetchMock });
+
+    await client.api.POST("/tables", { body: { name: "orders" } });
+
+    const request = fetchMock.mock.calls[0]?.[0];
+    expect(request?.method).toBe("POST");
+    expect(await request?.json()).toEqual({ name: "orders" });
+  });
+
+  it("sends the token of its TokenSource, asked on every request", async () => {
+    const tokens = ["first", "renewed"];
+    const tokenSource: TokenSource = { loadToken: vi.fn(async () => tokens.shift() ?? null) };
+    const fetchMock = recordingFetch();
+    const client = new LoomClient<Paths>({ baseUrl: "http://api.test", tokenSource, fetch: fetchMock });
+
+    await client.api.GET("/tables");
+    await client.api.GET("/tables");
+    await client.api.GET("/tables");
+
+    const authorizations = fetchMock.mock.calls.map(([request]) => request.headers.get("authorization"));
+    expect(authorizations).toEqual(["Bearer first", "Bearer renewed", null]);
+    expect(tokenSource.loadToken).toHaveBeenCalledTimes(3);
+  });
+});

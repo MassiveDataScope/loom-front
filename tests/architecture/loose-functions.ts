@@ -1,0 +1,540 @@
+import { readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import ts from "typescript";
+import { SourceTree } from "../support/source-tree";
+
+/** Constitution III: the only reasons a function may live outside an owner. */
+export const LOOSE_FUNCTION_MOTIVES = [
+  "pure",
+  "framework",
+  "composition",
+] as const;
+export type LooseFunctionMotive = (typeof LOOSE_FUNCTION_MOTIVES)[number];
+
+export interface AllowedLooseFunction {
+  /** Path from the repository root, with forward slashes. */
+  readonly file: string;
+  readonly name: string;
+  readonly motive: LooseFunctionMotive;
+  readonly why: string;
+}
+
+/**
+ * Module-level functions allowed outside a class, each with its motive (constitution III).
+ * A component (a function returning JSX) or a hook (one calling a hook) in `src/react`, `src/ui`, `src/grid`,
+ * `tests/` or `playground/` needs no entry.
+ */
+export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
+  {
+    file: "src/arrow/cell-formatter.ts",
+    name: "NULL_CELL.fullText",
+    motive: "pure",
+    why: "the CellValue contract's fullText of the one shared NULL cell: returns a constant",
+  },
+  {
+    file: "src/grid/ResultsGrid.tsx",
+    name: "keepMounted",
+    motive: "framework",
+    why: "builds the rangeExtractor callback @tanstack/react-virtual asks for",
+  },
+  {
+    file: "src/grid/ResultsGrid.tsx",
+    name: "clamp",
+    motive: "pure",
+    why: "bounds a number between two others",
+  },
+  {
+    file: "src/ui/class-names.ts",
+    name: "classNames",
+    motive: "pure",
+    why: "joins class name strings, skipping empty ones",
+  },
+  // Tests and playground: fixtures, builders and runner steps; anything with state of its own is a class.
+  {
+    file: "tests/contract/arrow.test.ts",
+    name: "responseFromChunks",
+    motive: "pure",
+    why: "a Response streaming bytes in fixed-size chunks",
+  },
+  {
+    file: "tests/contract/arrow.test.ts",
+    name: "collect",
+    motive: "composition",
+    why: "opens a reader on a response and drains its batches",
+  },
+  {
+    file: "tests/contract/arrow.test.ts",
+    name: "responseFromParts",
+    motive: "pure",
+    why: "a Response streaming the given byte parts",
+  },
+  {
+    file: "tests/contract/arrow.test.ts",
+    name: "randomParts",
+    motive: "pure",
+    why: "splits bytes at seeded random points",
+  },
+  {
+    file: "tests/contract/arrow.test.ts",
+    name: "twoBatchStream",
+    motive: "pure",
+    why: "the IPC bytes of a fixed two-batch table",
+  },
+  {
+    file: "tests/contract/arrow.test.ts",
+    name: "ids",
+    motive: "pure",
+    why: "the id column of decoded batches",
+  },
+  {
+    file: "tests/contract/boundaries.test.ts",
+    name: "restrictedImports",
+    motive: "framework",
+    why: "lints a snippet with ESLint (foreign API) and keeps one rule's messages",
+  },
+  {
+    file: "tests/contract/boundaries.test.ts",
+    name: "importOf",
+    motive: "pure",
+    why: "the source of a value import from a specifier",
+  },
+  {
+    file: "tests/contract/boundaries.test.ts",
+    name: "typeImportOf",
+    motive: "pure",
+    why: "the source of a type-only import from a specifier",
+  },
+  {
+    file: "tests/contract/csrf-token-source.contract.ts",
+    name: "describeCsrfTokenSourceContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any CsrfTokenSource runs",
+  },
+  {
+    file: "tests/contract/preference-store.contract.ts",
+    name: "describePreferenceStoreContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any PreferenceStore runs",
+  },
+  {
+    file: "tests/contract/security-lint.test.ts",
+    name: "securityFindings",
+    motive: "framework",
+    why: "lints a snippet with ESLint (foreign API) and keeps the security rules' messages",
+  },
+  {
+    file: "tests/contract/dist.test.ts",
+    name: "specifiersOf",
+    motive: "pure",
+    why: "the import specifiers in a built file's text",
+  },
+  {
+    file: "tests/contract/dist.test.ts",
+    name: "externalsOf",
+    motive: "pure",
+    why: "the bare imports an entry reaches through its chunks",
+  },
+  {
+    file: "tests/contract/dist.test.ts",
+    name: "diagnosticsFor",
+    motive: "framework",
+    why: "type-checks the consumer fixture with the TypeScript compiler API",
+  },
+  {
+    file: "tests/e2e/grid.spec.ts",
+    name: "grid",
+    motive: "framework",
+    why: "the grid locator of a Playwright page",
+  },
+  {
+    file: "tests/e2e/grid.spec.ts",
+    name: "loadAll",
+    motive: "framework",
+    why: "Playwright step: streams the whole demo result",
+  },
+  {
+    file: "tests/e2e/grid.spec.ts",
+    name: "settle",
+    motive: "framework",
+    why: "Playwright step: waits two frames for virtualization",
+  },
+  {
+    file: "tests/e2e/grid.spec.ts",
+    name: "scrollTo",
+    motive: "framework",
+    why: "Playwright step: scrolls the grid to an offset",
+  },
+  {
+    file: "tests/support/jsdom-layout.ts",
+    name: "stubJsdomLayout",
+    motive: "framework",
+    why: "stubs jsdom's layout getters for the test environment",
+  },
+  {
+    file: "tests/support/test-vectors.ts",
+    name: "decimalWords",
+    motive: "pure",
+    why: "the 32-bit words of an unscaled decimal",
+  },
+  {
+    file: "tests/support/test-vectors.ts",
+    name: "decimalVector",
+    motive: "pure",
+    why: "an Arrow decimal vector from unscaled values",
+  },
+  {
+    file: "tests/support/test-vectors.ts",
+    name: "timestampVector",
+    motive: "pure",
+    why: "an Arrow timestamp vector from raw values",
+  },
+  {
+    file: "tests/support/test-vectors.ts",
+    name: "mulberry32",
+    motive: "pure",
+    why: "a seeded pseudo-random generator",
+  },
+  {
+    file: "tests/support/test-vectors.ts",
+    name: "recordBatchOf",
+    motive: "pure",
+    why: "the single record batch of a table built from arrays",
+  },
+  {
+    file: "tests/unit/arrow/cell-formatter.test.ts",
+    name: "formatCell",
+    motive: "pure",
+    why: "formats one cell with a fresh formatter",
+  },
+  {
+    file: "tests/unit/arrow/query-controller.test.ts",
+    name: "batch",
+    motive: "pure",
+    why: "a one-row batch tagged with an id",
+  },
+  {
+    file: "tests/unit/arrow/query-controller.test.ts",
+    name: "deferred",
+    motive: "framework",
+    why: "Promise.withResolvers, which ES2022 lacks",
+  },
+  {
+    file: "tests/unit/arrow/query-controller.test.ts",
+    name: "named",
+    motive: "pure",
+    why: "an Error with a given name, as fetch's AbortError",
+  },
+  {
+    file: "tests/unit/arrow/query-controller.test.ts",
+    name: "flush",
+    motive: "framework",
+    why: "yields one macrotask so pending continuations run",
+  },
+  {
+    file: "tests/unit/arrow/result-buffer.test.ts",
+    name: "batchOf",
+    motive: "pure",
+    why: "a batch of int64 ids",
+  },
+  {
+    file: "tests/unit/grid/ResultsGrid.test.tsx",
+    name: "batchOf",
+    motive: "pure",
+    why: "a batch of consecutive rows",
+  },
+  {
+    file: "tests/unit/grid/ResultsGrid.test.tsx",
+    name: "filledBuffer",
+    motive: "pure",
+    why: "an open ResultBuffer holding a number of rows",
+  },
+  {
+    file: "tests/unit/grid/shown-status.test.ts",
+    name: "failedWith",
+    motive: "pure",
+    why: "a failed execution with a client code",
+  },
+  {
+    file: "tests/unit/http/cookie-csrf-token-source.test.ts",
+    name: "withCookies",
+    motive: "framework",
+    why: "stubs document.cookie with Vitest",
+  },
+  {
+    file: "tests/unit/http/http-error-response.test.ts",
+    name: "json",
+    motive: "pure",
+    why: "a JSON Response with a status and headers",
+  },
+  {
+    file: "tests/unit/http/loom-client-hardening.test.ts",
+    name: "noContent",
+    motive: "pure",
+    why: "a 204 Response",
+  },
+  {
+    file: "tests/unit/http/loom-client-hardening.test.ts",
+    name: "failureOf",
+    motive: "framework",
+    why: "awaits a call and asserts it rejected with an ApiError",
+  },
+  {
+    file: "tests/unit/http/loom-client-relative.test.ts",
+    name: "relativeClient",
+    motive: "composition",
+    why: "a RecordingClient on a relative base URL with both credentials",
+  },
+  {
+    file: "tests/unit/http/loom-client.test.ts",
+    name: "recordingFetch",
+    motive: "framework",
+    why: "a Vitest mock fetch answering a fixed response (ported test, kept as is)",
+  },
+  {
+    file: "tests/unit/ui/StatusSwatch.test.tsx",
+    name: "swatchOf",
+    motive: "framework",
+    why: "renders a swatch with Testing Library and returns its element",
+  },
+  {
+    file: "tests/unit/ui/local-storage-preference-store.test.ts",
+    name: "failing",
+    motive: "pure",
+    why: "throws the SecurityError a blocked storage throws",
+  },
+  {
+    file: "playground/GridDemo.tsx",
+    name: "syntheticBatch",
+    motive: "pure",
+    why: "a deterministic demo batch by index",
+  },
+  {
+    file: "playground/vite.config.ts",
+    name: "themeBootstrap",
+    motive: "framework",
+    why: "the Vite plugin that inlines the theme bootstrap script",
+  },
+];
+
+export const FRAMEWORK_ROLES = ["component", "hook"] as const;
+export type FrameworkRole = (typeof FRAMEWORK_ROLES)[number];
+
+export interface ModuleFunction {
+  readonly file: string;
+  readonly name: string;
+  /** Set only when the function plays the role: a component returns JSX, a hook calls a hook. */
+  readonly role?: FrameworkRole;
+}
+
+/** The scanned trees: the library, its tests and the playground. */
+const SCANNED_ROOTS = ["src", "tests", "playground"] as const;
+/** Where a component or a hook may live without an entry: React's own layers, test fixtures and the playground. */
+const FRAMEWORK_SCOPES = [
+  "src/react/",
+  "src/ui/",
+  "src/grid/",
+  "tests/",
+  "playground/",
+] as const;
+const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
+const HOOK_NAME = /^use[A-Z][A-Za-z0-9]*$/;
+const HOOK_CALL = /^use([A-Z]|$)/;
+const SOURCE_FILE = /\.tsx?$/;
+
+type FunctionNode =
+  | ts.FunctionDeclaration
+  | ts.ArrowFunction
+  | ts.FunctionExpression
+  | ts.MethodDeclaration;
+
+/** Reads every module-level function with the TypeScript parser, and what framework role each one plays. */
+export class ModuleFunctionScanner {
+  constructor(private readonly root: string) {}
+
+  /** Every module-level function under `src/`, `tests/` and `playground/`. */
+  scan(): ModuleFunction[] {
+    return SCANNED_ROOTS.flatMap((tree) =>
+      new SourceTree(join(this.root, tree)).files((name) =>
+        this.isSourceFile(name),
+      ),
+    ).flatMap((path) =>
+      this.functionsIn(this.repositoryPath(path), readFileSync(path, "utf8")),
+    );
+  }
+
+  /**
+   * Module-level function declarations, `const name = () => …` / `function` expressions, functions held by a
+   * module-level object literal (also under `as const`, `satisfies`, parentheses, or nested), and an anonymous
+   * default export, in one file.
+   */
+  functionsIn(file: string, text: string): ModuleFunction[] {
+    const source = ts.createSourceFile(
+      file,
+      text,
+      ts.ScriptTarget.ES2022,
+      true,
+    );
+    return source.statements.flatMap((statement) =>
+      this.functionsOf(statement).map(([name, node]) =>
+        this.moduleFunction(file, name, node),
+      ),
+    );
+  }
+
+  private moduleFunction(
+    file: string,
+    name: string,
+    node: FunctionNode,
+  ): ModuleFunction {
+    const role = this.roleOf(name, node);
+    return role ? { file, name, role } : { file, name };
+  }
+
+  private roleOf(name: string, node: FunctionNode): FrameworkRole | undefined {
+    if (
+      COMPONENT_NAME.test(name) &&
+      this.contains(node, (child) => this.isJsx(child))
+    )
+      return "component";
+    if (
+      HOOK_NAME.test(name) &&
+      this.contains(node, (child) => this.isHookCall(child))
+    )
+      return "hook";
+    return undefined;
+  }
+
+  private functionsOf(statement: ts.Statement): Array<[string, FunctionNode]> {
+    if (ts.isFunctionDeclaration(statement))
+      return [[statement.name?.text ?? "default", statement]];
+    if (ts.isExportAssignment(statement)) {
+      const expression = this.unwrapped(statement.expression);
+      return this.isFunction(expression) ? [["default", expression]] : [];
+    }
+    if (!ts.isVariableStatement(statement)) return [];
+    return statement.declarationList.declarations.flatMap((declaration) =>
+      declaration.initializer
+        ? this.functionsInValue(
+            declaration.name.getText(),
+            declaration.initializer,
+          )
+        : [],
+    );
+  }
+
+  /** A function value, or the functions an object literal holds, named `object.key` (`object.inner.key` nested). */
+  private functionsInValue(
+    name: string,
+    value: ts.Expression,
+  ): Array<[string, FunctionNode]> {
+    const expression = this.unwrapped(value);
+    if (this.isFunction(expression)) return [[name, expression]];
+    if (!ts.isObjectLiteralExpression(expression)) return [];
+    return expression.properties.flatMap(
+      (property): Array<[string, FunctionNode]> => {
+        if (!property.name) return [];
+        const key = `${name}.${property.name.getText()}`;
+        if (ts.isMethodDeclaration(property)) return [[key, property]];
+        return ts.isPropertyAssignment(property)
+          ? this.functionsInValue(key, property.initializer)
+          : [];
+      },
+    );
+  }
+
+  /** The expression under `as`, `satisfies` and parentheses, which do not change what it is. */
+  private unwrapped(expression: ts.Expression): ts.Expression {
+    if (
+      ts.isAsExpression(expression) ||
+      ts.isSatisfiesExpression(expression) ||
+      ts.isParenthesizedExpression(expression)
+    ) {
+      return this.unwrapped(expression.expression);
+    }
+    return expression;
+  }
+
+  private isFunction(
+    node: ts.Expression,
+  ): node is ts.ArrowFunction | ts.FunctionExpression {
+    return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
+  }
+
+  private isJsx(node: ts.Node): boolean {
+    return (
+      ts.isJsxElement(node) ||
+      ts.isJsxSelfClosingElement(node) ||
+      ts.isJsxFragment(node)
+    );
+  }
+
+  private isHookCall(node: ts.Node): boolean {
+    if (!ts.isCallExpression(node)) return false;
+    const callee = node.expression;
+    const name = ts.isPropertyAccessExpression(callee)
+      ? callee.name.text
+      : ts.isIdentifier(callee)
+        ? callee.text
+        : "";
+    return HOOK_CALL.test(name);
+  }
+
+  private contains(
+    node: ts.Node,
+    matches: (child: ts.Node) => boolean,
+  ): boolean {
+    return (
+      matches(node) ||
+      (ts.forEachChild(
+        node,
+        (child) => this.contains(child, matches) || undefined,
+      ) ??
+        false)
+    );
+  }
+
+  private isSourceFile(name: string): boolean {
+    return SOURCE_FILE.test(name) && !name.endsWith(".d.ts");
+  }
+
+  private repositoryPath(path: string): string {
+    return relative(this.root, path).split(sep).join("/");
+  }
+}
+
+/** Decides which module-level functions break constitution III. */
+export class LooseFunctionRule {
+  constructor(private readonly allowed: readonly AllowedLooseFunction[]) {}
+
+  /** The functions that neither play a framework role in a framework scope nor are registered with a motive. */
+  violationsIn(functions: readonly ModuleFunction[]): ModuleFunction[] {
+    return functions.filter(
+      (found) => !this.isFrameworkFunction(found) && !this.isRegistered(found),
+    );
+  }
+
+  /** Registered entries whose function no longer exists, so the list cannot rot. */
+  staleEntriesFor(
+    functions: readonly ModuleFunction[],
+  ): AllowedLooseFunction[] {
+    return this.allowed.filter(
+      (entry) =>
+        !functions.some(
+          (found) => found.file === entry.file && found.name === entry.name,
+        ),
+    );
+  }
+
+  private isFrameworkFunction(found: ModuleFunction): boolean {
+    return (
+      found.role !== undefined &&
+      FRAMEWORK_SCOPES.some((scope) => found.file.startsWith(scope))
+    );
+  }
+
+  private isRegistered(found: ModuleFunction): boolean {
+    return this.allowed.some(
+      (entry) => entry.file === found.file && entry.name === found.name,
+    );
+  }
+}

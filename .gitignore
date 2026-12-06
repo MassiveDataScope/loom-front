@@ -10,3 +10,10 @@ coverage/
 specs/
 .codegraph/
 .playwright-mcp/
+
+# Playwright
+playwright-report/
+test-results/
+
+# npm pack output
+*.tgz
