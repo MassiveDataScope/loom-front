@@ -35,9 +35,32 @@ Arrow ni React.
 | `http` | `LoomClient<Paths>` sobre `openapi-fetch`, con credenciales seguras (ver Seguridad); `CookieCsrfTokenSource` | `openapi-fetch` (incluida) |
 | `arrow` | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, el puerto `ArrowQueryTransport` y `ArrowQueryController` | `apache-arrow` |
 | `react` | `useQuerySession` | `react` |
-| `ui` | Componentes accesibles (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `TypeBadge`…), `Column`/`ColumnType`, `ThemePreference` | `react` |
+| `ui` | Componentes accesibles (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference` | `react` |
 | `grid` | `ResultsGrid`, tabla virtualizada sobre un `ResultBuffer` | `react`, `@tanstack/react-virtual` |
+| `testing` | Dobles en memoria y baterías de contrato de los puertos que implementa el consumidor (ver «Probar tus adaptadores») | `vitest`, `apache-arrow` |
 | `tokens.css`, `styles.css` | Tokens de diseño neutros y los estilos de los componentes | — |
+
+La librería no trae vocabulario de ningún producto. `Icon` dibuja el trazado SVG que recibe en `path`; los
+iconos de cada producto y sus componentes propios viven en el producto.
+
+### El estado de una consulta Arrow es del producto
+
+`QueryStatus` es el mínimo que entiende la librería: `state`, `rows`, `isTruncated` y `error`. El puerto
+`ArrowQueryTransport<TStatus>`, `ArrowQueryController<TStatus>` y `useQuerySession<Resource, TStatus>` aceptan
+un estado propio que lo amplía, y la ejecución completada lo devuelve entero en `status`:
+
+```ts
+interface MyQueryStatus extends QueryStatus {
+  readonly bytes: number;
+}
+
+class MyQueryTransport implements ArrowQueryTransport<MyQueryStatus> {
+  // start, status (resuelve un MyQueryStatus) y cancel
+}
+
+// En la pantalla, con la ejecución completada:
+if (execution.kind === "completed") show(execution.status.rows, execution.status.bytes);
+```
 
 ## Ejemplo: una API loom y su error de validación
 
@@ -104,6 +127,66 @@ theme.apply(theme.load());
 Para que el tema elegido no parpadee al cargar, `theme.bootstrapSnippet()` devuelve el código de un `<script>`
 en línea para el `<head>`. Es constante para una clave dada, así que bajo una CSP estricta se permite por su
 hash (`script-src 'sha256-…'`) o con un `nonce`, nunca con `unsafe-inline`.
+
+## Probar tus adaptadores
+
+Cada puerto que implementa el consumidor tiene en `@massivedatascope/loom-front/testing` una batería de
+contrato: las mismas reglas que pasan los adaptadores y los dobles de la librería, en una función que se llama
+desde un test de Vitest con una factoría de tu adaptador.
+
+| Puerto | Batería | Doble en memoria |
+|---|---|---|
+| `TokenSource` (modo bearer) | `describeTokenSourceContract(name, (token) => source)` | `MemoryTokenSource` |
+| `CsrfTokenSource` | `describeCsrfTokenSourceContract(name, (token) => source)` | `MemoryCsrfTokenSource` |
+| `PreferenceStore` | `describePreferenceStoreContract(name, () => store)` | `MemoryPreferenceStore` |
+| `ArrowQueryTransport` | `describeArrowQueryTransportContract(name, (scenario) => transport)` | `ScriptedArrowQueryTransport` |
+
+Un `PreferenceStore` propio sobre `sessionStorage`, probado con su batería:
+
+<!-- readme-testing-example:start -->
+```ts
+import { beforeEach } from "vitest";
+import { describePreferenceStoreContract } from "@massivedatascope/loom-front/testing";
+import { SessionStoragePreferenceStore } from "./session-storage-preference-store";
+
+beforeEach(() => sessionStorage.clear());
+
+describePreferenceStoreContract("SessionStoragePreferenceStore", () => new SessionStoragePreferenceStore());
+```
+<!-- readme-testing-example:end -->
+
+Este bloque es `tests/docs/readme-testing-example.test.ts`, que se ejecuta con el resto de los tests.
+
+La batería del transporte Arrow pasa a tu factoría un `TransportScenario`:
+
+- la petición esperada (`request`: el SQL y `maxRows`) y el id que da el servidor (`queryId`);
+- el esquema, los lotes y el estado final;
+- si toca, tras cuántos lotes se rompe el flujo (`failAfter`).
+
+La factoría monta tu transporte contra un servidor falso que sirve ese escenario por tus rutas. El servidor
+responde **solo** a esa petición y a ese id, y rechaza cualquier otro: así la batería comprueba que tu
+transporte envía el SQL, el límite y el id que recibe, también en `cancel`, que debe rechazar si el servidor lo
+rechaza (quien lo llama ignora ese fallo, pero el transporte no se lo traga). Comprueba también el esquema, el
+orden de los lotes, la cancelación por `AbortSignal` (en `start`, durante el flujo y en `status`), el flujo roto
+y el estado una vez leído el flujo.
+Cada caso tiene un tiempo máximo de 2 s: un flujo que no termina falla en vez de colgar la ejecución.
+
+Los dobles sirven también para probar tus pantallas sin red. `ScriptedArrowQueryTransport<TStatus>` acepta el
+estado propio del producto y, con sus opciones, retiene los arranques (`holdStarts`, que suelta
+`releaseStart()`) y los flujos (`holdStreams`). Cada flujo abierto queda en `transport.streams`, y el test lo
+alimenta con `streams[i].emit(batch)`, `fail(error)` y `end()` para ordenar las carreras que quiera probar.
+
+La entrada `testing` importa `vitest`, así que solo la cargan los tests: ninguna entrada de producción la
+importa. En un monorepo con workspaces de npm, si loom-front queda instalado en la raíz y `vitest` en el
+paquete de la aplicación, `testing.js` no encuentra `vitest`. Se resuelve haciendo que Vitest procese la
+librería:
+
+```ts
+// vite.config.ts (o vitest.config.ts) de la aplicación
+export default defineConfig({
+  test: { server: { deps: { inline: ["@massivedatascope/loom-front"] } } },
+});
+```
 
 ## Regla de la casa: cada lógica tiene un dueño
 

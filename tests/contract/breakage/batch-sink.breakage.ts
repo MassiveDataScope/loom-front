@@ -1,22 +1,7 @@
 import type { RecordBatch } from "apache-arrow";
-import type { PushResult, SinkCloseReason } from "../../../src/arrow";
+import type { PushResult } from "../../../src/arrow";
 import { RecordingBatchSink } from "../../support/arrow-doubles";
 import { describeBatchSinkContract } from "../batch-sink.contract";
-
-/** Throws on a push that comes before any open. */
-class ThrowsBeforeOpenSink extends RecordingBatchSink {
-  private isOpen = false;
-
-  override open(): void {
-    this.isOpen = true;
-    super.open();
-  }
-
-  override push(batch: RecordBatch): PushResult {
-    if (!this.isOpen) throw new Error("push before open");
-    return super.push(batch);
-  }
-}
 
 /** Refuses the very first push it ever gets, whatever its budget. */
 class RefusesFirstPushSink extends RecordingBatchSink {
@@ -38,19 +23,40 @@ class IgnoresBudgetSink extends RecordingBatchSink {
   }
 }
 
-/** Throws on a close that comes when no result is open. */
-class ThrowsOnStrayCloseSink extends RecordingBatchSink {
-  private isOpen = false;
+/** Weighs each batch alone against its budget, never what the result already retains. */
+class PerBatchBudgetSink extends RecordingBatchSink {
+  constructor(private readonly budget: number) {
+    super();
+  }
+
+  override push(batch: RecordBatch): PushResult {
+    super.push(batch);
+    return batch.data.byteLength > this.budget ? "over_budget" : "ok";
+  }
+}
+
+/** Keeps counting the previous result's bytes after a new one opens. */
+class KeepsRetainedOnOpenSink extends RecordingBatchSink {
+  private hasOpened = false;
 
   override open(): void {
-    this.isOpen = true;
+    if (!this.hasOpened) super.open();
+    this.hasOpened = true;
+  }
+}
+
+/** Throws on a reset that comes before any result was opened. */
+class ThrowsOnResetBeforeOpenSink extends RecordingBatchSink {
+  private hasOpened = false;
+
+  override open(): void {
+    this.hasOpened = true;
     super.open();
   }
 
-  override close(reason: SinkCloseReason): void {
-    if (!this.isOpen) throw new Error("close without an open result");
-    this.isOpen = false;
-    super.close(reason);
+  override reset(): void {
+    if (!this.hasOpened) throw new Error("reset before any open");
+    super.reset();
   }
 }
 
@@ -69,8 +75,9 @@ class RetiresOnResetSink extends RecordingBatchSink {
   }
 }
 
-describeBatchSinkContract("ThrowsBeforeOpenSink", (budget) => new ThrowsBeforeOpenSink(budget));
 describeBatchSinkContract("RefusesFirstPushSink", (budget) => new RefusesFirstPushSink(budget));
 describeBatchSinkContract("IgnoresBudgetSink", (budget) => new IgnoresBudgetSink(budget));
-describeBatchSinkContract("ThrowsOnStrayCloseSink", (budget) => new ThrowsOnStrayCloseSink(budget));
+describeBatchSinkContract("PerBatchBudgetSink", (budget) => new PerBatchBudgetSink(budget));
+describeBatchSinkContract("KeepsRetainedOnOpenSink", (budget) => new KeepsRetainedOnOpenSink(budget));
+describeBatchSinkContract("ThrowsOnResetBeforeOpenSink", (budget) => new ThrowsOnResetBeforeOpenSink(budget));
 describeBatchSinkContract("RetiresOnResetSink", (budget) => new RetiresOnResetSink(budget));

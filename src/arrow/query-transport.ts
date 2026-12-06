@@ -42,7 +42,8 @@ export interface StartedQuery {
  * - `start` resolves once the schema is known; it rejects with `ApiError` on an HTTP failure, and when the
  *   signal aborts.
  * - `status` is asked after a clean end of stream: a stream is not a success until the server confirms it.
- * - `cancel` is best effort; its failures are ignored.
+ * - `cancel` is best effort for its caller, which ignores its failures; the transport still rejects when the
+ *   server refuses it, rather than swallowing the refusal.
  */
 export interface ArrowQueryTransport<TStatus extends QueryStatus = QueryStatus> {
   start(sql: string, options: QueryStartOptions): Promise<StartedQuery>;

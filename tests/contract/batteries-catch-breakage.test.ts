@@ -76,10 +76,11 @@ const PREFERENCE = {
   keepsApart: "keeps keys apart",
 } as const;
 const SINK = {
-  pushBeforeOpen: "never throws on a push before open",
   withinBudget: "answers ok to a push within its budget",
   overBudget: "answers over_budget once a push exceeds its budget, and to every push after it",
-  closeAndReset: "never throws on close or reset, whatever came before",
+  countsEveryPush: "counts every push of a result against its budget, not each batch alone",
+  releasesOnOpen: "releases what it retained when a new result opens",
+  resetBeforeOpen: "never throws on a reset, even before any open",
   afterReset: "accepts batches again after a reset and a new open",
 } as const;
 const TRANSPORT = {
@@ -88,35 +89,45 @@ const TRANSPORT = {
   earlyAbort: "rejects start with an AbortError when the signal has already aborted",
   streamAbort: "rejects the batches when the signal aborts during the stream",
   brokenStream: "rejects the batches when the stream breaks",
-  status: "answers the server's status of the query it started",
-  cancel: "settles cancel, even if by rejecting",
+  request: "sends the SQL and the row limit it is given: another query or another limit is refused",
+  status: "answers, once the stream has ended, the server's status of the query it started, and of no other",
+  statusAbort: "rejects status when its signal has already aborted",
+  cancel: "cancels the query it started, and rejects when the server refuses another id",
 } as const;
 
-/** Each broken variant, the battery's case count, and the one case its breakage must fail. */
-const BREAKAGES = [
-  ["WrongTokenSource", 3, TOKEN.holds],
-  ["EmptyStringTokenSource", 3, TOKEN.isNull],
-  ["ForgetfulTokenSource", 3, TOKEN.isStable],
-  ["WrongCsrfTokenSource", 3, CSRF.holds],
-  ["EmptyStringCsrfTokenSource", 3, CSRF.isNull],
-  ["ForgetfulCsrfTokenSource", 3, CSRF.isStable],
-  ["EmptyStringPreferenceStore", 3, PREFERENCE.isNull],
-  ["FirstValuePreferenceStore", 3, PREFERENCE.loads],
-  ["SingleSlotPreferenceStore", 3, PREFERENCE.keepsApart],
-  ["ThrowsBeforeOpenSink", 5, SINK.pushBeforeOpen],
-  ["RefusesFirstPushSink", 5, SINK.withinBudget],
-  ["IgnoresBudgetSink", 5, SINK.overBudget],
-  ["ThrowsOnStrayCloseSink", 5, SINK.closeAndReset],
-  ["RetiresOnResetSink", 5, SINK.afterReset],
-  ["WrongSchemaTransport", 7, TRANSPORT.schema],
-  ["ReversedBatchesTransport", 7, TRANSPORT.batches],
-  ["EndlessStreamTransport", 7, TRANSPORT.batches],
-  ["IgnoresEarlyAbortTransport", 7, TRANSPORT.earlyAbort],
-  ["IgnoresStreamAbortTransport", 7, TRANSPORT.streamAbort],
-  ["UnbrokenStreamTransport", 7, TRANSPORT.brokenStream],
-  ["WrongStatusTransport", 7, TRANSPORT.status],
-  ["HangingCancelTransport", 7, TRANSPORT.cancel],
-] as const;
+/** Each broken variant, its battery's case count, and the cases its breakage must fail, and only those. */
+const BREAKAGES: readonly (readonly [string, number, readonly string[]])[] = [
+  ["WrongTokenSource", 3, [TOKEN.holds]],
+  ["EmptyStringTokenSource", 3, [TOKEN.isNull]],
+  ["ForgetfulTokenSource", 3, [TOKEN.isStable]],
+  ["WrongCsrfTokenSource", 3, [CSRF.holds]],
+  ["EmptyStringCsrfTokenSource", 3, [CSRF.isNull]],
+  ["ForgetfulCsrfTokenSource", 3, [CSRF.isStable]],
+  ["EmptyStringPreferenceStore", 3, [PREFERENCE.isNull]],
+  ["FirstValuePreferenceStore", 3, [PREFERENCE.loads]],
+  ["SingleSlotPreferenceStore", 3, [PREFERENCE.keepsApart]],
+  ["RefusesFirstPushSink", 6, [SINK.withinBudget]],
+  ["IgnoresBudgetSink", 6, [SINK.overBudget, SINK.countsEveryPush]],
+  ["PerBatchBudgetSink", 6, [SINK.countsEveryPush]],
+  ["KeepsRetainedOnOpenSink", 6, [SINK.releasesOnOpen]],
+  ["ThrowsOnResetBeforeOpenSink", 6, [SINK.resetBeforeOpen]],
+  ["RetiresOnResetSink", 6, [SINK.afterReset]],
+  ["WrongSchemaTransport", 9, [TRANSPORT.schema]],
+  ["ReversedBatchesTransport", 9, [TRANSPORT.batches]],
+  // A stream that never ends hangs every case that reads it to the end before asking for the status.
+  ["EndlessStreamTransport", 9, [TRANSPORT.batches, TRANSPORT.status, TRANSPORT.statusAbort]],
+  ["IgnoresEarlyAbortTransport", 9, [TRANSPORT.earlyAbort]],
+  ["IgnoresStreamAbortTransport", 9, [TRANSPORT.streamAbort]],
+  ["UnbrokenStreamTransport", 9, [TRANSPORT.brokenStream]],
+  ["AnyRequestTransport", 9, [TRANSPORT.request]],
+  ["WrongStatusTransport", 9, [TRANSPORT.status]],
+  // A server that answers any id lets both status and cancel through.
+  ["AnyQueryIdTransport", 9, [TRANSPORT.status, TRANSPORT.cancel]],
+  ["IgnoresStatusAbortTransport", 9, [TRANSPORT.statusAbort]],
+  ["OwnIdCancelTransport", 9, [TRANSPORT.cancel]],
+  ["SwallowsCancelRefusalTransport", 9, [TRANSPORT.cancel]],
+  ["HangingCancelTransport", 9, [TRANSPORT.cancel]],
+];
 
 describe("every contract battery catches what breaks its rules (SC-003)", () => {
   let run: BatteryRun;
@@ -125,9 +136,9 @@ describe("every contract battery catches what breaks its rules (SC-003)", () => 
     run = BatteryRun.execute();
   }, 120_000);
 
-  it.each(BREAKAGES)("%s fails only its rule's case", (variant, count, rule) => {
+  it.each(BREAKAGES)("%s fails only its rules' cases", (variant, count, rules) => {
     expect(run.countOf(variant)).toBe(count);
-    expect(run.failuresOf(variant)).toEqual([rule]);
+    expect(run.failuresOf(variant)).toEqual(rules);
   });
 
   it.each([

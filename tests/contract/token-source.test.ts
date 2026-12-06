@@ -1,4 +1,3 @@
-import { MemoryTokenSource } from "../support/credential-doubles";
-import { describeTokenSourceContract } from "./token-source.contract";
+import { describeTokenSourceContract, MemoryTokenSource } from "../../src/testing";
 
 describeTokenSourceContract("MemoryTokenSource", (token) => new MemoryTokenSource(token));

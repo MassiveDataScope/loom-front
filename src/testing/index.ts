@@ -5,14 +5,16 @@
  *
  * @packageDocumentation
  */
-export { MemoryCsrfTokenSource } from "./credential-doubles.js";
+export { MemoryCsrfTokenSource, MemoryTokenSource } from "./credential-doubles.js";
 export { MemoryPreferenceStore } from "./preference-doubles.js";
 export {
   ScriptedArrowQueryTransport,
+  type ExpectedRequest,
   type ScriptedBatchStream,
   type ScriptedTransportOptions,
   type TransportScenario,
 } from "./arrow-doubles.js";
 export { describeCsrfTokenSourceContract, type CsrfSourceFactory } from "./csrf-token-source.contract.js";
-export { describePreferenceStoreContract } from "./preference-store.contract.js";
+export { describePreferenceStoreContract, type PreferenceStoreFactory } from "./preference-store.contract.js";
+export { describeTokenSourceContract, type TokenSourceFactory } from "./token-source.contract.js";
 export { describeArrowQueryTransportContract, type ArrowTransportFactory } from "./arrow-query-transport.contract.js";

@@ -129,7 +129,7 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "registers a Vitest contract battery the BatchSink double and ResultBuffer run",
   },
   {
-    file: "tests/contract/token-source.contract.ts",
+    file: "src/testing/token-source.contract.ts",
     name: "describeTokenSourceContract",
     motive: "framework",
     why: "registers a Vitest contract battery any TokenSource runs",

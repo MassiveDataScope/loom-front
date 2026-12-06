@@ -48,6 +48,35 @@ class WrongStatusTransport extends ScriptedArrowQueryTransport {
   }
 }
 
+/** Asks the server for the status even when its signal has already aborted. */
+class IgnoresStatusAbortTransport extends ScriptedArrowQueryTransport {
+  override status(queryId: string): Promise<QueryStatus> {
+    return super.status(queryId, { signal: new AbortController().signal });
+  }
+}
+
+/** Cancels the query it started, whatever id it is given. */
+class OwnIdCancelTransport extends ScriptedArrowQueryTransport {
+  private startedId = "";
+
+  override async start(sql: string, options: QueryStartOptions): Promise<StartedQuery> {
+    const started = await super.start(sql, options);
+    this.startedId = started.queryId ?? "";
+    return started;
+  }
+
+  override cancel(): Promise<void> {
+    return super.cancel(this.startedId);
+  }
+}
+
+/** Swallows the server's refusal of a cancel. */
+class SwallowsCancelRefusalTransport extends ScriptedArrowQueryTransport {
+  override async cancel(queryId: string): Promise<void> {
+    await super.cancel(queryId).catch(() => undefined);
+  }
+}
+
 /** Never settles a cancel. */
 class HangingCancelTransport extends ScriptedArrowQueryTransport {
   override cancel(): Promise<void> {
@@ -65,7 +94,18 @@ describeArrowQueryTransportContract("IgnoresEarlyAbortTransport", (scenario) => 
 describeArrowQueryTransportContract("IgnoresStreamAbortTransport", (scenario) => new IgnoresStreamAbortTransport(scenario));
 describeArrowQueryTransportContract(
   "UnbrokenStreamTransport",
-  ({ schema, batches, status }) => new ScriptedArrowQueryTransport({ schema, batches, status }),
+  (scenario) => new ScriptedArrowQueryTransport({ ...scenario, failAfter: undefined }),
+);
+describeArrowQueryTransportContract(
+  "AnyRequestTransport",
+  (scenario) => new ScriptedArrowQueryTransport({ ...scenario, request: undefined }),
+);
+describeArrowQueryTransportContract(
+  "AnyQueryIdTransport",
+  (scenario) => new ScriptedArrowQueryTransport({ ...scenario, queryId: undefined }, { queryId: scenario.queryId }),
 );
 describeArrowQueryTransportContract("WrongStatusTransport", (scenario) => new WrongStatusTransport(scenario));
+describeArrowQueryTransportContract("IgnoresStatusAbortTransport", (scenario) => new IgnoresStatusAbortTransport(scenario));
+describeArrowQueryTransportContract("OwnIdCancelTransport", (scenario) => new OwnIdCancelTransport(scenario));
+describeArrowQueryTransportContract("SwallowsCancelRefusalTransport", (scenario) => new SwallowsCancelRefusalTransport(scenario));
 describeArrowQueryTransportContract("HangingCancelTransport", (scenario) => new HangingCancelTransport(scenario));

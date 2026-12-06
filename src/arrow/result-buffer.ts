@@ -24,7 +24,10 @@ export interface BatchSink {
   open(schema: Schema): void;
   push(batch: RecordBatch): PushResult;
   close(reason: SinkCloseReason): void;
-  /** Discards the current result, so rows of a previous query never sit under a new one. */
+  /**
+   * Discards the current result, so rows of a previous query never sit under a new one. It may come before any
+   * `open` (a controller resets its sink before its first run), and it never throws.
+   */
   reset(): void;
 }
 

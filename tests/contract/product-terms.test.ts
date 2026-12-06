@@ -4,7 +4,7 @@ import { ExportedSurface, PRODUCT_TERMS } from "./product-terms";
 
 const surface = ExportedSurface.read(join(import.meta.dirname, "..", ".."));
 
-describe("the library carries no product vocabulary (constitution I, FR-004)", () => {
+describe("the library's exported surface carries no product vocabulary (constitution I, FR-004)", () => {
   it("exports no name and defines no token that belongs to a product", () => {
     expect(surface.productTermsFound(PRODUCT_TERMS)).toEqual([]);
   });

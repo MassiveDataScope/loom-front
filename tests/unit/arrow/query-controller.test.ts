@@ -65,59 +65,59 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe("QueryController", () => {
   it("completes only after a valid end of stream and a completed status", async () => {
-    const h = new ControllerHarness();
-    expect(h.controller.getState()).toEqual({ kind: "idle" });
-    h.controller.run("select 1", { maxRows: 5 });
-    expect(h.controller.getState().kind).toBe("starting");
+    const harness = new ControllerHarness();
+    expect(harness.controller.getState()).toEqual({ kind: "idle" });
+    harness.controller.run("select 1", { maxRows: 5 });
+    expect(harness.controller.getState().kind).toBe("starting");
 
-    h.transport.releaseStart();
+    harness.transport.releaseStart();
     await flush();
-    expect(h.controller.getState()).toMatchObject({ kind: "streaming", queryId: "q-1" });
+    expect(harness.controller.getState()).toMatchObject({ kind: "streaming", queryId: "q-1" });
 
-    h.transport.streams[0]?.emit(batch(1));
-    h.transport.streams[0]?.end();
+    harness.transport.streams[0]?.emit(batch(1));
+    harness.transport.streams[0]?.end();
     await flush();
 
-    expect(h.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-1", status: { rows: 1, isTruncated: false } });
-    expect(h.sink.events).toEqual(["open", "push:1", "close:complete"]);
-    expect(h.states).toEqual(["starting", "streaming", "completed"]);
-    expect(h.transport.start).toHaveBeenCalledWith("select 1", expect.objectContaining({ maxRows: 5 }));
+    expect(harness.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-1", status: { rows: 1, isTruncated: false } });
+    expect(harness.sink.events).toEqual(["open", "push:1", "close:complete"]);
+    expect(harness.states).toEqual(["starting", "streaming", "completed"]);
+    expect(harness.transport.start).toHaveBeenCalledWith("select 1", expect.objectContaining({ maxRows: 5 }));
   });
 
   it("completes with a product's wider status, and keeps all of it in its state", async () => {
     const wider = { ...COMPLETED, rows: 2, snapshots: { orders: 4 }, bytes: 512 };
-    const h = new ControllerHarness({ status: async () => wider });
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness({ status: async () => wider });
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.transport.streams[0]?.end();
+    harness.transport.streams[0]?.end();
     await flush();
 
-    expect(h.controller.getState()).toEqual({ kind: "completed", generation: 1, queryId: "q-1", status: wider });
+    expect(harness.controller.getState()).toEqual({ kind: "completed", generation: 1, queryId: "q-1", status: wider });
   });
 
   it("returns the generation of the run just started, increasing on every call", () => {
-    const h = new ControllerHarness();
-    expect(h.controller.run("select 1")).toBe(1);
-    expect(h.controller.run("select 2")).toBe(2);
+    const harness = new ControllerHarness();
+    expect(harness.controller.run("select 1")).toBe(1);
+    expect(harness.controller.run("select 2")).toBe(2);
   });
 
 
   it("keeps the same state reference until the state changes", () => {
-    const h = new ControllerHarness();
-    expect(h.controller.getState()).toBe(h.controller.getState());
-    h.controller.run("select 1");
-    expect(h.controller.getState()).toBe(h.controller.getState());
+    const harness = new ControllerHarness();
+    expect(harness.controller.getState()).toBe(harness.controller.getState());
+    harness.controller.run("select 1");
+    expect(harness.controller.getState()).toBe(harness.controller.getState());
   });
 
   it("fails with the server error when the request is rejected before streaming", async () => {
-    const h = new ControllerHarness();
-    h.controller.run("delete from orders");
-    h.transport.releaseStart(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
+    const harness = new ControllerHarness();
+    harness.controller.run("delete from orders");
+    harness.transport.releaseStart(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
     await flush();
 
-    expect(h.controller.getState()).toMatchObject({ kind: "failed", error: { code: "sql_not_allowed" } });
-    expect(h.sink.events).toEqual([]);
+    expect(harness.controller.getState()).toMatchObject({ kind: "failed", error: { code: "sql_not_allowed" } });
+    expect(harness.sink.events).toEqual([]);
   });
 
   it.each([
@@ -125,18 +125,18 @@ describe("QueryController", () => {
     ["ArrowStreamLimitError", () => new ArrowStreamLimitError(8), "client_limit_exceeded"],
     ["SomethingElse", () => named("SomethingElse"), "stream_error"],
   ])("never reports success when the stream breaks with %s", async (_name, breakage, code) => {
-    const h = new ControllerHarness();
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness();
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.transport.streams[0]?.emit(batch(1));
-    h.transport.streams[0]?.fail(breakage());
+    harness.transport.streams[0]?.emit(batch(1));
+    harness.transport.streams[0]?.fail(breakage());
     await flush();
 
-    expect(h.controller.getState()).toMatchObject({ kind: "failed", queryId: "q-1", error: { code } });
-    expect(h.sink.events).toEqual(["open", "push:1", "close:incomplete"]);
-    expect(h.transport.status).not.toHaveBeenCalled();
-    expect(h.transport.cancel).toHaveBeenCalledWith("q-1");
+    expect(harness.controller.getState()).toMatchObject({ kind: "failed", queryId: "q-1", error: { code } });
+    expect(harness.sink.events).toEqual(["open", "push:1", "close:incomplete"]);
+    expect(harness.transport.status).not.toHaveBeenCalled();
+    expect(harness.transport.cancel).toHaveBeenCalledWith("q-1");
   });
 
   it("fails when the server does not confirm completion", async () => {
@@ -159,93 +159,93 @@ describe("QueryController", () => {
   });
 
   it("aborts and fails when the server query id is not readable", async () => {
-    const h = new ControllerHarness({ queryId: null });
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness({ queryId: null });
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
 
-    expect(h.controller.getState()).toMatchObject({ kind: "failed", error: { code: "missing_query_id" } });
-    expect(h.sink.events).toEqual([]);
-    expect(h.transport.cancel).not.toHaveBeenCalled();
-    const signal = vi.mocked(h.transport.start).mock.calls[0]?.[1].signal;
+    expect(harness.controller.getState()).toMatchObject({ kind: "failed", error: { code: "missing_query_id" } });
+    expect(harness.sink.events).toEqual([]);
+    expect(harness.transport.cancel).not.toHaveBeenCalled();
+    const signal = vi.mocked(harness.transport.start).mock.calls[0]?.[1].signal;
     expect(signal?.aborted).toBe(true);
   });
 
   it("stops and fails when the sink runs out of budget", async () => {
-    const h = new ControllerHarness();
-    h.sink.pushResult = "over_budget";
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness();
+    harness.sink.pushResult = "over_budget";
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.transport.streams[0]?.emit(batch(1));
+    harness.transport.streams[0]?.emit(batch(1));
     await flush();
 
-    expect(h.controller.getState()).toMatchObject({ kind: "failed", error: { code: "over_budget" } });
-    expect(h.transport.cancel).toHaveBeenCalledWith("q-1");
+    expect(harness.controller.getState()).toMatchObject({ kind: "failed", error: { code: "over_budget" } });
+    expect(harness.transport.cancel).toHaveBeenCalledWith("q-1");
   });
 
   it("cancels before headers without a remote cancellation", async () => {
-    const h = new ControllerHarness();
-    h.controller.run("select 1");
-    h.controller.cancel();
-    expect(h.controller.getState().kind).toBe("cancelling");
+    const harness = new ControllerHarness();
+    harness.controller.run("select 1");
+    harness.controller.cancel();
+    expect(harness.controller.getState().kind).toBe("cancelling");
     await flush();
 
-    expect(h.controller.getState().kind).toBe("cancelled");
-    expect(h.transport.cancel).not.toHaveBeenCalled();
-    expect(h.sink.events).toEqual([]);
+    expect(harness.controller.getState().kind).toBe("cancelled");
+    expect(harness.transport.cancel).not.toHaveBeenCalled();
+    expect(harness.sink.events).toEqual([]);
   });
 
   it("cancels while streaming by aborting and asking the server to stop", async () => {
-    const h = new ControllerHarness();
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness();
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.transport.streams[0]?.emit(batch(1));
+    harness.transport.streams[0]?.emit(batch(1));
     await flush();
-    h.controller.cancel();
+    harness.controller.cancel();
     await flush();
 
-    expect(h.controller.getState()).toMatchObject({ kind: "cancelled", queryId: "q-1" });
-    expect(h.transport.cancel).toHaveBeenCalledWith("q-1");
-    expect(h.sink.events).toEqual(["open", "push:1", "close:incomplete"]);
-    expect(h.states).toEqual(["starting", "streaming", "cancelling", "cancelled"]);
+    expect(harness.controller.getState()).toMatchObject({ kind: "cancelled", queryId: "q-1" });
+    expect(harness.transport.cancel).toHaveBeenCalledWith("q-1");
+    expect(harness.sink.events).toEqual(["open", "push:1", "close:incomplete"]);
+    expect(harness.states).toEqual(["starting", "streaming", "cancelling", "cancelled"]);
   });
 
   it("ignores cancel when nothing is running and survives a failing remote cancel", async () => {
-    const h = new ControllerHarness();
-    h.controller.cancel();
-    expect(h.controller.getState().kind).toBe("idle");
+    const harness = new ControllerHarness();
+    harness.controller.cancel();
+    expect(harness.controller.getState().kind).toBe("idle");
 
-    vi.mocked(h.transport.cancel).mockRejectedValue(new Error("boom"));
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    vi.mocked(harness.transport.cancel).mockRejectedValue(new Error("boom"));
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.controller.cancel();
+    harness.controller.cancel();
     await flush();
-    expect(h.controller.getState().kind).toBe("cancelled");
+    expect(harness.controller.getState().kind).toBe("cancelled");
   });
 
   it("closes the previous result before a new run opens the sink again", async () => {
-    const h = new ControllerHarness();
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness();
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.transport.streams[0]?.emit(batch(1));
-    await flush();
-
-    h.controller.run("select 2");
-    h.transport.releaseStart();
-    await flush();
-    h.transport.streams[1]?.emit(batch(2));
-    h.transport.streams[1]?.end();
+    harness.transport.streams[0]?.emit(batch(1));
     await flush();
 
-    expect(h.sink.events).toEqual(["open", "push:2", "close:complete"]);
-    expect(h.sink.resets).toBe(2);
-    expect(h.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-2" });
-    expect(h.transport.cancel).toHaveBeenCalledWith("q-1");
-    expect(h.states).not.toContain("cancelled");
+    harness.controller.run("select 2");
+    harness.transport.releaseStart();
+    await flush();
+    harness.transport.streams[1]?.emit(batch(2));
+    harness.transport.streams[1]?.end();
+    await flush();
+
+    expect(harness.sink.events).toEqual(["open", "push:2", "close:complete"]);
+    expect(harness.sink.resets).toBe(2);
+    expect(harness.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-2" });
+    expect(harness.transport.cancel).toHaveBeenCalledWith("q-1");
+    expect(harness.states).not.toContain("cancelled");
   });
 
   it("never lets an obsolete run touch the view, whatever the resolution order", async () => {
@@ -293,113 +293,113 @@ describe("QueryController", () => {
   });
 
   it("discards the previous result as soon as a new run starts, even if that run never streams", async () => {
-    const h = new ControllerHarness();
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness();
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.transport.streams[0]?.emit(batch(1));
-    h.transport.streams[0]?.end();
+    harness.transport.streams[0]?.emit(batch(1));
+    harness.transport.streams[0]?.end();
     await flush();
-    expect(h.sink.events).toEqual(["open", "push:1", "close:complete"]);
+    expect(harness.sink.events).toEqual(["open", "push:1", "close:complete"]);
 
-    h.controller.run("delete from orders");
-    expect(h.sink.resets).toBe(2);
-    expect(h.sink.events).toEqual([]);
-    h.transport.releaseStart(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
+    harness.controller.run("delete from orders");
+    expect(harness.sink.resets).toBe(2);
+    expect(harness.sink.events).toEqual([]);
+    harness.transport.releaseStart(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
     await flush();
 
-    expect(h.controller.getState()).toMatchObject({ kind: "failed", error: { code: "sql_not_allowed" } });
-    expect(h.sink.events).toEqual([]);
+    expect(harness.controller.getState()).toMatchObject({ kind: "failed", error: { code: "sql_not_allowed" } });
+    expect(harness.sink.events).toEqual([]);
   });
 
   it("never asks the server to cancel a query that already finished", async () => {
-    const h = new ControllerHarness();
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness();
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.transport.streams[0]?.end();
+    harness.transport.streams[0]?.end();
     await flush();
-    expect(h.controller.getState().kind).toBe("completed");
+    expect(harness.controller.getState().kind).toBe("completed");
 
-    h.controller.run("select 2");
-    h.controller.destroy();
+    harness.controller.run("select 2");
+    harness.controller.destroy();
     await flush();
-    expect(h.transport.cancel).not.toHaveBeenCalledWith("q-1");
+    expect(harness.transport.cancel).not.toHaveBeenCalledWith("q-1");
   });
 
   it("does not cancel remotely after a failure that was already reported", async () => {
-    const h = new ControllerHarness({ status: async () => ({ ...COMPLETED, state: "failed", error: { code: "storage", message: "S3 lost" } }) });
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness({ status: async () => ({ ...COMPLETED, state: "failed", error: { code: "storage", message: "S3 lost" } }) });
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.transport.streams[0]?.end();
+    harness.transport.streams[0]?.end();
     await flush();
-    h.controller.destroy();
-    expect(h.transport.cancel).not.toHaveBeenCalled();
+    harness.controller.destroy();
+    expect(harness.transport.cancel).not.toHaveBeenCalled();
   });
 
   it("destroys silently without disposing the sink", async () => {
-    const h = new ControllerHarness();
-    h.controller.run("select 1");
-    h.transport.releaseStart();
+    const harness = new ControllerHarness();
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
     await flush();
-    h.transport.streams[0]?.emit(batch(1));
+    harness.transport.streams[0]?.emit(batch(1));
     await flush();
-    const before = h.states.length;
+    const before = harness.states.length;
 
-    h.controller.destroy();
+    harness.controller.destroy();
     await flush();
 
-    expect(h.states).toHaveLength(before);
-    expect(h.sink.events).toEqual(["open", "push:1", "close:incomplete"]);
-    expect(h.transport.cancel).toHaveBeenCalledWith("q-1");
-    h.controller.run("select 2");
-    expect(h.transport.start).toHaveBeenCalledTimes(1);
+    expect(harness.states).toHaveLength(before);
+    expect(harness.sink.events).toEqual(["open", "push:1", "close:incomplete"]);
+    expect(harness.transport.cancel).toHaveBeenCalledWith("q-1");
+    harness.controller.run("select 2");
+    expect(harness.transport.start).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("QueryController between a resolved start and the stream (architecture review)", () => {
   /** Runs `act` `hops` microtasks after the first start resolves, so some value of `hops` lands in any gap. */
-  function afterStartResolves(h: ControllerHarness, hops: number, act: () => void): void {
+  function afterStartResolves(harness: ControllerHarness, hops: number, act: () => void): void {
     let chain = Promise.resolve();
     for (let hop = 0; hop < hops; hop++) chain = chain.then(() => undefined);
     void chain.then(act);
-    h.transport.releaseStart();
+    harness.transport.releaseStart();
   }
 
-  function trackedStates(h: ControllerHarness): string[] {
+  function trackedStates(harness: ControllerHarness): string[] {
     const states: string[] = [];
-    h.controller.subscribe(() => {
-      const state = h.controller.getState();
+    harness.controller.subscribe(() => {
+      const state = harness.controller.getState();
       states.push(`${state.kind}:${"generation" in state ? state.generation : 0}`);
     });
     return states;
   }
 
   it.each([1, 2, 3, 4, 5, 6])("a new run %i microtasks later never sees the old run reopen the sink", async (hops) => {
-    const h = new ControllerHarness();
-    const states = trackedStates(h);
-    h.controller.run("first");
+    const harness = new ControllerHarness();
+    const states = trackedStates(harness);
+    harness.controller.run("first");
     await flush();
-    afterStartResolves(h, hops, () => h.controller.run("second"));
+    afterStartResolves(harness, hops, () => harness.controller.run("second"));
     await flush();
 
-    expect(h.sink.events).toEqual([]);
+    expect(harness.sink.events).toEqual([]);
     const fromSecond = states.slice(states.indexOf("starting:2"));
     expect(fromSecond.filter((entry) => entry.endsWith(":1"))).toEqual([]);
-    expect(h.controller.getState()).toMatchObject({ kind: "starting", generation: 2 });
+    expect(harness.controller.getState()).toMatchObject({ kind: "starting", generation: 2 });
   });
 
   it.each([1, 2, 3, 4, 5, 6])("a cancel %i microtasks later is never overwritten by streaming", async (hops) => {
-    const h = new ControllerHarness();
-    const states = trackedStates(h);
-    h.controller.run("first");
+    const harness = new ControllerHarness();
+    const states = trackedStates(harness);
+    harness.controller.run("first");
     await flush();
-    afterStartResolves(h, hops, () => h.controller.cancel());
+    afterStartResolves(harness, hops, () => harness.controller.cancel());
     await flush();
 
     const fromCancel = states.slice(states.indexOf("cancelling:1"));
     expect(fromCancel).not.toContain("streaming:1");
-    expect(h.controller.getState().kind).toBe("cancelled");
+    expect(harness.controller.getState().kind).toBe("cancelled");
   });
 });

@@ -27,6 +27,12 @@ const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
   "testing.js": ["vitest", "apache-arrow"],
 };
 
+/**
+ * Text only the testing entry carries (the batteries' suite titles, the doubles' error names): minification keeps
+ * string literals, so testing code copied into a production entry still shows them.
+ */
+const TESTING_MARKERS = [" honours the ", "ScriptedRefusalError", "ScriptedStreamError", "no start is held"] as const;
+
 /** The production entries: none of them may reach a chunk of the testing entry (FR-009). */
 const PRODUCTION_ENTRIES = Object.keys(ALLOWED_EXTERNALS).filter((entry) => entry !== "testing.js");
 
@@ -80,15 +86,23 @@ describe("the built package", () => {
   });
 
   it("keeps the testing entry out of every production entry (FR-009)", () => {
-    const testingExports = built.exportedNamesOf("testing.js");
+    // Shared files and string literals, not names: the build minifies the names of what it bundles, never its text.
+    const testingFiles = built.filesReachedFrom("testing.js");
+    const testingSource = readFileSync(join(DIST, "testing.js"), "utf8");
+    for (const marker of TESTING_MARKERS) expect(testingSource, marker).toContain(marker);
     for (const entry of PRODUCTION_ENTRIES) {
+      const entryFiles = [...built.filesReachedFrom(entry)];
+      expect(entryFiles.length, entry).toBeGreaterThan(0);
       expect([...built.externalsOf(entry)], entry).not.toContain("vitest");
-      for (const file of built.filesReachedFrom(entry)) {
-        const source = readFileSync(file, "utf8");
-        const leaked = testingExports.filter((name) => new RegExp(`(class|function)\\s+${name}\\b`).test(source));
-        expect(leaked, `${entry} reaches ${file}`).toEqual([]);
-      }
+      expect(entryFiles.filter((file) => testingFiles.has(file)), entry).toEqual([]);
+      const marked = entryFiles.filter((file) => TESTING_MARKERS.some((marker) => readFileSync(file, "utf8").includes(marker)));
+      expect(marked, entry).toEqual([]);
     }
+  });
+
+  it("sees what it guards: the chunk ui and grid share is found as shared", () => {
+    const uiFiles = built.filesReachedFrom("ui.js");
+    expect([...built.filesReachedFrom("grid.js")].filter((file) => uiFiles.has(file)).length).toBeGreaterThan(0);
   });
 
   it("points every export at a file that exists", () => {
