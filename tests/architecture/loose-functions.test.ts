@@ -70,6 +70,14 @@ describe("module-level functions (constitution III)", () => {
     expect(found.map(({ name }) => name)).toEqual(["a.f", "b.g", "c.h", "d.inner.k"]);
   });
 
+  it("treats src/testing as a library layer: its loose functions need a motive, components get no exemption", () => {
+    const found = scanner.functionsIn(
+      "src/testing/x.tsx",
+      "export function describeXContract() {}\nexport function Fixture() { return <b />; }",
+    );
+    expect(rule.violationsIn(found).map(({ name }) => name)).toEqual(["describeXContract", "Fixture"]);
+  });
+
   it("accepts a function registered with its motive", () => {
     const registered = new LooseFunctionRule([
       { file: "src/grid/x.ts", name: "clamp", motive: "pure", why: "pure over primitives" },

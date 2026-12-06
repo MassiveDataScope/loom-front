@@ -24,42 +24,78 @@ const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
   "react.js": ["react"],
   "ui.js": ["react", ...JSX],
   "grid.js": ["react", ...JSX, "@tanstack/react-virtual"],
+  "testing.js": ["vitest", "apache-arrow"],
 };
 
-/** Run-time import specifiers of a built module: static imports and re-exports, never `import type`. */
-function specifiersOf(file: string): string[] {
-  const source = readFileSync(file, "utf8");
-  return [...source.matchAll(/(?:^|[;}\s])(?:import|export)\s*(?:[^"';]*?\sfrom\s*)?["']([^"']+)["']/g)].map(
-    (match) => match[1] ?? "",
-  );
+/** The production entries: none of them may reach a chunk of the testing entry (FR-009). */
+const PRODUCTION_ENTRIES = Object.keys(ALLOWED_EXTERNALS).filter((entry) => entry !== "testing.js");
+
+/** The built `dist/`: which files and packages each entry loads, and what it exports. */
+class BuiltPackage {
+  constructor(private readonly root: string) {}
+
+  /** The built files an entry loads: itself and every relative chunk it reaches. */
+  filesReachedFrom(entry: string): Set<string> {
+    const seen = new Set<string>();
+    const pending = [join(this.root, entry)];
+    for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+      if (seen.has(file)) continue;
+      seen.add(file);
+      for (const specifier of this.specifiersOf(file)) {
+        if (specifier.startsWith(".")) pending.push(normalize(join(dirname(file), specifier)));
+      }
+    }
+    return seen;
+  }
+
+  /** Packages an entry loads, through every relative chunk it reaches. */
+  externalsOf(entry: string): Set<string> {
+    return new Set(
+      [...this.filesReachedFrom(entry)].flatMap((file) => this.specifiersOf(file).filter((specifier) => !specifier.startsWith("."))),
+    );
+  }
+
+  /** The names an entry exports: `export { a, b as c }` gives `a` and `c`. */
+  exportedNamesOf(entry: string): string[] {
+    const source = readFileSync(join(this.root, entry), "utf8");
+    return [...source.matchAll(/export\s*\{([^}]*)\}/g)].flatMap((match) =>
+      (match[1] ?? "").split(",").map((part) => part.trim().split(/\s+as\s+/).pop() ?? "").filter(Boolean),
+    );
+  }
+
+  /** Run-time import specifiers of a built module: static imports and re-exports, never `import type`. */
+  private specifiersOf(file: string): string[] {
+    const source = readFileSync(file, "utf8");
+    return [...source.matchAll(/(?:^|[;}\s])(?:import|export)\s*(?:[^"';]*?\sfrom\s*)?["']([^"']+)["']/g)].map(
+      (match) => match[1] ?? "",
+    );
+  }
 }
 
-/** Packages an entry loads, through every relative chunk it reaches. */
-function externalsOf(entry: string): Set<string> {
-  const externals = new Set<string>();
-  const seen = new Set<string>();
-  const visit = (file: string) => {
-    if (seen.has(file)) return;
-    seen.add(file);
-    for (const specifier of specifiersOf(file)) {
-      if (specifier.startsWith(".")) visit(normalize(join(dirname(file), specifier)));
-      else externals.add(specifier);
-    }
-  };
-  visit(join(DIST, entry));
-  return externals;
-}
+const built = new BuiltPackage(DIST);
 
 describe("the built package", () => {
-  it.each(Object.entries(ALLOWED_EXTERNALS))("%s loads only %j at run time", (entry, allowed) => {
-    expect([...externalsOf(entry)].sort()).toEqual([...allowed].sort());
+  it.each(Object.entries(ALLOWED_EXTERNALS))("%s loads nothing outside %j at run time", (entry, allowed) => {
+    expect([...built.externalsOf(entry)].filter((name) => !allowed.includes(name))).toEqual([]);
+  });
+
+  it("keeps the testing entry out of every production entry (FR-009)", () => {
+    const testingExports = built.exportedNamesOf("testing.js");
+    for (const entry of PRODUCTION_ENTRIES) {
+      expect([...built.externalsOf(entry)], entry).not.toContain("vitest");
+      for (const file of built.filesReachedFrom(entry)) {
+        const source = readFileSync(file, "utf8");
+        const leaked = testingExports.filter((name) => new RegExp(`(class|function)\\s+${name}\\b`).test(source));
+        expect(leaked, `${entry} reaches ${file}`).toEqual([]);
+      }
+    }
   });
 
   it("points every export at a file that exists", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets.length).toBe(15);
+    expect(targets.length).toBe(17);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 

@@ -124,18 +124,6 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   },
   {
     file: "tests/contract/dist.test.ts",
-    name: "specifiersOf",
-    motive: "pure",
-    why: "the import specifiers in a built file's text",
-  },
-  {
-    file: "tests/contract/dist.test.ts",
-    name: "externalsOf",
-    motive: "pure",
-    why: "the bare imports an entry reaches through its chunks",
-  },
-  {
-    file: "tests/contract/dist.test.ts",
     name: "diagnosticsFor",
     motive: "framework",
     why: "type-checks the consumer fixture with the TypeScript compiler API",
@@ -289,12 +277,6 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "recordingFetch",
     motive: "framework",
     why: "a Vitest mock fetch answering a fixed response (ported test, kept as is)",
-  },
-  {
-    file: "tests/unit/ui/StatusSwatch.test.tsx",
-    name: "swatchOf",
-    motive: "framework",
-    why: "renders a swatch with Testing Library and returns its element",
   },
   {
     file: "tests/unit/ui/local-storage-preference-store.test.ts",

@@ -16,7 +16,7 @@ function batch(tag: number): RecordBatch {
 }
 
 const SCHEMA: Schema = batch(0).schema;
-const COMPLETED: QueryStatus = { state: "completed", rows: 1, bytes: 10, isTruncated: false, snapshots: { orders: 1 } };
+const COMPLETED: QueryStatus = { state: "completed", rows: 1, isTruncated: false };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -152,10 +152,22 @@ describe("QueryController", () => {
     h.streams[0]?.end();
     await flush();
 
-    expect(h.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-1", rows: 1, isTruncated: false, snapshots: { orders: 1 } });
+    expect(h.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-1", rows: 1, isTruncated: false });
     expect(h.sink.events).toEqual(["open", "push:1", "close:complete"]);
     expect(h.states).toEqual(["starting", "streaming", "completed"]);
     expect(h.transport.start).toHaveBeenCalledWith("select 1", expect.objectContaining({ maxRows: 5 }));
+  });
+
+  it("completes with a product's wider status, and keeps only the library's fields in its state", async () => {
+    const wider = { ...COMPLETED, rows: 2, snapshots: { orders: 4 }, bytes: 512 };
+    const h = new ControllerHarness({ status: async () => wider });
+    h.controller.run("select 1");
+    h.starts[0]?.resolve();
+    await flush();
+    h.streams[0]?.end();
+    await flush();
+
+    expect(h.controller.getState()).toEqual({ kind: "completed", generation: 1, queryId: "q-1", rows: 2, isTruncated: false });
   });
 
   it("returns the generation of the run just started, increasing on every call", () => {

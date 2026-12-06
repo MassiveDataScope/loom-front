@@ -42,6 +42,10 @@
       "types": "./dist/types/grid/index.d.ts",
       "import": "./dist/grid.js"
     },
+    "./testing": {
+      "types": "./dist/types/testing/index.d.ts",
+      "import": "./dist/testing.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./tokens.css": "./dist/tokens.css",
     "./package.json": "./package.json"
@@ -66,7 +70,8 @@
   "peerDependencies": {
     "@tanstack/react-virtual": "^3.14.13",
     "apache-arrow": "^18.1.0",
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "vitest": "^4.0.0"
   },
   "peerDependenciesMeta": {
     "@tanstack/react-virtual": {
@@ -76,6 +81,9 @@
       "optional": true
     },
     "react": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   },

@@ -82,6 +82,7 @@ const LAYER_TABLE = {
   react: { values: ["core"], types: ["arrow"] },
   ui: { values: [], types: ["core"] },
   grid: { values: ["ui"], types: ["core", "arrow"] },
+  testing: { values: [], types: ["core", "arrow", "ui"] },
 } as const satisfies Record<string, { values: readonly string[]; types: readonly string[] }>;
 type Layer = keyof typeof LAYER_TABLE;
 const LAYER_NAMES = Object.keys(LAYER_TABLE) as Layer[];

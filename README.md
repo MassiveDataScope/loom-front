@@ -35,7 +35,7 @@ Arrow ni React.
 | `http` | `LoomClient<Paths>` sobre `openapi-fetch`, con credenciales seguras (ver Seguridad); `CookieCsrfTokenSource` | `openapi-fetch` (incluida) |
 | `arrow` | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, el puerto `ArrowQueryTransport` y `ArrowQueryController` | `apache-arrow` |
 | `react` | `useQuerySession` | `react` |
-| `ui` | Componentes accesibles (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `StatusSwatch`…), `Column`/`ColumnType`, `ThemePreference` | `react` |
+| `ui` | Componentes accesibles (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `TypeBadge`…), `Column`/`ColumnType`, `ThemePreference` | `react` |
 | `grid` | `ResultsGrid`, tabla virtualizada sobre un `ResultBuffer` | `react`, `@tanstack/react-virtual` |
 | `tokens.css`, `styles.css` | Tokens de diseño neutros y los estilos de los componentes | — |
 

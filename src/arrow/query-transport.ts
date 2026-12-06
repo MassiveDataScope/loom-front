@@ -3,12 +3,14 @@ import type { RecordBatch, Schema } from "apache-arrow";
 export const QUERY_STATES = ["running", "completed", "failed", "cancelled"] as const;
 export type QueryState = (typeof QUERY_STATES)[number];
 
+/**
+ * What any product's server says about a finished query: its state, how many rows, whether a limit cut it, and
+ * its error. A product's transport may return more (sizes, snapshots); the controller reads only these.
+ */
 export interface QueryStatus {
   readonly state: QueryState;
   readonly rows: number;
-  readonly bytes: number;
   readonly isTruncated: boolean;
-  readonly snapshots: Readonly<Record<string, number>>;
   readonly error?: { readonly code: string; readonly message: string } | null;
 }
 

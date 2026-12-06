@@ -2,6 +2,9 @@ import { Icon } from "./Icon.js";
 import type { TypeFamily } from "./column.js";
 import styles from "./TypeBadge.module.css";
 
+/** The clock drawn for temporal columns: the only icon the library itself uses. */
+const CLOCK_PATH = "M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM8 4.5V8l2.5 1.5";
+
 const GLYPHS: Record<Exclude<TypeFamily, "temporal">, string> = {
   integer: "#",
   decimal: ".0",
@@ -23,7 +26,7 @@ export interface TypeBadgeProps {
 export function TypeBadge({ family, variant = "filled" }: TypeBadgeProps) {
   return (
     <span aria-hidden="true" data-family={family} data-variant={variant} className={styles.badge}>
-      {family === "temporal" ? <Icon name="clock" className={styles.glyphIcon} /> : GLYPHS[family]}
+      {family === "temporal" ? <Icon path={CLOCK_PATH} className={styles.glyphIcon} /> : GLYPHS[family]}
     </span>
   );
 }
