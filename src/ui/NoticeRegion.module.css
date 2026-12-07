@@ -40,6 +40,12 @@
   }
 }
 
+.region:focus-visible,
+.item:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
 .tone {
   display: inline-flex;
   align-items: center;

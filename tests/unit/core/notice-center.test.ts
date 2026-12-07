@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NoticeInit } from "../../../src/core/notice";
-import { NoticeCenter } from "../../../src/core/notice-center";
+import { NoticeCenter, PAUSE_REASONS } from "../../../src/core/notice-center";
+import { ManualTime } from "../../support/manual-time";
 
 describe("NoticeCenter", () => {
   it("gives each notice a counted id unless the product brings its own", () => {
@@ -287,5 +288,367 @@ describe("NoticeCenter", () => {
     expect(center.getSnapshot()).toBe(before);
     expect(listener).not.toHaveBeenCalled();
     expect(center.notify({ tone: "info", title: "Second" })).toBe("notice-2");
+  });
+
+  describe("expiry", () => {
+    it("takes an info notice away when its duration has passed, and tells its subscribers", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "Saved" });
+      const listener = vi.fn();
+      center.subscribe(listener);
+
+      time.advance(5999);
+      expect(center.getSnapshot().visible).toHaveLength(1);
+      time.advance(1);
+
+      expect(center.getSnapshot().visible).toEqual([]);
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes a success notice away too", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ tone: "success", title: "Saved" });
+
+      time.advance(6000);
+
+      expect(center.getSnapshot().visible).toEqual([]);
+    });
+
+    it("keeps one pending wake-up at most, set to the nearest expiry", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+
+      center.notify({ tone: "info", title: "Long", durationMs: 9000 });
+      expect(time.pendingDelays).toEqual([9000]);
+      center.notify({ tone: "info", title: "Short", durationMs: 7000 });
+      expect(time.pendingDelays).toEqual([7000]);
+      time.advance(1000);
+      center.notify({ tone: "info", title: "Later", durationMs: 8000 });
+
+      expect(time.pendingDelays).toEqual([6000]);
+    });
+
+    it("expires each notice at its own time, the nearest first", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "Long", durationMs: 9000 });
+      center.notify({ tone: "info", title: "Short", durationMs: 7000 });
+
+      time.advance(7000);
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["Long"]);
+      expect(time.pendingDelays).toEqual([2000]);
+      time.advance(2000);
+
+      expect(center.getSnapshot().visible).toEqual([]);
+      expect(time.pendingDelays).toEqual([]);
+    });
+
+    it("takes nothing away on a wake-up that comes early, and waits again for the rest", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "Saved" });
+      const listener = vi.fn();
+      center.subscribe(listener);
+      time.advanceWithoutFiring(4000);
+
+      time.fireEarly();
+
+      expect(center.getSnapshot().visible).toHaveLength(1);
+      expect(listener).not.toHaveBeenCalled();
+      expect(time.pendingDelays).toEqual([2000]);
+    });
+
+    it("takes away on a late wake-up everything that expired meanwhile", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "Short", durationMs: 7000 });
+      center.notify({ tone: "info", title: "Long", durationMs: 9000 });
+      time.advanceWithoutFiring(20_000);
+
+      time.fireEarly();
+
+      expect(center.getSnapshot().visible).toEqual([]);
+      expect(time.pendingDelays).toEqual([]);
+    });
+
+    it.each([
+      ["a warning", { tone: "warning", title: "Disk almost full" }],
+      ["an error", { tone: "error", title: "Export failed" }],
+      ["a notice with an action", { tone: "info", title: "Export ready", action: { label: "Open", onSelect: () => undefined } }],
+    ] as const)("never schedules %s to expire", (_kind, init) => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+
+      center.notify(init);
+      time.advance(3_600_000);
+
+      expect(time.pendingDelays).toEqual([]);
+      expect(center.getSnapshot().visible).toHaveLength(1);
+    });
+
+    it("cancels the wake-up when the only notice that expires is dismissed", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      const id = center.notify({ tone: "info", title: "Saved" });
+      center.notify({ tone: "error", title: "Export failed" });
+
+      center.dismiss(id);
+
+      expect(time.pendingDelays).toEqual([]);
+    });
+
+    it("cancels the wake-up when the notices are cleared", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "Saved" });
+
+      center.clear();
+
+      expect(time.pendingDelays).toEqual([]);
+    });
+
+    it("waits for the next expiry when the notice that expires first is dismissed", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      const short = center.notify({ tone: "info", title: "Short", durationMs: 7000 });
+      center.notify({ tone: "info", title: "Long", durationMs: 9000 });
+      time.advance(1000);
+
+      center.dismiss(short);
+
+      expect(time.pendingDelays).toEqual([8000]);
+    });
+
+    it("starts a notice's time again when its id is raised again", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ id: "export", tone: "info", title: "Exporting" });
+      time.advance(4000);
+
+      center.notify({ id: "export", tone: "success", title: "Export ready" });
+      time.advance(5999);
+      expect(center.getSnapshot().visible).toHaveLength(1);
+      time.advance(1);
+
+      expect(center.getSnapshot().visible).toEqual([]);
+    });
+
+    it("stops the time of a notice that is raised again as one that stays", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ id: "export", tone: "info", title: "Exporting" });
+
+      center.notify({ id: "export", tone: "error", title: "Export failed" });
+
+      expect(time.pendingDelays).toEqual([]);
+    });
+
+    it("keeps for five seconds a notice that asks for less", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "Saved", durationMs: 100 });
+
+      time.advance(4999);
+      expect(center.getSnapshot().visible).toHaveLength(1);
+      time.advance(1);
+
+      expect(center.getSnapshot().visible).toEqual([]);
+    });
+
+    it("drives its expiry with the machine's own clock and timer unless it is given others", () => {
+      vi.useFakeTimers();
+      try {
+        const center = new NoticeCenter();
+        center.claimRegion({});
+        center.notify({ tone: "info", title: "Saved" });
+
+        vi.advanceTimersByTime(6000);
+
+        expect(center.getSnapshot().visible).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe("pause", () => {
+    it("names the reasons a region may pause it for", () => {
+      expect(PAUSE_REASONS).toEqual(["pointer", "focus", "hidden", "modal"]);
+    });
+
+    it("does not let time run while no region shows the notices, and starts it when one claims the centre", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.notify({ tone: "info", title: "Saved" });
+      expect(time.pendingDelays).toEqual([]);
+      time.advance(60_000);
+      expect(center.getSnapshot().visible).toHaveLength(1);
+
+      center.claimRegion({});
+
+      expect(time.pendingDelays).toEqual([6000]);
+      time.advance(6000);
+      expect(center.getSnapshot().visible).toEqual([]);
+    });
+
+    it("stops the time when the region is released and no other waits", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      const release = center.claimRegion({});
+      center.notify({ tone: "info", title: "Saved" });
+      time.advance(2000);
+
+      release();
+
+      expect(time.pendingDelays).toEqual([]);
+      time.advance(60_000);
+      expect(center.getSnapshot().visible).toHaveLength(1);
+      center.claimRegion({});
+      expect(time.pendingDelays).toEqual([4000]);
+    });
+
+    it("keeps the time running when the region passes to a claimant that waited", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      const release = center.claimRegion({});
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "Saved" });
+      time.advance(2000);
+
+      release();
+
+      expect(time.pendingDelays).toEqual([4000]);
+    });
+
+    it("stays paused until every reason is gone, then expires after the time that was left", () => {
+      const holder = {};
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "Saved" });
+      time.advance(2000);
+
+      center.pause("pointer", holder);
+      center.pause("focus", holder);
+      center.resume("pointer", holder);
+      expect(time.pendingDelays).toEqual([]);
+      time.advance(60_000);
+      expect(center.getSnapshot().visible).toHaveLength(1);
+      center.resume("focus", holder);
+
+      expect(time.pendingDelays).toEqual([4000]);
+      time.advance(3999);
+      expect(center.getSnapshot().visible).toHaveLength(1);
+      time.advance(1);
+      expect(center.getSnapshot().visible).toEqual([]);
+    });
+
+    it("gives a notice raised during a pause its whole time once the pause ends", () => {
+      const holder = {};
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      center.claimRegion({});
+      center.pause("modal", holder);
+      center.notify({ tone: "info", title: "Saved" });
+      time.advance(60_000);
+
+      center.resume("modal", holder);
+
+      expect(time.pendingDelays).toEqual([6000]);
+    });
+
+    it("tells its subscribers when the reasons change, and not when one is repeated", () => {
+      const holder = {};
+      const center = new NoticeCenter(new ManualTime());
+      const listener = vi.fn();
+      center.subscribe(listener);
+
+      center.pause("pointer", holder);
+      center.pause("pointer", holder);
+      expect(listener).toHaveBeenCalledTimes(1);
+      center.pause("hidden", holder);
+      expect(listener).toHaveBeenCalledTimes(2);
+      center.resume("pointer", holder);
+      center.resume("pointer", holder);
+      expect(listener).toHaveBeenCalledTimes(3);
+      center.resume("focus", holder);
+      expect(listener).toHaveBeenCalledTimes(3);
+    });
+
+    it("keeps the same snapshot through a pause, as what is on show does not change", () => {
+      const holder = {};
+      const center = new NoticeCenter(new ManualTime());
+      const before = center.getSnapshot();
+
+      center.pause("pointer", holder);
+      center.resume("pointer", holder);
+
+      expect(center.getSnapshot()).toBe(before);
+    });
+
+    it("stays paused for a reason while anyone still holds it", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      const region = {};
+      const product = {};
+      center.claimRegion(region);
+      center.notify({ tone: "info", title: "Saved" });
+      center.pause("hidden", region);
+      center.pause("hidden", product);
+
+      center.resume("hidden", region);
+      expect(time.pendingDelays).toEqual([]);
+      center.resume("hidden", product);
+
+      expect(time.pendingDelays).toEqual([6000]);
+    });
+
+    it("ignores a resume from someone who does not hold that reason", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      const region = {};
+      center.claimRegion(region);
+      center.notify({ tone: "info", title: "Saved" });
+      center.pause("focus", region);
+      const listener = vi.fn();
+      center.subscribe(listener);
+
+      center.resume("focus", {});
+      center.resume("pointer", region);
+
+      expect(time.pendingDelays).toEqual([]);
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it("tells its subscribers when a second holder takes or gives back a reason", () => {
+      const center = new NoticeCenter(new ManualTime());
+      const first = {};
+      const second = {};
+      center.pause("hidden", first);
+      const listener = vi.fn();
+      center.subscribe(listener);
+
+      center.pause("hidden", second);
+      center.pause("hidden", second);
+      expect(listener).toHaveBeenCalledTimes(1);
+      center.resume("hidden", second);
+
+      expect(listener).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -177,6 +177,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "Playwright step: scrolls the grid to an offset",
   },
   {
+    file: "tests/unit/ui/NoticeRegion.test.tsx",
+    name: "hasOpenDialog",
+    motive: "framework",
+    why: "the modalDetector seam of NoticeRegion: stands in for `dialog:modal`, which jsdom cannot query",
+  },
+  {
     file: "tests/support/jsdom-layout.ts",
     name: "stubJsdomLayout",
     motive: "framework",
