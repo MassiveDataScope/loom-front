@@ -169,6 +169,11 @@ comprueba.
 - **Teclado.** `F8` solo, sin Ctrl, Alt ni Meta y sin un diálogo modal abierto, lleva el foco al aviso más reciente
   (prop `hotkey` para cambiarlo). `Escape` cierra el que tiene el foco y no llega a los atajos de la página. Al
   cerrarse, el foco pasa al siguiente aviso o vuelve a donde estaba.
+- **Móvil.** La zona se separa de los bordes lo que pida la zona segura del dispositivo (la muesca, la barra de
+  inicio), y nunca menos de lo habitual. Para que el navegador dé esas medidas, la página anfitriona tiene que
+  declarar `viewport-fit=cover`: `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`.
+  Sin ello valen 0 y la zona queda como en escritorio. Donde el puntero es un dedo (`pointer: coarse`), el botón de
+  cerrar y la acción miden al menos 44 px (`--nt-size-touch`).
 - **Acción.** `action: { label, onSelect }` añade un botón. Al activarlo se llama a `onSelect` y el aviso se
   cierra; si `onSelect` lanza, el aviso sigue abierto.
 
@@ -350,7 +355,9 @@ falta.
 npm ci
 npm run lint && npm run typecheck && npm test   # unit, contrato y arquitectura
 npm run build && npm run test:dist              # el paquete tal como se distribuye
-npm run test:e2e                                # playground con Playwright y axe
+npm run test:e2e                                # playground con Playwright y axe: escritorio, y los avisos en dos móviles
 ```
+
+Los e2e usan Chromium y WebKit: `npx playwright install chromium webkit` la primera vez.
 
 Consumidores: periplo (sistema de UI) y beecrawl.

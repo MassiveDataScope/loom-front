@@ -1,8 +1,8 @@
 /* The region lets clicks through to the page it floats over; only a notice takes them. */
 .region {
   position: fixed;
-  inset-block-end: var(--nt-space-4);
-  inset-inline-end: var(--nt-space-4);
+  inset-block-end: var(--nt-notice-inset-block);
+  inset-inline-end: var(--nt-notice-inset-inline);
   z-index: var(--nt-notice-z);
   inline-size: var(--nt-notice-width);
   pointer-events: none;
@@ -115,4 +115,16 @@
   inline-size: var(--nt-size-control);
   padding: 0;
   border-color: transparent;
+}
+
+@media (pointer: coarse) {
+  .item .close {
+    inline-size: var(--nt-size-touch);
+    min-block-size: var(--nt-size-touch);
+  }
+
+  .item .action {
+    min-inline-size: var(--nt-size-touch);
+    min-block-size: var(--nt-size-touch);
+  }
 }

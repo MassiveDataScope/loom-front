@@ -58,7 +58,7 @@ jobs:
           cache: npm
       - run: npm ci
       # --no keeps npx on the locked Playwright: the browser build must match it.
-      - run: npx --no playwright install --with-deps chromium
+      - run: npx --no playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - name: Store the Playwright report
         if: ${{ failure() }}

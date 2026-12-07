@@ -58,6 +58,7 @@
   --nt-size-control: 1.75rem; /* 28 (was 32) */
   --nt-size-control-lg: 2rem; /* 32 */
   --nt-size-control-xl: 2.5rem; /* 40: tall rows and toolbars */
+  --nt-size-touch: 2.75rem; /* 44: the least a control measures where the pointer is a finger */
   --nt-size-icon: 1rem; /* 16 */
   --nt-size-icon-lg: 1.125rem; /* 18 */
 
@@ -131,7 +132,11 @@
   --nt-size-glyph: 0.5625rem; /* 9 — grid NULL ring / boolean dot */
 
   /* ── Notices ──────────────────────────────────────────────────────────── */
-  --nt-notice-width: min(22.5rem, calc(100vw - 2 * var(--nt-space-4))); /* 360, less on a narrow viewport */
+  /* Clear of a phone's notch and home bar. The insets are 0 unless the page's viewport meta says viewport-fit=cover. */
+  --nt-notice-inset-block: max(var(--nt-space-4), env(safe-area-inset-bottom, 0px));
+  /* env() has no logical sides and the region sits at the inline end, which is either one: the larger serves both. */
+  --nt-notice-inset-inline: max(var(--nt-space-4), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --nt-notice-width: min(22.5rem, calc(100vw - 2 * var(--nt-notice-inset-inline))); /* 360, less on a narrow viewport */
   --nt-notice-gap: var(--nt-space-2);
   --nt-notice-z: 1000; /* above the page; a modal dialog sits in the top layer, above any z-index */
 

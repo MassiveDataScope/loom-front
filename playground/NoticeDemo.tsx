@@ -50,6 +50,9 @@ export function NoticeDemo({ center }: NoticeDemoProps) {
         >
           Notify with action
         </Button>
+        <Button onClick={() => center.notify({ tone: "warning", title: "Disk almost full", action: { label: "OK", onSelect: () => setLastAction("Acknowledged") } })}>
+          Notify with a short action
+        </Button>
         <Button onClick={notifyBurst}>Notify a burst</Button>
         <Button onClick={notifySameId}>Notify the same id</Button>
         <Button onClick={notifyUnderDialog}>Notify under a dialog</Button>

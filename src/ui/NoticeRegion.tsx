@@ -345,7 +345,11 @@ function NoticeItem({ notice, labels, onRemovedWithFocus, onDismiss }: NoticeIte
           {notice.title}
         </p>
         {notice.detail === undefined ? null : <p className={styles.detail}>{notice.detail}</p>}
-        {action === undefined ? null : <Button onClick={selectAction}>{action.label}</Button>}
+        {action === undefined ? null : (
+          <Button className={styles.action} onClick={selectAction}>
+            {action.label}
+          </Button>
+        )}
       </div>
       <Button aria-label={labels.close} aria-describedby={titleId} className={styles.close} onClick={onDismiss}>
         <Icon path={NOTICE_CLOSE_ICON} />

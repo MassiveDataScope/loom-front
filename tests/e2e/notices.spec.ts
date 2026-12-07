@@ -12,13 +12,27 @@ for (const theme of ["light", "dark"] as const) {
     await expect(notices).toHaveCount(4);
     await page.keyboard.press("F8");
     await expect(notices.last()).toBeFocused();
+    // A notice fades in: measured halfway, its text has less contrast than it ends up with.
+    await expect(notices.last()).toHaveCSS("opacity", "1");
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(" | ")}`)).toEqual([]);
   });
 }
 
-test("reaches, acts on and closes notices with the keyboard alone, and the focus always lands somewhere", async ({ page }) => {
+test("keeps the close button at its desktop size where the pointer is fine", async ({ page, isMobile }) => {
+  test.skip(isMobile, "A phone has a coarse pointer; its touch target is checked in notices.mobile.spec.ts.");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notify error", exact: true }).click();
+
+  const close = await page.getByRole("region", REGION).getByRole("button", { name: "Close" }).boundingBox();
+
+  expect(close?.width).toBe(28);
+  expect(close?.height).toBe(28);
+});
+
+test("reaches, acts on and closes notices with the keyboard alone, and the focus always lands somewhere", async ({ page, isMobile }) => {
+  test.skip(isMobile, "A phone has no keyboard to press F8, Tab or Escape on.");
   await page.goto("/");
   await page.getByRole("button", { name: "Notify error", exact: true }).press("Enter");
   const opener = page.getByRole("button", { name: "Notify with action" });
@@ -42,7 +56,8 @@ test("reaches, acts on and closes notices with the keyboard alone, and the focus
   await expect(opener).toBeFocused();
 });
 
-test("takes the focus to the region, with a visible ring, when it came from nowhere and the last notice is closed", async ({ page }) => {
+test("takes the focus to the region, with a visible ring, when it came from nowhere and the last notice is closed", async ({ page, isMobile }) => {
+  test.skip(isMobile, "A phone has no keyboard to press F8 or Escape on.");
   await page.goto("/");
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -59,7 +74,8 @@ test("takes the focus to the region, with a visible ring, when it came from nowh
   expect(ring?.height).toBeGreaterThan(20);
 });
 
-test("moves the focus to the next notice, never to the page's start, when a close button is clicked", async ({ page }) => {
+test("moves the focus to the next notice, never to the page's start, when a close button is clicked", async ({ page, isMobile }) => {
+  test.skip(isMobile, "On a phone the close button is tapped, not clicked: notices.mobile.spec.ts checks it.");
   await page.goto("/");
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
   await page.getByRole("button", { name: "Notify warning", exact: true }).click();
@@ -97,7 +113,8 @@ test("holds back a notice raised under a real modal dialog, without letting its 
   await expect(region.getByRole("listitem")).toHaveCount(0);
 });
 
-test("keeps the notices while the pointer is on any of them, and lets them go once it leaves", async ({ page }) => {
+test("keeps the notices while the pointer is on any of them, and lets them go once it leaves", async ({ page, isMobile }) => {
+  test.skip(isMobile, "A finger does not hover.");
   await page.clock.install({ time: 0 });
   await page.goto("/");
   await page.clock.pauseAt(10_000);
@@ -156,7 +173,8 @@ test("brings a notice in without animation or transition when the person asks fo
   expect(await notice.evaluate((element) => element.getAnimations().filter((animation) => animation.playState === "running").length)).toBe(0);
 });
 
-test("leaves the focus where the person put it when they click away from a notice and it later expires", async ({ page }) => {
+test("leaves the focus where the person put it when they click away from a notice and it later expires", async ({ page, isMobile }) => {
+  test.skip(isMobile, "A phone has no keyboard to press F8 on.");
   await page.clock.install({ time: 0 });
   await page.goto("/");
   await page.clock.pauseAt(10_000);
@@ -173,7 +191,8 @@ test("leaves the focus where the person put it when they click away from a notic
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 });
 
-test("lets the other notices expire after the one under the pointer is closed, though the pointer never moves again", async ({ page }) => {
+test("lets the other notices expire after the one under the pointer is closed, though the pointer never moves again", async ({ page, isMobile }) => {
+  test.skip(isMobile, "A finger does not hover, so it leaves no pointer on a notice.");
   await page.clock.install({ time: 0 });
   await page.goto("/");
   await page.clock.pauseAt(10_000);
@@ -191,7 +210,8 @@ test("lets the other notices expire after the one under the pointer is closed, t
   await expect(notices).toHaveCount(0);
 });
 
-test("returns the focus to the opener after closing two notices in a row with Escape", async ({ page }) => {
+test("returns the focus to the opener after closing two notices in a row with Escape", async ({ page, isMobile }) => {
+  test.skip(isMobile, "A phone has no keyboard to press F8 or Escape on.");
   await page.goto("/");
   await page.getByRole("button", { name: "Notify warning", exact: true }).click();
   const opener = page.getByRole("button", { name: "Notify error", exact: true });
