@@ -31,11 +31,11 @@ Arrow ni React.
 
 | Subpath | Qué da | Necesita |
 |---|---|---|
-| `core` | `ApiError` (el único error que ven las pantallas), `Violation`, los puertos `TokenSource` y `CsrfTokenSource`, `CLIENT_ERROR_CODES` | nada |
+| `core` | `ApiError` (el único error que ven las pantallas), `Violation`, los puertos `TokenSource` y `CsrfTokenSource`, `CLIENT_ERROR_CODES`; `NoticeCenter` y `Notice`, la cola de avisos (ver «Avisos») | nada |
 | `http` | `LoomClient<Paths>` sobre `openapi-fetch`, con credenciales seguras (ver Seguridad); `CookieCsrfTokenSource` | `openapi-fetch` (incluida) |
 | `arrow` | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, el puerto `ArrowQueryTransport` y `ArrowQueryController` | `apache-arrow` |
 | `react` | `useQuerySession` | `react` |
-| `ui` | Componentes accesibles (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference` | `react` |
+| `ui` | Componentes accesibles (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference` | `react` |
 | `grid` | `ResultsGrid`, tabla virtualizada sobre un `ResultBuffer` | `react`, `@tanstack/react-virtual` |
 | `testing` | Dobles en memoria y baterías de contrato de los puertos que implementa el consumidor (ver «Probar tus adaptadores») | `vitest`, `apache-arrow` |
 | `tokens.css`, `styles.css` | Tokens de diseño neutros y los estilos de los componentes | — |
@@ -166,8 +166,9 @@ comprueba.
   diálogo modal abierto ni sin zona montada. Un aviso que llega con un diálogo modal abierto espera y se muestra al
   cerrarlo.
 - **Límite.** Se ven como mucho `maxVisible` avisos (3 por defecto). Los demás esperan y entran en orden.
-- **Teclado.** `F8` lleva el foco al aviso más reciente (prop `hotkey` para cambiarlo) y `Escape` cierra el que
-  tiene el foco. Al cerrarse, el foco pasa al siguiente aviso o vuelve a donde estaba.
+- **Teclado.** `F8` solo, sin Ctrl, Alt ni Meta y sin un diálogo modal abierto, lleva el foco al aviso más reciente
+  (prop `hotkey` para cambiarlo). `Escape` cierra el que tiene el foco y no llega a los atajos de la página. Al
+  cerrarse, el foco pasa al siguiente aviso o vuelve a donde estaba.
 - **Acción.** `action: { label, onSelect }` añade un botón. Al activarlo se llama a `onSelect` y el aviso se
   cierra; si `onSelect` lanza, el aviso sigue abierto.
 
@@ -183,7 +184,8 @@ cambian con el idioma:
     region: t("notices.region"),
     close: t("notices.close"),
     tones: { info: t("tone.info"), success: t("tone.success"), warning: t("tone.warning"), error: t("tone.error") },
-    announce: (tone, title, detail) => t("notices.announce", { tone, title, detail }),
+    announce: (tone, title, detail) =>
+      detail === undefined ? t("notices.announce", { tone, title }) : t("notices.announceWithDetail", { tone, title, detail }),
   }}
 />
 ```

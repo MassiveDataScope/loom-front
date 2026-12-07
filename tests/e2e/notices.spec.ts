@@ -155,3 +155,55 @@ test("brings a notice in without animation or transition when the person asks fo
   await expect(notice).toHaveCSS("transform", "none");
   expect(await notice.evaluate((element) => element.getAnimations().filter((animation) => animation.playState === "running").length)).toBe(0);
 });
+
+test("leaves the focus where the person put it when they click away from a notice and it later expires", async ({ page }) => {
+  await page.clock.install({ time: 0 });
+  await page.goto("/");
+  await page.clock.pauseAt(10_000);
+  await page.getByRole("button", { name: "Notify info", exact: true }).click();
+  const notices = page.getByRole("region", REGION).getByRole("listitem");
+  await page.keyboard.press("F8");
+  await expect(notices).toBeFocused();
+
+  await page.getByRole("heading", { name: "loom-front playground" }).click();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await page.clock.runFor(6200);
+
+  await expect(notices).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
+test("lets the other notices expire after the one under the pointer is closed, though the pointer never moves again", async ({ page }) => {
+  await page.clock.install({ time: 0 });
+  await page.goto("/");
+  await page.clock.pauseAt(10_000);
+  await page.getByRole("button", { name: "Notify info", exact: true }).click();
+  await page.getByRole("button", { name: "Notify success", exact: true }).click();
+  const notices = page.getByRole("region", REGION).getByRole("listitem");
+
+  await notices.first().getByRole("button", { name: "Close" }).click();
+  await expect(notices).toHaveCount(1);
+  await expect(notices).toBeFocused();
+  // The focus went to the notice that stays and holds its time: it leaves without the pointer moving, which would lift the hold by itself.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.clock.runFor(6200);
+
+  await expect(notices).toHaveCount(0);
+});
+
+test("returns the focus to the opener after closing two notices in a row with Escape", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notify warning", exact: true }).click();
+  const opener = page.getByRole("button", { name: "Notify error", exact: true });
+  await opener.click();
+  const notices = page.getByRole("region", REGION).getByRole("listitem");
+
+  await page.keyboard.press("F8");
+  await page.keyboard.press("Escape");
+  await expect(notices).toHaveCount(1);
+  await expect(notices).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await expect(notices).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});

@@ -19,6 +19,12 @@ describe("Notice.fromInit", () => {
     expect(Object.isFrozen(notice.action)).toBe(true);
   });
 
+  it.each(["", "   ", "\n\t"])("takes a detail with no text (%j) as no detail at all", (detail) => {
+    const notice = Notice.fromInit({ tone: "info", title: "Saved", detail }, "notice-1", 6000);
+
+    expect(notice.detail).toBeUndefined();
+  });
+
   it("leaves the detail and the action undefined when the product gives none", () => {
     const notice = Notice.fromInit({ tone: "info", title: "Saved" }, "notice-1", 6000);
 

@@ -18,6 +18,7 @@ export interface NoticeInit {
   readonly id?: string;
   readonly tone: NoticeTone;
   readonly title: string;
+  /** More about the title. One that is empty or only whitespace counts as none. */
   readonly detail?: string;
   readonly action?: NoticeAction;
   /** How long the notice stays up when it expires by itself, a finite number; raised to `MIN_NOTICE_DURATION_MS` when shorter. */
@@ -46,8 +47,9 @@ export class Notice {
     if (init.title.trim() === "") throw new RangeError("A notice needs a title.");
     if (!NOTICE_TONES.includes(init.tone)) throw new RangeError(`A notice's tone must be one of ${NOTICE_TONES.join(", ")}.`);
     const durationMs = Notice.readableDurationMs(init.durationMs ?? defaultDurationMs);
+    const detail = init.detail?.trim() === "" ? undefined : init.detail;
     const action = init.action && Object.freeze({ label: init.action.label, onSelect: init.action.onSelect });
-    return new Notice(id, init.tone, init.title, init.detail, action, durationMs);
+    return new Notice(id, init.tone, init.title, detail, action, durationMs);
   }
 
   /**

@@ -1,4 +1,16 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import type { Notice, NoticeCenter, ShownNotice } from "../core/index.js";
 import { Button } from "./Button.js";
 import { Icon } from "./Icon.js";
@@ -9,7 +21,7 @@ import { DEFAULT_NOTICE_LABELS, type NoticeLabels } from "./notice-labels.js";
 interface FocusHandoff {
   /** The notice that had the focus, or null when the region itself had it. */
   readonly noticeId: string | null;
-  /** Where the focus was before it entered the region. */
+  /** Where the focus was before it entered the region, or null when it came from nowhere: the start of the page. */
   readonly origin: HTMLElement | null;
 }
 
@@ -43,10 +55,13 @@ export interface NoticeRegionProps {
  * a modal dialog is open, and only ever lifts the pauses it put itself. Under a modal dialog everything outside
  * it is inert, so a notice that arrives then waits: it is shown and announced when the dialog closes.
  *
- * The hotkey takes the focus to the latest notice, and Escape closes the one that has it. When the notice under
- * the focus goes away, whoever took it, the focus moves to the notice that takes its place, or back to where it
- * was before it entered the region, or to the region itself; never to the start of the page. A region that
- * unmounts with the focus inside hands it to the one that takes over, or back to where it was.
+ * The hotkey, pressed alone and with no modal dialog open, takes the focus to the latest notice. Escape closes the
+ * notice that has the focus, and goes no further: the page's own Escape shortcuts do not fire. When a notice is
+ * removed while the focus is in it, whoever took it, the focus moves to the notice that takes its place, or back to
+ * where it was before it entered the region, or to the region itself; never to the start of the page. A focus the
+ * person has already moved away is left where they put it. A region that unmounts with the focus inside hands it
+ * to the one that takes over, or back to where it came from, which is the start of the page only when it came
+ * from there.
  */
 export function NoticeRegion({ center, labels: labelOverrides, hotkey = "F8", modalDetector }: NoticeRegionProps) {
   const { visible, regionOwner } = useSyncExternalStore(center.subscribe, center.getSnapshot, center.getSnapshot);
@@ -84,7 +99,8 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
   const section = useRef<HTMLElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const focusOrigin = useRef<HTMLElement | null>(null);
-  const focusedId = useRef<string | null>(null);
+  const lostFocusId = useRef<string | null>(null);
+  const hoveredId = useRef<string | null>(null);
   const drawnIds = useRef<readonly string[]>([]);
   const isModalOpen = useModalDialogOpen(modalDetector);
   const [shownWithoutModal, setShownWithoutModal] = useState<readonly ShownNotice[]>([]);
@@ -113,26 +129,43 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
 
   useEffect(() => {
     const focusLatest = (event: globalThis.KeyboardEvent) => {
+      const isHotkeyAlone = event.key === hotkey && !event.ctrlKey && !event.altKey && !event.metaKey;
       const latest = list.current?.lastElementChild;
-      if (event.key !== hotkey || !(latest instanceof HTMLElement)) return;
+      // Under a modal dialog the notices are inert: taking the key would leave the person nowhere.
+      if (!isHotkeyAlone || isModalOpen || !(latest instanceof HTMLElement)) return;
       event.preventDefault();
       latest.focus();
     };
     document.addEventListener("keydown", focusLatest);
     return () => document.removeEventListener("keydown", focusLatest);
-  }, [hotkey]);
+  }, [hotkey, isModalOpen]);
 
-  // One path for every way a notice leaves under the focus: the person closes it, the product withdraws it, it expires.
+  /** Never recomputed: a notice reports through it only as it leaves, and a new function would make it report on every render. */
+  const keepLostFocus = useCallback((noticeId: string) => {
+    lostFocusId.current = noticeId;
+  }, []);
+
+  // One path for every way a notice leaves under the pointer or the focus: the person closes it, the product withdraws it, it expires.
   useEffect(() => {
     const previousIds = drawnIds.current;
     drawnIds.current = drawn.map((shown) => shown.notice.id);
-    const lostId = focusedId.current;
-    if (lostId === null || drawnIds.current.includes(lostId)) return;
-    focusedId.current = null;
+    // No pointer leaves a notice that is removed under it, so nothing else would lift this pause.
+    if (hoveredId.current !== null && !drawnIds.current.includes(hoveredId.current)) {
+      hoveredId.current = null;
+      center.resume("pointer", holder);
+    }
+    const lostId = lostFocusId.current;
+    lostFocusId.current = null;
+    if (lostId === null) return;
     const items = Array.from(list.current?.children ?? []);
     const successor = items[Math.min(previousIds.indexOf(lostId), items.length - 1)];
-    const fallback = focusOrigin.current?.isConnected ? focusOrigin.current : section.current;
-    (successor instanceof HTMLElement ? successor : fallback)?.focus();
+    if (successor instanceof HTMLElement) {
+      successor.focus();
+      return;
+    }
+    const origin = focusOrigin.current;
+    focusOrigin.current = null;
+    (origin?.isConnected ? origin : section.current)?.focus();
     // Removing the focused element may fire no blur at all, so nothing else would lift this pause.
     if (!section.current?.contains(document.activeElement)) center.resume("focus", holder);
   }, [drawn, center, holder]);
@@ -150,24 +183,34 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
 
   useLayoutEffect(() => {
     const landmark = section.current;
+    const items = list.current;
     // The cleanup of a layout effect runs before React takes the section out of the page, while the focus is still in it.
     return () => {
       if (!landmark?.contains(document.activeElement)) return;
-      FOCUS_HANDOFFS.set(center, { noticeId: focusedId.current, origin: focusOrigin.current });
+      const place = Array.from(items?.children ?? []).findIndex((item) => item.contains(document.activeElement));
+      FOCUS_HANDOFFS.set(center, { noticeId: drawnIds.current[place] ?? null, origin: focusOrigin.current });
     };
   }, [center]);
 
+  const handlePointerOver = (event: PointerEvent<HTMLElement>) => {
+    center.pause("pointer", holder);
+    const place = Array.from(list.current?.children ?? []).findIndex((item) => item.contains(event.target as Node));
+    hoveredId.current = drawnIds.current[place] ?? null;
+  };
+  const handlePointerLeave = () => {
+    hoveredId.current = null;
+    center.resume("pointer", holder);
+  };
   const handleFocus = (event: FocusEvent<HTMLElement>) => {
     center.pause("focus", holder);
     const from = event.relatedTarget;
     if (from instanceof HTMLElement && !event.currentTarget.contains(from)) focusOrigin.current = from;
   };
   const handleBlur = (event: FocusEvent<HTMLElement>) => {
-    const to = event.relatedTarget;
-    if (event.currentTarget.contains(to)) return;
+    if (event.currentTarget.contains(event.relatedTarget)) return;
     center.resume("focus", holder);
-    // Only a real destination forgets the notice: a blur to nowhere may be its own removal, which still needs the focus moved.
-    if (to !== null) focusedId.current = null;
+    // A window that loses the focus leaves it on the element; anything else is the person going elsewhere for good.
+    if (document.activeElement !== event.target) focusOrigin.current = null;
   };
   return (
     <section
@@ -175,23 +218,15 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
       tabIndex={-1}
       aria-label={`${labels.region} (${hotkey})`}
       className={styles.region}
-      onPointerEnter={() => center.pause("pointer", holder)}
-      onPointerLeave={() => center.resume("pointer", holder)}
+      onPointerOver={handlePointerOver}
+      onPointerLeave={handlePointerLeave}
       onFocus={handleFocus}
       onBlur={handleBlur}
     >
       <LiveAnnouncer visible={drawn} labels={labels} />
       <ol ref={list} className={styles.list}>
         {drawn.map(({ notice }) => (
-          <NoticeItem
-            key={notice.id}
-            notice={notice}
-            labels={labels}
-            onFocus={() => {
-              focusedId.current = notice.id;
-            }}
-            onDismiss={() => center.dismiss(notice.id)}
-          />
+          <NoticeItem key={notice.id} notice={notice} labels={labels} onRemovedWithFocus={keepLostFocus} onDismiss={() => center.dismiss(notice.id)} />
         ))}
       </ol>
     </section>
@@ -268,23 +303,39 @@ function LiveAnnouncer({ visible, labels }: LiveAnnouncerProps) {
 interface NoticeItemProps {
   readonly notice: Notice;
   readonly labels: NoticeLabels;
-  /** Called when the focus enters the notice or moves inside it. */
-  onFocus(): void;
+  /** Called as the notice is removed from the page with the focus still in it. Must stay the same between renders. */
+  onRemovedWithFocus(noticeId: string): void;
   onDismiss(): void;
 }
 
-function NoticeItem({ notice, labels, onFocus, onDismiss }: NoticeItemProps) {
+function NoticeItem({ notice, labels, onRemovedWithFocus, onDismiss }: NoticeItemProps) {
+  const item = useRef<HTMLLIElement>(null);
   const titleId = useId();
+  const noticeId = notice.id;
+
+  useLayoutEffect(() => {
+    const element = item.current;
+    // The cleanup of a layout effect runs before React takes the item out of the page: afterwards nobody can tell a
+    // notice that was removed under the focus from a focus the person had already moved to the page's background.
+    return () => {
+      if (element?.contains(document.activeElement)) onRemovedWithFocus(noticeId);
+    };
+  }, [noticeId, onRemovedWithFocus]);
+
   const { action } = notice;
   const selectAction = () => {
     action?.onSelect();
     onDismiss();
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
-    if (event.key === "Escape") onDismiss();
+    if (event.key !== "Escape") return;
+    // The Escape is the notice's: a shortcut of the page must not close something else with the same press.
+    event.stopPropagation();
+    event.preventDefault();
+    onDismiss();
   };
   return (
-    <li tabIndex={-1} data-tone={notice.tone} className={styles.item} onFocus={onFocus} onKeyDown={handleKeyDown}>
+    <li ref={item} tabIndex={-1} data-tone={notice.tone} className={styles.item} onKeyDown={handleKeyDown}>
       <span className={styles.tone}>
         <Icon path={DEFAULT_NOTICE_ICONS[notice.tone]} />
         <span className="nt-sr-only">{labels.tones[notice.tone]}</span>

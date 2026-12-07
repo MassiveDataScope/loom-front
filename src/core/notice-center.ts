@@ -108,9 +108,9 @@ export class NoticeCenter {
    * @throws RangeError when the title is empty, the tone is unknown or the duration is not finite.
    */
   notify(init: NoticeInit): string {
-    const countedId = this.nextCountedId();
+    const countedId = init.id === undefined ? this.nextCountedId() : undefined;
     const notice = Notice.fromInit(init, init.id ?? `notice-${countedId}`, this.defaultDurationMs);
-    if (init.id === undefined) this.issuedIds = countedId;
+    if (countedId !== undefined) this.issuedIds = countedId;
     const { visible } = this.current;
     const isOnShow = visible.some((shown) => shown.notice.id === notice.id);
     const isWaiting = this.waiting.some((waiting) => waiting.id === notice.id);

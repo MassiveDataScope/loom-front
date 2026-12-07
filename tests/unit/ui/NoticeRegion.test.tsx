@@ -1088,4 +1088,220 @@ describe("NoticeRegion", () => {
       expect(screen.getByRole("alert").textContent).toBe("Error: Notice 4.");
     });
   });
+
+  describe("focus the person moved away", () => {
+    it.each([
+      ["dismisses it", (center: NoticeCenter) => center.dismiss("export")],
+      ["clears the notices", (center: NoticeCenter) => center.clear()],
+    ] as const)("leaves the focus on the page's background, where the person put it, when the product later %s", (_how, withdraw) => {
+      const center = new NoticeCenter();
+      render(
+        <>
+          <input aria-label="Name" />
+          <NoticeRegion center={center} />
+        </>,
+      );
+      act(() => void center.notify({ id: "export", tone: "error", title: "Export failed" }));
+      const input = screen.getByRole("textbox", { name: "Name" });
+      input.focus();
+      fireEvent.keyDown(input, { key: "F8" });
+      act(() => screen.getByRole("listitem").blur());
+
+      act(() => withdraw(center));
+
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("leaves the focus on the page's background when the notice it had left expires", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      render(
+        <>
+          <input aria-label="Name" />
+          <NoticeRegion center={center} />
+        </>,
+      );
+      act(() => void center.notify({ tone: "info", title: "Saved" }));
+      const input = screen.getByRole("textbox", { name: "Name" });
+      input.focus();
+      fireEvent.keyDown(input, { key: "F8" });
+      act(() => screen.getByRole("listitem").blur());
+
+      act(() => time.advance(6000));
+
+      expect(screen.queryByRole("listitem")).toBeNull();
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("forgets where the focus came from once the focus has left the region for somewhere else", () => {
+      const center = new NoticeCenter();
+      render(
+        <>
+          <input aria-label="Name" />
+          <input aria-label="Other" />
+          <NoticeRegion center={center} />
+        </>,
+      );
+      act(() => void center.notify({ tone: "error", title: "Export failed" }));
+      const name = screen.getByRole("textbox", { name: "Name" });
+      const other = screen.getByRole("textbox", { name: "Other" });
+      name.focus();
+      fireEvent.keyDown(name, { key: "F8" });
+      act(() => other.focus());
+      act(() => other.blur());
+      fireEvent.keyDown(document.body, { key: "F8" });
+
+      fireEvent.keyDown(screen.getByRole("listitem"), { key: "Escape" });
+
+      expect(document.activeElement).toBe(screen.getByRole("region", { name: "Notifications (F8)" }));
+    });
+
+    it("forgets where the focus came from once it has given the focus back there", () => {
+      const center = new NoticeCenter();
+      render(
+        <>
+          <input aria-label="Name" />
+          <NoticeRegion center={center} />
+        </>,
+      );
+      act(() => void center.notify({ tone: "error", title: "First" }));
+      const name = screen.getByRole("textbox", { name: "Name" });
+      name.focus();
+      fireEvent.keyDown(name, { key: "F8" });
+      fireEvent.keyDown(screen.getByRole("listitem"), { key: "Escape" });
+      expect(document.activeElement).toBe(name);
+      act(() => name.blur());
+      act(() => void center.notify({ tone: "error", title: "Second" }));
+      fireEvent.keyDown(document.body, { key: "F8" });
+
+      fireEvent.keyDown(screen.getByRole("listitem"), { key: "Escape" });
+
+      expect(document.activeElement).toBe(screen.getByRole("region", { name: "Notifications (F8)" }));
+    });
+
+    it("keeps where the focus came from while it moves from one notice to the next as they close", () => {
+      const center = new NoticeCenter();
+      render(
+        <>
+          <input aria-label="Name" />
+          <NoticeRegion center={center} />
+        </>,
+      );
+      act(() => {
+        center.notify({ tone: "error", title: "First" });
+        center.notify({ tone: "error", title: "Second" });
+      });
+      const name = screen.getByRole("textbox", { name: "Name" });
+      name.focus();
+      fireEvent.keyDown(name, { key: "F8" });
+
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+      expect(document.activeElement).toBe(name);
+    });
+
+    it("leaves the focus at the page's start when the only region unmounts and that is where the focus came from", () => {
+      const center = new NoticeCenter();
+      const view = render(<NoticeRegion center={center} />);
+      act(() => void center.notify({ tone: "error", title: "Export failed" }));
+      fireEvent.keyDown(document.body, { key: "F8" });
+      expect(document.activeElement).toBe(screen.getByRole("listitem"));
+
+      view.unmount();
+
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  describe("the pointer on a notice that goes away", () => {
+    it("lets time run again when the notice under the pointer is closed, as no pointer leaves it", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      render(<NoticeRegion center={center} />);
+      act(() => {
+        center.notify({ tone: "info", title: "First" });
+        center.notify({ tone: "info", title: "Second" });
+      });
+      const [first] = screen.getAllByRole("listitem");
+      if (!first) throw new Error("no notice shown");
+      fireEvent.pointerEnter(first);
+      expect(time.pendingDelays).toEqual([]);
+
+      fireEvent.click(within(first).getByRole("button", { name: "Close" }));
+
+      expect(time.pendingDelays).toEqual([6000]);
+    });
+
+    it("keeps the time held when another notice goes away while the pointer stays on one", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      render(<NoticeRegion center={center} />);
+      act(() => {
+        center.notify({ tone: "info", title: "First" });
+        center.notify({ id: "other", tone: "info", title: "Second" });
+      });
+      const [first] = screen.getAllByRole("listitem");
+      if (!first) throw new Error("no notice shown");
+      fireEvent.pointerEnter(first);
+
+      act(() => center.dismiss("other"));
+
+      expect(time.pendingDelays).toEqual([]);
+    });
+  });
+
+  describe("keys it must not take", () => {
+    it.each(["ctrlKey", "altKey", "metaKey"] as const)("leaves the hotkey to the browser when %s is held", (modifier) => {
+      const center = new NoticeCenter();
+      render(<NoticeRegion center={center} />);
+      act(() => void center.notify({ tone: "error", title: "Export failed" }));
+
+      const isLeftToTheBrowser = fireEvent.keyDown(document.body, { key: "F8", [modifier]: true });
+
+      expect(document.activeElement).toBe(document.body);
+      expect(isLeftToTheBrowser).toBe(true);
+    });
+
+    it("does not answer to the hotkey while a modal dialog is open, as nothing outside it can take the focus", async () => {
+      const center = new NoticeCenter();
+      const page = render(<dialog />);
+      render(<NoticeRegion center={center} modalDetector={hasOpenDialog} />);
+      act(() => void center.notify({ tone: "error", title: "Export failed" }));
+      await act(async () => page.rerender(<dialog open />));
+
+      const isLeftToTheBrowser = fireEvent.keyDown(document.body, { key: "F8" });
+
+      expect(document.activeElement).toBe(document.body);
+      expect(isLeftToTheBrowser).toBe(true);
+    });
+
+    it("keeps the Escape that closes a notice to itself, so the page's own Escape shortcuts do not fire too", () => {
+      const center = new NoticeCenter();
+      const pageShortcut = vi.fn();
+      document.addEventListener("keydown", pageShortcut);
+      render(<NoticeRegion center={center} />);
+      act(() => void center.notify({ tone: "error", title: "Export failed" }));
+
+      const isLeftToTheBrowser = fireEvent.keyDown(screen.getByRole("listitem"), { key: "Escape" });
+      document.removeEventListener("keydown", pageShortcut);
+
+      expect(screen.queryByRole("listitem")).toBeNull();
+      expect(pageShortcut).not.toHaveBeenCalled();
+      expect(isLeftToTheBrowser).toBe(false);
+    });
+
+    it("lets every other key in a notice through to the page", () => {
+      const center = new NoticeCenter();
+      const pageShortcut = vi.fn();
+      document.addEventListener("keydown", pageShortcut);
+      render(<NoticeRegion center={center} />);
+      act(() => void center.notify({ tone: "error", title: "Export failed" }));
+
+      fireEvent.keyDown(screen.getByRole("listitem"), { key: "k" });
+      document.removeEventListener("keydown", pageShortcut);
+
+      expect(pageShortcut).toHaveBeenCalledTimes(1);
+    });
+  });
 });
