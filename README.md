@@ -128,6 +128,66 @@ Para que el tema elegido no parpadee al cargar, `theme.bootstrapSnippet()` devue
 en línea para el `<head>`. Es constante para una clave dada, así que bajo una CSP estricta se permite por su
 hash (`script-src 'sha256-…'`) o con un `nonce`, nunca con `unsafe-inline`.
 
+## Avisos
+
+Un aviso le dice a la persona que algo ha terminado o ha fallado, sin quitarle el foco. El producto decide qué
+hechos avisa y con qué texto: la librería no trae ningún texto de aviso ni lanza avisos por su cuenta.
+
+<!-- readme-notices-example:start -->
+```tsx
+import { NoticeCenter } from "@massivedatascope/loom-front/core";
+import { Button, NoticeRegion } from "@massivedatascope/loom-front/ui";
+
+export const notices = new NoticeCenter();
+
+export function App() {
+  return (
+    <>
+      <Button onClick={() => notices.notify({ tone: "success", title: "Export ready" })}>Export</Button>
+      <NoticeRegion center={notices} />
+    </>
+  );
+}
+```
+<!-- readme-notices-example:end -->
+
+Este bloque es `tests/docs/readme-notices-example.tsx`, que `tests/docs/readme-notices-example.test.tsx` monta y
+comprueba.
+
+- **El centro** (`NoticeCenter`) es el dueño de la cola. No necesita React: se crea una vez en la composición del
+  producto y cualquier código llama a `notify`, `dismiss` o `clear`. `notify` con un `id` que ya está en la cola
+  actualiza ese aviso en su sitio.
+- **Una zona por centro.** `NoticeRegion` se monta una vez, antes del primer aviso. Una segunda zona sobre el
+  mismo centro no dibuja nada, y toma el relevo si la primera se desmonta.
+- **Tonos y caducidad.** `info` y `success` se van solos a los 6 s (`defaultDurationMs` o `durationMs`, nunca
+  menos de 5 s). `warning`, `error` y cualquier aviso con acción se quedan hasta que alguien los cierra. Solo
+  `error` interrumpe al lector de pantalla.
+- **Tiempo para leer.** El tiempo no corre con el puntero o el foco en la zona, con la pestaña oculta, con un
+  diálogo modal abierto ni sin zona montada. Un aviso que llega con un diálogo modal abierto espera y se muestra al
+  cerrarlo.
+- **Límite.** Se ven como mucho `maxVisible` avisos (3 por defecto). Los demás esperan y entran en orden.
+- **Teclado.** `F8` lleva el foco al aviso más reciente (prop `hotkey` para cambiarlo) y `Escape` cierra el que
+  tiene el foco. Al cerrarse, el foco pasa al siguiente aviso o vuelve a donde estaba.
+- **Acción.** `action: { label, onSelect }` añade un botón. Al activarlo se llama a `onSelect` y el aviso se
+  cierra; si `onSelect` lanza, el aviso sigue abierto.
+
+Las etiquetas de la zona vienen en inglés (`DEFAULT_NOTICE_LABELS`) y se sustituyen con la prop `labels`:
+`region` («Notifications»), `close` («Close»), `tones` (el nombre de cada tono) y `announce`, la función que
+compone lo que oye el lector de pantalla («tono: título. detalle» por defecto), porque el orden y la puntuación
+cambian con el idioma:
+
+```tsx
+<NoticeRegion
+  center={notices}
+  labels={{
+    region: t("notices.region"),
+    close: t("notices.close"),
+    tones: { info: t("tone.info"), success: t("tone.success"), warning: t("tone.warning"), error: t("tone.error") },
+    announce: (tone, title, detail) => t("notices.announce", { tone, title, detail }),
+  }}
+/>
+```
+
 ## Probar tus adaptadores
 
 Cada puerto que implementa el consumidor tiene en `@massivedatascope/loom-front/testing` una batería de

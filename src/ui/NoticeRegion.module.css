@@ -46,6 +46,11 @@
   outline-offset: var(--nt-focus-offset);
 }
 
+/* Empty, the region has no height of its own: without one its focus ring would be a flat line. */
+.region:focus-visible {
+  min-block-size: var(--nt-size-control);
+}
+
 .tone {
   display: inline-flex;
   align-items: center;

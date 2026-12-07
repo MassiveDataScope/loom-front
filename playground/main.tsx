@@ -1,12 +1,13 @@
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/ui/tokens.css";
-import { ApiError, Violation } from "../src/core";
+import { ApiError, NOTICE_TONES, NoticeCenter, Violation } from "../src/core";
 import {
   Button,
   EmptyState,
   ErrorNotice,
   LocalStoragePreferenceStore,
+  NoticeRegion,
   Panel,
   Progress,
   StatusBar,
@@ -16,6 +17,7 @@ import {
   type Theme,
 } from "../src/ui";
 import { GridDemo } from "./GridDemo";
+import { NoticeDemo } from "./NoticeDemo";
 import styles from "./playground.module.css";
 
 const THEME_OPTIONS: readonly Theme[] = ["system", "light", "dark"];
@@ -25,6 +27,8 @@ const TABS = [
   { id: "history", label: "History" },
 ];
 const themePreference = new ThemePreference(new LocalStoragePreferenceStore());
+const ROOM_FOR_A_NOTICE_OF_EACH_TONE = NOTICE_TONES.length;
+const notices = new NoticeCenter({ maxVisible: ROOM_FOR_A_NOTICE_OF_EACH_TONE });
 
 const REJECTED = new ApiError({
   status: 422,
@@ -61,6 +65,8 @@ function Playground() {
       </div>
 
       <GridDemo />
+
+      <NoticeDemo center={notices} />
 
       <Panel title="Tabs">
         <Tabs idPrefix="sections" label="Table sections" tabs={TABS} selected={tab} onSelect={setTab} />
@@ -109,6 +115,8 @@ function Playground() {
       <Panel title="Empty state">
         <EmptyState title="No results yet" description="Run a query to see rows here." />
       </Panel>
+
+      <NoticeRegion center={notices} />
     </main>
   );
 }
