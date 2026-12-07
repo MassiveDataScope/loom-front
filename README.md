@@ -195,6 +195,44 @@ cambian con el idioma:
 />
 ```
 
+## Idioma de los valores
+
+Sin más, la rejilla muestra cada valor con su texto exacto. Para que los números y las fechas sigan el idioma de la
+persona, el producto crea el `CellFormatter` con su `locale` (etiqueta BCP 47) y, si quiere, un `timeZone` (zona IANA)
+y se lo da al `ResultBuffer`:
+
+<!-- readme-locale-example:start -->
+```ts
+import { CellFormatter, ResultBuffer } from "@massivedatascope/loom-front/arrow";
+
+const locale = "es-ES";
+const timeZone = "Europe/Madrid";
+
+export const buffer = new ResultBuffer({ formatter: new CellFormatter({ locale, timeZone }) });
+```
+<!-- readme-locale-example:end -->
+
+Este bloque es `tests/docs/readme-locale-example.ts`, que `tests/docs/readme-locale-example.test.ts` ejecuta y
+comprueba.
+
+- **Qué cambia.** Solo lo que se ve de los números, las fechas y las marcas de tiempo. El texto, los booleanos, el
+  binario, las listas y las estructuras (y lo que llevan dentro), la hora del día, la duración y el intervalo salen
+  como siempre.
+- **Números sin agrupar.** `1234567` sale `1234567` en todos los idiomas: una rejilla de resultados enseña
+  identificadores y años, no cantidades. Ningún número pierde dígitos. Un decimal enseña la escala de su tipo
+  (`10,50`). Un número que `Intl` no puede dar sin redondearlo (más de 100 decimales) sale con su texto exacto.
+- **Fechas** en la forma media del idioma (`1 jul 2026`; con hora, `1 jul 2026, 12:00:00`). Una fecha de día nunca
+  cambia de día. Una marca de tiempo con zona en su tipo es un instante y se muestra en `timeZone`; sin `timeZone`,
+  en UTC. Una marca sin zona y una fecha en milisegundos se muestran tal como están guardadas. El resultado no
+  depende de la zona del equipo.
+- **La copia y el detalle son exactos.** `fullText()` devuelve siempre el texto sin idioma (`1234.5`, el ISO en
+  UTC), se recorte o no la celda.
+- **Errores.** Un `locale` o un `timeZone` no válidos lanzan `RangeError` al construir, y el mensaje dice cuál.
+- **Coste.** Los formateadores de `Intl` se construyen una vez (los decimales, una vez por escala), no por celda.
+
+Esto no traduce los textos: eso sigue con etiquetas, como en el resto de la librería. Los recuentos y los tamaños
+(«1.234 filas», «2,5 MB») son del producto.
+
 ## Probar tus adaptadores
 
 Cada puerto que implementa el consumidor tiene en `@massivedatascope/loom-front/testing` una batería de
