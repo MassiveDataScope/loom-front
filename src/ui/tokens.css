@@ -130,6 +130,11 @@
   --nt-size-progress: 2px; /* was 4 */
   --nt-size-glyph: 0.5625rem; /* 9 — grid NULL ring / boolean dot */
 
+  /* ── Notices ──────────────────────────────────────────────────────────── */
+  --nt-notice-width: min(22.5rem, calc(100vw - 2 * var(--nt-space-4))); /* 360, less on a narrow viewport */
+  --nt-notice-gap: var(--nt-space-2);
+  --nt-notice-z: 1000; /* above the page; a modal dialog sits in the top layer, above any z-index */
+
 }
 
 [data-theme="light"] {

@@ -3,6 +3,8 @@ export { DIALOG_ANCHORS, Dialog, type DialogAnchor, type DialogProps, type Dialo
 export { EmptyState, type EmptyStateProps } from "./EmptyState.js";
 export { ErrorNotice, type ErrorNoticeProps } from "./ErrorNotice.js";
 export { Icon, type IconProps } from "./Icon.js";
+export { NoticeRegion, type NoticeRegionProps } from "./NoticeRegion.js";
+export { DEFAULT_NOTICE_LABELS, type NoticeLabels } from "./notice-labels.js";
 export { Panel, type PanelProps } from "./Panel.js";
 export { Progress } from "./Progress.js";
 export { TabPanel, Tabs, type TabItem, type TabPanelProps, type TabsProps } from "./Tabs.js";

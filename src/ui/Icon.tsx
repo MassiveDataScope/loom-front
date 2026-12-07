@@ -4,7 +4,7 @@ import { classNames } from "./class-names.js";
 export interface IconProps {
   /**
    * SVG path data on a 16 by 16 grid, drawn as a 1.5 stroke in the current colour with no fill. The consumer brings
-   * its own icons; the library knows none by name.
+   * its own icons; the library holds only the ones its own pieces draw, such as the tones of a notice.
    */
   readonly path: string;
   readonly className?: string;

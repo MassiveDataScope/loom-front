@@ -67,6 +67,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     motive: "pure",
     why: "joins class name strings, skipping empty ones",
   },
+  {
+    file: "src/ui/notice-labels.ts",
+    name: "DEFAULT_NOTICE_LABELS.announce",
+    motive: "pure",
+    why: "the English wording of a notice's announcement, a label the consumer replaces: joins three strings",
+  },
   // Tests and playground: fixtures, builders and runner steps; anything with state of its own is a class.
   {
     file: "tests/contract/arrow.test.ts",
