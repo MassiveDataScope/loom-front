@@ -1054,4 +1054,38 @@ describe("NoticeRegion", () => {
       expect(document.activeElement).toBe(input);
     });
   });
+
+  describe("a burst of notices", () => {
+    it("draws and announces only the notices the centre shows, never the ones that wait", () => {
+      const center = new NoticeCenter();
+      render(<NoticeRegion center={center} />);
+      const watch = new PageWatch();
+
+      act(() => {
+        for (let count = 1; count <= 20; count += 1) center.notify({ tone: "error", title: `Notice ${count}.` });
+      });
+
+      expect(screen.getAllByRole("listitem")).toHaveLength(3);
+      expect(screen.getByRole("alert").textContent).toBe("Error: Notice 1.Error: Notice 2.Error: Notice 3.");
+      const everInThePage = watch.stop();
+      const waiting = Array.from({ length: 17 }, (_unused, place) => `Notice ${place + 4}.`);
+      expect(waiting.filter((title) => everInThePage.includes(title))).toEqual([]);
+      expect(everInThePage).toContain("Notice 3.");
+    });
+
+    it("draws and announces the next notice, and only that one, when one is closed", () => {
+      const center = new NoticeCenter();
+      render(<NoticeRegion center={center} />);
+      act(() => {
+        for (let count = 1; count <= 20; count += 1) center.notify({ tone: "error", title: `Notice ${count}.` });
+      });
+      const [firstClose] = screen.getAllByRole("button", { name: "Close" });
+      if (!firstClose) throw new Error("no notice shown");
+
+      fireEvent.click(firstClose);
+
+      expect(screen.getAllByRole("listitem").map((item) => within(item).getByText(/^Notice/).textContent)).toEqual(["Notice 2.", "Notice 3.", "Notice 4."]);
+      expect(screen.getByRole("alert").textContent).toBe("Error: Notice 4.");
+    });
+  });
 });

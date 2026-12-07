@@ -5,6 +5,8 @@ export const PAUSE_REASONS = ["pointer", "focus", "hidden", "modal"] as const;
 export type PauseReason = (typeof PAUSE_REASONS)[number];
 
 export interface NoticeCenterOptions {
+  /** How many notices are on show at once, an integer of 1 or more: 3 unless given. The rest wait their turn. */
+  readonly maxVisible?: number;
   /** How long a notice that expires by itself stays up when it asks for no duration of its own. */
   readonly defaultDurationMs?: number;
   /** The clock expiry is measured with, in milliseconds. It must never go back: `performance.now` unless given. */
@@ -30,13 +32,17 @@ export interface NoticeSnapshot {
 }
 
 const DEFAULT_NOTICE_DURATION_MS = 6000;
+const DEFAULT_MAX_VISIBLE = 3;
 
 /**
  * The one owner of a queue of notices: the product raises and dismisses them, a region draws them.
  * It has no IO and needs no framework. `subscribe` and `getSnapshot` are bound, so they can be handed to
  * `useSyncExternalStore` as they are.
  *
- * - `notify` with an id that is on show updates that notice in its place, in a new revision. It never duplicates.
+ * - `notify` with an id that is on show updates that notice in its place, in a new revision. It never duplicates,
+ *   and a counted id never matches one on show or waiting.
+ * - No more than `maxVisible` notices are on show. The rest wait, and come on show in order of arrival as others
+ *   leave; raising the id of one that waits updates it where it waits.
  * - `dismiss` and `clear` of what is not there do nothing.
  * - `getSnapshot` answers the same object while nothing changes.
  * - One region owns the centre at a time. A later claimant waits, and takes over when the owner releases.
@@ -47,10 +53,12 @@ const DEFAULT_NOTICE_DURATION_MS = 6000;
  *   its time again. Time only counts while a region owns the centre and nobody pauses it. The centre drives the
  *   expiry itself with its `now` and `schedule`: nobody has to call it.
  * - A pause belongs to who put it: only that holder's `resume` lifts it, and time runs again when none is left.
- * - Subscribers are told after a notice is raised, updated, dismissed or cleared, when one expires, when a
- *   holder takes or gives back a pause and when the region changes hands.
+ * - Subscribers are told when what is on show changes (a notice comes on show, is updated, is dismissed, is
+ *   cleared or expires), when a holder takes or gives back a pause and when the region changes hands. A notice
+ *   that only joins, changes or leaves those waiting changes nothing they can see, and they are not told.
  */
 export class NoticeCenter {
+  private readonly maxVisible: number;
   private readonly defaultDurationMs: number;
   private readonly now: () => number;
   private readonly schedule: (callback: () => void, delayMs: number) => () => void;
@@ -58,14 +66,16 @@ export class NoticeCenter {
   private readonly regionClaims: { readonly claimant: object }[] = [];
   private readonly pauseHolders = new Map<PauseReason, Set<object>>();
   private current: NoticeSnapshot = Object.freeze({ visible: Object.freeze([]), regionOwner: null });
+  private waiting: readonly Notice[] = [];
   private issuedIds = 0;
   /** What is left to each notice on show that expires by itself, as of `timeSettledAt`. */
   private timeLeftMs: ReadonlyMap<ShownNotice, number> = new Map();
   private timeSettledAt: number;
   private cancelPendingExpiry: (() => void) | null = null;
 
-  /** @throws RangeError when `defaultDurationMs` is not a finite number. */
+  /** @throws RangeError when `maxVisible` is not an integer of 1 or more, or `defaultDurationMs` is not a finite number. */
   constructor({
+    maxVisible = DEFAULT_MAX_VISIBLE,
     defaultDurationMs = DEFAULT_NOTICE_DURATION_MS,
     now = () => performance.now(),
     schedule = (callback, delayMs) => {
@@ -73,6 +83,8 @@ export class NoticeCenter {
       return () => clearTimeout(timer);
     },
   }: NoticeCenterOptions = {}) {
+    if (!Number.isInteger(maxVisible) || maxVisible < 1) throw new RangeError("A notice centre shows a whole number of notices, one at least.");
+    this.maxVisible = maxVisible;
     this.defaultDurationMs = Notice.readableDurationMs(defaultDurationMs);
     this.now = now;
     this.schedule = schedule;
@@ -88,10 +100,11 @@ export class NoticeCenter {
   }
 
   /**
-   * Raises a notice, or updates in its place the one on show under the same id.
+   * Raises a notice, or updates in its place the one on show or waiting under the same id. A new notice waits
+   * when as many as the centre shows are on show already.
    *
    * @returns The id of the notice: the one `init` brings, or a counted one (`notice-1`, `notice-2`, …) that is
-   *   not on show.
+   *   neither on show nor waiting.
    * @throws RangeError when the title is empty, the tone is unknown or the duration is not finite.
    */
   notify(init: NoticeInit): string {
@@ -100,20 +113,23 @@ export class NoticeCenter {
     if (init.id === undefined) this.issuedIds = countedId;
     const { visible } = this.current;
     const isOnShow = visible.some((shown) => shown.notice.id === notice.id);
+    const isWaiting = this.waiting.some((waiting) => waiting.id === notice.id);
     if (isOnShow) this.show(visible.map((shown) => (shown.notice.id === notice.id ? { notice, revision: shown.revision + 1 } : shown)));
-    else this.show([...visible, { notice, revision: 1 }]);
+    else if (isWaiting) this.waiting = this.waiting.map((waiting) => (waiting.id === notice.id ? notice : waiting));
+    else this.show(visible, [...this.waiting, notice]);
     return notice.id;
   }
 
-  /** Takes a notice away, whoever asks: the person closing it or the product withdrawing it. */
+  /** Takes a notice away, on show or waiting, whoever asks: the person closing it or the product withdrawing it. */
   dismiss(id: string): void {
-    const kept = this.current.visible.filter((shown) => shown.notice.id !== id);
-    if (kept.length < this.current.visible.length) this.show(kept);
+    const { visible } = this.current;
+    const kept = visible.filter((shown) => shown.notice.id !== id);
+    this.show(kept.length < visible.length ? kept : visible, this.waiting.filter((waiting) => waiting.id !== id));
   }
 
-  /** Takes every notice away. */
+  /** Takes every notice away, those waiting too. */
   clear(): void {
-    if (this.current.visible.length > 0) this.show([]);
+    this.show(this.current.visible.length > 0 ? [] : this.current.visible, []);
   }
 
   /**
@@ -173,12 +189,24 @@ export class NoticeCenter {
 
   private nextCountedId(): number {
     let count = this.issuedIds + 1;
-    while (this.current.visible.some((shown) => shown.notice.id === `notice-${count}`)) count += 1;
+    const queuedIds = new Set([...this.current.visible.map((shown) => shown.notice.id), ...this.waiting.map((waiting) => waiting.id)]);
+    while (queuedIds.has(`notice-${count}`)) count += 1;
     return count;
   }
 
-  /** A notice that arrives or is updated is a new `ShownNotice`, so its time starts whole; one that stays keeps what it had left. */
-  private show(visible: readonly ShownNotice[]): void {
+  /**
+   * Puts on show the notices that stay and, while there is room, those that have waited longest. A notice that
+   * comes on show or is updated is a new `ShownNotice`, so its time starts whole; one that stays keeps what it
+   * had left.
+   *
+   * @param kept - The notices that stay on show: the snapshot's own list when none of them changes.
+   */
+  private show(kept: readonly ShownNotice[], waiting: readonly Notice[] = this.waiting): void {
+    const room = Math.max(0, this.maxVisible - kept.length);
+    const promoted = waiting.slice(0, room).map((notice) => ({ notice, revision: 1 }));
+    this.waiting = waiting.slice(promoted.length);
+    if (kept === this.current.visible && promoted.length === 0) return;
+    const visible = [...kept, ...promoted];
     this.change(() => {
       const expiring = visible.filter((shown) => shown.notice.isAutoExpiring);
       this.timeLeftMs = new Map(expiring.map((shown) => [shown, this.timeLeftMs.get(shown) ?? shown.notice.durationMs]));

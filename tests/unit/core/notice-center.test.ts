@@ -651,4 +651,177 @@ describe("NoticeCenter", () => {
       expect(listener).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe("limit", () => {
+    it("shows three notices at most unless told otherwise, and keeps the rest waiting in order", () => {
+      const center = new NoticeCenter(new ManualTime());
+
+      for (let count = 1; count <= 20; count += 1) center.notify({ tone: "error", title: `Notice ${count}` });
+
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["Notice 1", "Notice 2", "Notice 3"]);
+    });
+
+    it("shows as many notices as the product allows", () => {
+      const center = new NoticeCenter({ maxVisible: 1 });
+
+      center.notify({ tone: "error", title: "First" });
+      center.notify({ tone: "error", title: "Second" });
+
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["First"]);
+    });
+
+    it.each([0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY])("refuses to be built to show %s notices", (maxVisible) => {
+      expect(() => new NoticeCenter({ maxVisible })).toThrow(RangeError);
+    });
+
+    it("keeps the snapshot and tells nobody when a notice only joins those waiting", () => {
+      const center = new NoticeCenter({ maxVisible: 1 });
+      center.notify({ tone: "error", title: "First" });
+      const listener = vi.fn();
+      center.subscribe(listener);
+      const before = center.getSnapshot();
+
+      center.notify({ tone: "error", title: "Second" });
+
+      expect(center.getSnapshot()).toBe(before);
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it("shows the first notice waiting, in its first revision, when one on show is dismissed", () => {
+      const center = new NoticeCenter({ maxVisible: 2 });
+      const first = center.notify({ tone: "error", title: "First" });
+      center.notify({ tone: "error", title: "Second" });
+      center.notify({ tone: "error", title: "Third" });
+      center.notify({ tone: "error", title: "Fourth" });
+      const listener = vi.fn();
+      center.subscribe(listener);
+
+      center.dismiss(first);
+
+      expect(center.getSnapshot().visible.map((shown) => [shown.notice.title, shown.revision])).toEqual([
+        ["Second", 1],
+        ["Third", 1],
+      ]);
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows the first notice waiting when one on show expires", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter({ ...time, maxVisible: 1 });
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "First" });
+      center.notify({ tone: "error", title: "Second" });
+
+      time.advance(6000);
+
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["Second"]);
+    });
+
+    it("starts the time of a notice when it comes on show, not while it waited", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter({ ...time, maxVisible: 1 });
+      center.claimRegion({});
+      const first = center.notify({ tone: "error", title: "First" });
+      center.notify({ tone: "info", title: "Second" });
+      time.advance(60_000);
+      expect(time.pendingDelays).toEqual([]);
+
+      center.dismiss(first);
+
+      expect(time.pendingDelays).toEqual([6000]);
+      time.advance(5999);
+      expect(center.getSnapshot().visible).toHaveLength(1);
+      time.advance(1);
+      expect(center.getSnapshot().visible).toEqual([]);
+    });
+
+    it("never shows a notice that is dismissed while it waits", () => {
+      const center = new NoticeCenter({ maxVisible: 1 });
+      const first = center.notify({ tone: "error", title: "First" });
+      const second = center.notify({ tone: "error", title: "Second" });
+      center.notify({ tone: "error", title: "Third" });
+      const listener = vi.fn();
+      center.subscribe(listener);
+
+      center.dismiss(second);
+      expect(listener).not.toHaveBeenCalled();
+      center.dismiss(first);
+
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["Third"]);
+    });
+
+    it("updates a waiting notice in its place when its id is raised again, without showing it sooner", () => {
+      const center = new NoticeCenter({ maxVisible: 1 });
+      const first = center.notify({ tone: "error", title: "First" });
+      center.notify({ id: "export", tone: "info", title: "Exporting" });
+      center.notify({ tone: "error", title: "Third" });
+      const before = center.getSnapshot();
+
+      expect(center.notify({ id: "export", tone: "success", title: "Export ready" })).toBe("export");
+      expect(center.getSnapshot()).toBe(before);
+      center.dismiss(first);
+
+      expect(center.getSnapshot().visible.map((shown) => [shown.notice.title, shown.revision])).toEqual([["Export ready", 1]]);
+    });
+
+    it("never counts an id that is waiting", () => {
+      const center = new NoticeCenter({ maxVisible: 1 });
+      const first = center.notify({ tone: "error", title: "First" });
+      center.notify({ id: "notice-2", tone: "error", title: "The product's own" });
+
+      expect(center.notify({ tone: "error", title: "Counted" })).toBe("notice-3");
+      center.dismiss(first);
+
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["The product's own"]);
+    });
+
+    it("clears the notices that wait along with those on show", () => {
+      const center = new NoticeCenter({ maxVisible: 1 });
+      center.notify({ tone: "error", title: "First" });
+      center.notify({ tone: "error", title: "Second" });
+
+      center.clear();
+      expect(center.getSnapshot().visible).toEqual([]);
+      const later = center.notify({ tone: "error", title: "Later" });
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["Later"]);
+      center.dismiss(later);
+
+      expect(center.getSnapshot().visible).toEqual([]);
+    });
+
+    it("shows as many waiting notices as expired together on a late wake-up, in order, each with its whole time", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter({ ...time, maxVisible: 2 });
+      center.claimRegion({});
+      center.notify({ tone: "info", title: "Short", durationMs: 7000 });
+      center.notify({ tone: "info", title: "Long", durationMs: 9000 });
+      center.notify({ tone: "info", title: "Third" });
+      center.notify({ tone: "info", title: "Fourth" });
+      center.notify({ tone: "error", title: "Fifth" });
+      time.advanceWithoutFiring(20_000);
+
+      time.fireEarly();
+
+      expect(center.getSnapshot().visible.map((shown) => [shown.notice.title, shown.revision])).toEqual([
+        ["Third", 1],
+        ["Fourth", 1],
+      ]);
+      expect(time.pendingDelays).toEqual([6000]);
+      time.advance(5999);
+      expect(center.getSnapshot().visible).toHaveLength(2);
+      time.advance(1);
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["Fifth"]);
+    });
+
+    it("leaves those waiting as they were when it refuses a notice", () => {
+      const center = new NoticeCenter({ maxVisible: 1 });
+      const first = center.notify({ tone: "error", title: "First" });
+      center.notify({ tone: "error", title: "Second" });
+
+      expect(() => center.notify({ tone: "error", title: " " })).toThrow(RangeError);
+      center.dismiss(first);
+
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["Second"]);
+    });
+  });
 });
