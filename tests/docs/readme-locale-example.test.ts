@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { recordBatchOf } from "../support/test-vectors";
+import { Table, TimeUnit } from "apache-arrow";
+import { recordBatchOf, timestampVector } from "../support/test-vectors";
 import { buffer } from "./readme-locale-example";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -22,5 +23,14 @@ describe("the README locale example", () => {
     const cell = buffer.cell(0, 0);
 
     expect({ text: cell.text, fullText: cell.fullText() }).toEqual({ text: "1234,5", fullText: "1234.5" });
+  });
+
+  it("shows a zoned timestamp in the README's time zone", () => {
+    const batch = new Table({ at: timestampVector([1782900000000n], TimeUnit.MILLISECOND, "UTC") }).batches[0];
+    if (!batch) throw new Error("fixture has no batch");
+    buffer.open(batch.schema);
+    buffer.push(batch);
+
+    expect(buffer.cell(0, 0).text).toBe("1 jul 2026, 12:00:00");
   });
 });

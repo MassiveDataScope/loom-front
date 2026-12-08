@@ -44,7 +44,7 @@ interface Exact {
   readonly text: string;
 }
 
-interface Seen {
+interface FormattedCell {
   readonly exact: Exact;
   /** What the cell shows: the exact text, or its localized form when the formatter has a locale. */
   readonly shown: string;
@@ -105,7 +105,7 @@ export class CellFormatter {
   /** The cell at `index` of `vector`, shortened past `maxLength` (bytes for binary). */
   format(vector: Vector, index: number): CellValue {
     // One character past the longest limit (binary's) is enough to tell whether the value needs shortening.
-    const { exact, shown } = this.safeSeen(vector, index, 2 + this.maxLength * 2 + 1);
+    const { exact, shown } = this.safeFormatted(vector, index, 2 + this.maxLength * 2 + 1);
     if (exact.kind === "null") return NULL_CELL;
 
     const limit = exact.kind === "binary" ? 2 + this.maxLength * 2 : this.maxLength;
@@ -118,8 +118,7 @@ export class CellFormatter {
     };
   }
 
-  /** The exact text and what to show, both degraded to `?` if either cannot be built. */
-  private safeSeen(vector: Vector, index: number, budget: number): Seen {
+  private safeFormatted(vector: Vector, index: number, budget: number): FormattedCell {
     try {
       const exact = this.exactValue(vector, index, budget);
       return { exact, shown: this.shownText(vector, index, exact) };
@@ -244,7 +243,6 @@ export class CellFormatter {
     return `${base}${decimals}${type.timezone ? "Z" : ""}`;
   }
 
-  /** Whole seconds rounded down plus a non-negative fraction, in the unit of `type`. */
   private splitTimestamp(raw: bigint, type: Timestamp): TimestampParts {
     const digits = FRACTION_DIGITS[type.unit];
     const perSecond = 10n ** BigInt(digits);
@@ -262,15 +260,14 @@ export class CellFormatter {
     return Number(seconds) * 1000 + Number((fraction * 1000n) / perSecond);
   }
 
-  /** What the cell shows: the localized form of numbers, dates and timestamps, the exact text for the rest. */
   private shownText(vector: Vector, index: number, exact: Exact): string {
     const formats = this.formats;
     if (!formats) return exact.text;
     const type = vector.type as DataType;
 
     if (exact.kind === "number") {
-      if (type.typeId === Type.Decimal) return this.decimalShown(formats, exact.text, (type as Decimal).scale);
-      return this.numberShown(formats.number, exact.text);
+      if (type.typeId === Type.Decimal) return this.shownDecimal(formats, exact.text, (type as Decimal).scale);
+      return this.shownNumber(formats.number, exact.text);
     }
     if (exact.kind !== "temporal") return exact.text;
     if (type.typeId === Type.Timestamp) {
@@ -285,45 +282,43 @@ export class CellFormatter {
     return exact.text;
   }
 
-  private decimalShown(formats: LocaleFormats, exactText: string, scale: number): string {
-    if (scale <= 0) return this.numberShown(formats.number, exactText);
+  private shownDecimal(formats: LocaleFormats, exactText: string, scale: number): string {
+    if (scale <= 0) return this.shownNumber(formats.number, exactText);
     if (scale > MAX_FRACTION_DIGITS) return exactText;
     let format = this.decimalFormats.get(scale);
     if (!format) {
       format = new Intl.NumberFormat(formats.locale, { ...NUMBER_OPTIONS, minimumFractionDigits: scale });
       this.decimalFormats.set(scale, format);
     }
-    return this.numberShown(format, exactText);
+    return this.shownNumber(format, exactText);
   }
 
   /** `Intl` reads the string exactly (MDN), so no digit passes through a double. */
-  private numberShown(format: Intl.NumberFormat, exactText: string): string {
-    if (this.needsMoreFractionDigits(exactText)) return exactText;
+  private shownNumber(format: Intl.NumberFormat, exactText: string): string {
+    if (this.hasTooManyFractionDigits(exactText)) return exactText;
     return format.format(exactText as unknown as number);
   }
 
-  /** True for a number written with a negative exponent whose decimals pass what `Intl` gives without rounding. */
-  private needsMoreFractionDigits(exactText: string): boolean {
+  private hasTooManyFractionDigits(exactText: string): boolean {
     const match = /^-?\d+(?:\.(\d+))?e-(\d+)$/.exec(exactText);
     if (!match) return false;
     return (match[1]?.length ?? 0) + Number(match[2]) > MAX_FRACTION_DIGITS;
   }
 
-  /** Validates the locale, then the zone, and builds the formatters; none without a locale. */
   private buildFormats(locale: string | undefined, timeZone: string | undefined): LocaleFormats | undefined {
     if (locale === undefined) {
-      if (timeZone !== undefined) this.validated("time zone", timeZone, () => new Intl.DateTimeFormat(undefined, { timeZone }));
+      if (timeZone !== undefined) this.buildOrThrow("time zone", timeZone, () => new Intl.DateTimeFormat(undefined, { timeZone }));
       return undefined;
     }
     const zone = timeZone ?? "UTC";
     const dateTime = { ...DATE_OPTIONS, ...TIME_OPTIONS };
-    const day = this.validated("locale", locale, () => new Intl.DateTimeFormat(locale, { ...DATE_OPTIONS, timeZone: "UTC" }));
-    const instant = this.validated("time zone", zone, () => new Intl.DateTimeFormat(locale, { ...dateTime, timeZone: zone }));
-    const wallClock = new Intl.DateTimeFormat(locale, { ...dateTime, timeZone: "UTC" });
+    const day = this.buildOrThrow("locale", locale, () => new Intl.DateTimeFormat(locale, { ...DATE_OPTIONS, timeZone: "UTC" }));
+    const instant = this.buildOrThrow("time zone", zone, () => new Intl.DateTimeFormat(locale, { ...dateTime, timeZone: zone }));
+    const wallClock = zone === "UTC" ? instant : new Intl.DateTimeFormat(locale, { ...dateTime, timeZone: "UTC" });
     return { locale, number: new Intl.NumberFormat(locale, NUMBER_OPTIONS), day, instant, wallClock };
   }
 
-  private validated<T>(what: "locale" | "time zone", value: string, build: () => T): T {
+  private buildOrThrow<T>(what: "locale" | "time zone", value: string, build: () => T): T {
     try {
       return build();
     } catch (error) {

@@ -11,6 +11,7 @@ import {
   Int32,
   Int64,
   Int8,
+  IntervalYearMonth,
   List,
   makeData,
   makeVector,
@@ -288,13 +289,14 @@ describe("CellFormatter locale dates and truncation", () => {
   const untouched: [string, Vector][] = [
     ["Time", vectorFromArray([3600], new TimeSecond())],
     ["Duration", vectorFromArray([90n], new DurationSecond())],
+    ["Interval", vectorFromArray([Int32Array.of(14)], new IntervalYearMonth())],
     ["Utf8", vectorFromArray(["hola"], new Utf8())],
     ["Bool", vectorFromArray([true], new Bool())],
     ["Binary", vectorFromArray([Uint8Array.of(1, 255)], new Binary())],
     ["null", vectorFromArray([null], new Utf8())],
   ];
 
-  it.each(untouched)("leaves %s exactly as it is without a locale", (_type, vector) => {
+  it.each(untouched)("leaves %s unchanged even with a locale", (_type, vector) => {
     const plain = new CellFormatter().format(vector, 0);
     const localized = new CellFormatter(MADRID).format(vector, 0);
 
@@ -362,6 +364,13 @@ describe("CellFormatter and the machine's zone (SC-004)", () => {
       textOf(vectorFromArray([new Date(Date.UTC(2026, 6, 1, 10))], new DateMillisecond())),
     ]).toEqual(["1 jul 2026, 12:00:00", "1 jul 2026, 10:00:00", "1 jul 2026", "1 jul 2026, 10:00:00"]);
   });
+
+  it.each(["UTC", "America/New_York", "Asia/Tokyo"])("shows a zoned timestamp in UTC by default when the machine is in %s", (machineZone) => {
+    process.env.TZ = machineZone;
+    const vector = timestampVector([instant], TimeUnit.MILLISECOND, "Europe/Madrid");
+
+    expect(new CellFormatter({ locale: "es-ES" }).format(vector, 0).text).toBe("1 jul 2026, 10:00:00");
+  });
 });
 
 describe("CellFormatter locale cost", () => {
@@ -396,6 +405,17 @@ describe("CellFormatter locale cost", () => {
     for (const vector of [integers, floats, days, instants]) formatter.format(vector, 0);
 
     expect([numbers.mock.calls.length, dates.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it.each([
+    ["UTC", 2],
+    ["Europe/Madrid", 3],
+  ])("builds one number formatter and, with the zone %s, %i date formatters", (timeZone, dateFormatters) => {
+    const { numbers, dates } = spyOnIntl();
+
+    new CellFormatter({ locale: "es-ES", timeZone });
+
+    expect([numbers.mock.calls.length, dates.mock.calls.length]).toEqual([1, dateFormatters]);
   });
 
   it("builds its Intl formatters once, however many cells it formats", () => {
