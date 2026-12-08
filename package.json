@@ -9,7 +9,7 @@
     "url": "git+https://github.com/MassiveDataScope/loom-front.git"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24"
   },
   "sideEffects": [
     "**/*.css"
@@ -93,7 +93,7 @@
     "@playwright/test": "^1.63.0",
     "@tanstack/react-virtual": "^3.14.13",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^22.20.7",
+    "@types/node": "^24.19.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
