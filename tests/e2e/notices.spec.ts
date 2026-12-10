@@ -25,7 +25,10 @@ test("keeps the close button at its desktop size where the pointer is fine", asy
   await page.goto("/");
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
 
-  const close = await page.getByRole("region", REGION).getByRole("button", { name: "Close" }).boundingBox();
+  // Mid-entry the notice is still sliding in, and its subpixel offset skews the measured box: wait until it settles.
+  const notice = page.getByRole("region", REGION).getByRole("listitem");
+  await expect(notice).toHaveCSS("opacity", "1");
+  const close = await notice.getByRole("button", { name: "Close" }).boundingBox();
 
   expect(close?.width).toBe(28);
   expect(close?.height).toBe(28);
