@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, vi } from "vitest";
 import { CookieCsrfTokenSource } from "../../src/http";
-import { MemoryCsrfTokenSource } from "../support/credential-doubles";
-import { describeCsrfTokenSourceContract } from "./csrf-token-source.contract";
+import { MemoryCsrfTokenSource } from "../../src/testing";
+import { describeCsrfTokenSourceContract } from "../../src/testing/vitest";
 
 afterEach(() => vi.restoreAllMocks());
 

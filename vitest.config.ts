@@ -8,7 +8,7 @@ process.env.TZ = "UTC";
 export default defineConfig({
   // The README example imports the package by its published names; tests resolve them to the source.
   resolve: {
-    alias: [{ find: /^@massivedatascope\/loom-front\/(\w+)$/, replacement: join(import.meta.dirname, "src/$1/index.ts") }],
+    alias: [{ find: /^@massivedatascope\/loom-front\/([\w/]+)$/, replacement: join(import.meta.dirname, "src/$1/index.ts") }],
   },
   test: {
     // No root `include`: with `extends: true` a project would add it to its own list and run every file twice.

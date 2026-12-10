@@ -1,0 +1,130 @@
+/* The region lets clicks through to the page it floats over; only a notice takes them. */
+.region {
+  position: fixed;
+  inset-block-end: var(--nt-notice-inset-block);
+  inset-inline-end: var(--nt-notice-inset-inline);
+  z-index: var(--nt-notice-z);
+  inline-size: var(--nt-notice-width);
+  pointer-events: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nt-notice-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nt-space-2);
+  padding: var(--nt-space-3);
+  border: var(--nt-border-width) solid var(--nt-color-border);
+  border-inline-start: var(--nt-size-progress) solid var(--nt-color-border-strong);
+  border-radius: var(--nt-radius-sm);
+  background: var(--nt-color-surface-raised);
+  box-shadow: var(--nt-shadow-overlay);
+  color: var(--nt-color-text);
+  font-size: var(--nt-font-size-sm);
+  pointer-events: auto;
+  animation: enter var(--nt-motion-medium) var(--nt-motion-ease);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--nt-space-2));
+  }
+}
+
+.region:focus-visible,
+.item:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
+/* Empty, the region has no height of its own: without one its focus ring would be a flat line. */
+.region:focus-visible {
+  min-block-size: var(--nt-size-control);
+}
+
+.tone {
+  display: inline-flex;
+  align-items: center;
+  block-size: calc(1em * var(--nt-font-line-height));
+}
+
+.item[data-tone="info"] {
+  border-inline-start-color: var(--nt-color-accent);
+}
+
+.item[data-tone="info"] .tone {
+  color: var(--nt-color-accent);
+}
+
+.item[data-tone="success"] {
+  border-inline-start-color: var(--nt-color-success);
+}
+
+.item[data-tone="success"] .tone {
+  color: var(--nt-color-success);
+}
+
+.item[data-tone="warning"] {
+  border-inline-start-color: var(--nt-color-warning);
+}
+
+.item[data-tone="warning"] .tone {
+  color: var(--nt-color-warning);
+}
+
+.item[data-tone="error"] {
+  border-inline-start-color: var(--nt-color-danger);
+}
+
+.item[data-tone="error"] .tone {
+  color: var(--nt-color-danger);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nt-space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 0;
+  font-weight: var(--nt-font-weight-strong);
+}
+
+.detail {
+  margin: 0;
+  color: var(--nt-color-text-muted);
+}
+
+/* Two classes, to win over the Button's own rule wherever the bundle places it. */
+.item .close {
+  flex: none;
+  inline-size: var(--nt-size-control);
+  padding: 0;
+  border-color: transparent;
+}
+
+@media (pointer: coarse) {
+  .item .close {
+    inline-size: var(--nt-size-touch);
+    min-block-size: var(--nt-size-touch);
+  }
+
+  .item .action {
+    min-inline-size: var(--nt-size-touch);
+    min-block-size: var(--nt-size-touch);
+  }
+}

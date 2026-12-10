@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 
-const LAYERS = ["core", "http", "arrow", "react", "ui", "grid"] as const;
+const LAYERS = ["core", "http", "arrow", "react", "ui", "grid", "testing", "testing/vitest"] as const;
 const SOURCE = resolve(import.meta.dirname, "src");
 const OUTPUT = resolve(import.meta.dirname, "dist");
 

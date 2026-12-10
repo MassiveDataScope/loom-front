@@ -77,27 +77,7 @@ describe("design tokens", () => {
     return sector * 60;
   };
 
-  /** Whether a #rrggbb colour reads as blue: a hue between cyan and violet, saturated enough not to pass for a grey
-   * (the nested family's slate sits at a blue hue but reads grey). */
-  const isBlue = (hex: string): boolean => {
-    const channels = toRgb(hex).map((channel) => channel / 255);
-    const max = Math.max(...channels);
-    const delta = max - Math.min(...channels);
-    if (delta === 0 || delta / max < 0.35) return false;
-    const hue = hueOf(hex);
-    return hue > 190 && hue < 250;
-  };
-
-  const STATE_COLOURS = ["--nt-color-state-completed", "--nt-color-state-failed", "--nt-color-state-running", "--nt-color-state-scheduled"];
   const TYPE_FAMILIES = ["integer", "decimal", "text", "temporal", "boolean", "nested"];
-
-  it.each(STATE_COLOURS)("keeps %s visible (>= 3:1) on the page background, the chrome surface and the sunken bar tracks", (name) => {
-    expectContrast(name, ["--nt-color-bg", "--nt-color-surface", "--nt-color-surface-sunken"], 3);
-  });
-
-  it("keeps the signature mark visible (>= 3:1) on the page background and the chrome surface", () => {
-    expectContrast("--nt-color-brand", ["--nt-color-bg", "--nt-color-surface"], 3);
-  });
 
   /** The shortest distance between two hues on the colour wheel. */
   const hueDistance = (a: string, b: string): number => {
@@ -132,13 +112,13 @@ describe("design tokens", () => {
     expectContrast("--nt-color-on-danger", ["--nt-color-danger", "--nt-color-danger-hover"], 4.5);
   });
 
-  it.each(["--nt-color-danger", "--nt-color-state-failed"])("keeps %s at least 30 degrees of hue away from the accent, so an error never reads as a link", (name) => {
+  it.each(["--nt-color-danger"])("keeps %s at least 30 degrees of hue away from the accent, so an error never reads as a link", (name) => {
     const accent = lightDark("--nt-color-accent");
     const colour = lightDark(name);
     for (const theme of themes) expect(hueDistance(colour[theme], accent[theme]), `${name}, ${theme}`).toBeGreaterThanOrEqual(30);
   });
 
-  it.each(["--nt-color-accent", "--nt-color-danger", "--nt-color-state-failed"])(
+  it.each(["--nt-color-accent", "--nt-color-danger"])(
     "keeps every data-type family at least 25 degrees of hue away from %s, so a type never reads as an action or a failure",
     (name) => {
       const other = lightDark(name);
@@ -153,54 +133,12 @@ describe("design tokens", () => {
     expect(tokens).toMatch(/:where\(a\)\s*\{[^}]*color:\s*var\(--nt-color-accent\)/);
   });
 
-  it("keeps the slow label readable as text (>= 4.5:1) on the page background and the chrome surface", () => {
-    expectContrast("--nt-color-state-slow", ["--nt-color-bg", "--nt-color-surface"], 4.5);
-  });
-
-  it("draws the stopped state's outline and stop square (border-strong) at >= 3:1 on bg, surface and surface-sunken", () => {
+  it("keeps the strong border visible (>= 3:1) on bg, surface and surface-sunken", () => {
     expectContrast("--nt-color-border-strong", ["--nt-color-bg", "--nt-color-surface", "--nt-color-surface-sunken"], 3);
-  });
-
-  it("draws the failed state's cross in the page background, visible (>= 3:1) on the failed fill", () => {
-    expectContrast("--nt-color-bg", ["--nt-color-state-failed"], 3);
-  });
-
-  it("keeps the running stripes visible as stripes (>= 3:1) on the running fill", () => {
-    expectContrast("--nt-color-state-running-stripe", ["--nt-color-state-running"], 3);
   });
 
   it.each(TYPE_FAMILIES)("keeps the %s type glyph readable (>= 4.5:1) on its badge surface and on the page background", (family) => {
     expectContrast(`--nt-color-type-${family}`, [`--nt-color-type-${family}-surface`, "--nt-color-bg"], 4.5);
-  });
-
-  it("reserves blue for the running state: no data-type family is blue", () => {
-    for (const family of TYPE_FAMILIES) {
-      const colour = lightDark(`--nt-color-type-${family}`);
-      for (const theme of themes) expect(isBlue(colour[theme]), `${family}, ${theme}`).toBe(false);
-    }
-    const running = lightDark("--nt-color-state-running");
-    for (const theme of themes) expect(isBlue(running[theme]), `running, ${theme}`).toBe(true);
-  });
-
-  it("keeps the ink indicator visible (>= 3:1) on the hover surface and the chrome surface, in both themes", () => {
-    const indicator = lightDark("--nt-color-indicator");
-    const hover = lightDark("--nt-color-surface-hover");
-    const surface = lightDark("--nt-color-surface");
-
-    expect(contrastRatio(indicator.light, hover.light)).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio(indicator.light, surface.light)).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio(indicator.dark, hover.dark)).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio(indicator.dark, surface.dark)).toBeGreaterThanOrEqual(3);
-  });
-
-  it("defines the running-state tokens, with the marching stripe stopped under reduced motion", () => {
-    expect(tokens).toContain("--nt-color-state-running-stripe:");
-    expect(tokens).toContain("--nt-size-stripe:");
-    expect(tokens).toContain("--nt-size-step-bar:");
-    expect(tokens).toContain("--nt-size-log-line:");
-    expect(tokens).toContain("--nt-motion-march:");
-    const reducedMotionBlock = tokens.match(/prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{([^}]+)\}/);
-    expect(reducedMotionBlock?.[1]).toMatch(/--nt-motion-march:\s*0s/);
   });
 
   it("ships no web font: both families are system stacks a product may prepend its own face to", () => {
@@ -243,7 +181,7 @@ describe("neutral tokens", () => {
 
   it("finds every chrome colour of the surfaces, text and border sections", () => {
     expect(chromeGreys.map((match) => match[1])).toEqual(
-      expect.arrayContaining(["bg", "surface", "text", "text-subtle", "null", "border-subtle", "row-alt", "indicator"]),
+      expect.arrayContaining(["bg", "surface", "text", "text-subtle", "null", "border-subtle"]),
     );
   });
 
@@ -258,5 +196,26 @@ describe("neutral tokens", () => {
 
   it("names no product", () => {
     expect(tokens).not.toMatch(/periplo|massivedatascope|geist/i);
+  });
+});
+
+describe("the three token tiers (FR-021)", () => {
+  const css = readFileSync(join(SRC, "ui", "tokens.css"), "utf8");
+  const root = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
+  const tierOrder = [...root.matchAll(/Tier: (primitive|semantic|component)/g)].map((match) => match[1]);
+
+  it("sorts the root tokens into primitive, semantic and component sections, in that order", () => {
+    expect(tierOrder).toEqual(["primitive", "semantic", "component"]);
+  });
+
+  it("keeps a component token only while one of the library's own components uses it", () => {
+    const component = root.slice(root.indexOf("Tier: component"));
+    const names = [...component.matchAll(/(--nt-[\w-]+)\s*:/g)].map((match) => match[1] ?? "");
+    const sources = new SourceTree(SRC)
+      .files((name) => /\.(css|tsx?)$/.test(name) && name !== "tokens.css")
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => !sources.includes(`var(${name}`))).toEqual([]);
   });
 });

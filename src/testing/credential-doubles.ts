@@ -1,4 +1,4 @@
-import type { CsrfTokenSource, TokenSource } from "../../src/core";
+import type { CsrfTokenSource, TokenSource } from "../core/index.js";
 
 /** In-memory `TokenSource`: the bearer token an OIDC library would hand over, or none. */
 export class MemoryTokenSource implements TokenSource {

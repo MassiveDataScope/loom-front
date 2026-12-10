@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { QueryController, QueryExecution, RunOptions } from "../arrow/index.js";
+import type { QueryController, QueryExecution, QueryStatus, RunOptions } from "../arrow/index.js";
 
-export interface QuerySession<Resource> {
-  readonly controller: QueryController;
+export interface QuerySession<Resource, TStatus extends QueryStatus = QueryStatus> {
+  readonly controller: QueryController<TStatus>;
   /** Whatever the controller feeds, typically the result buffer the grid reads. */
   readonly resource: Resource;
   /** Must destroy the controller first and then release the resource. */
   dispose(): void;
 }
 
-export interface QuerySessionView<Resource> {
-  readonly state: QueryExecution;
+export interface QuerySessionView<Resource, TStatus extends QueryStatus = QueryStatus> {
+  readonly state: QueryExecution<TStatus>;
   readonly resource: Resource | null;
   /** Whether the session exists: false on the first render, before the mount effect has created it. */
   readonly isReady: boolean;
@@ -24,7 +24,7 @@ export interface QuerySessionView<Resource> {
   isCompletedFor(generation: number | null): boolean;
 }
 
-const IDLE: QueryExecution = { kind: "idle" };
+const IDLE = { kind: "idle" } as const satisfies QueryExecution;
 
 /**
  * Owns a query session for the lifetime of the component. The factory runs inside the effect, so the
@@ -36,13 +36,15 @@ const IDLE: QueryExecution = { kind: "idle" };
  * - The factory is called once per mount. To build a session from other inputs (another client, another
  *   base URL), remount the component with a different `key`.
  */
-export function useQuerySession<Resource>(factory: () => QuerySession<Resource>): QuerySessionView<Resource> {
+export function useQuerySession<Resource, TStatus extends QueryStatus = QueryStatus>(
+  factory: () => QuerySession<Resource, TStatus>,
+): QuerySessionView<Resource, TStatus> {
   const factoryRef = useRef(factory);
   // A passive effect is enough: the only reader is the effect below, which runs after it.
   useEffect(() => {
     factoryRef.current = factory;
   });
-  const [session, setSession] = useState<QuerySession<Resource> | null>(null);
+  const [session, setSession] = useState<QuerySession<Resource, TStatus> | null>(null);
 
   useEffect(() => {
     const created = factoryRef.current();
@@ -57,7 +59,7 @@ export function useQuerySession<Resource>(factory: () => QuerySession<Resource>)
     (listener: () => void) => (session ? session.controller.subscribe(listener) : () => undefined),
     [session],
   );
-  const getState = useCallback(() => session?.controller.getState() ?? IDLE, [session]);
+  const getState = useCallback((): QueryExecution<TStatus> => session?.controller.getState() ?? IDLE, [session]);
   const state = useSyncExternalStore(subscribe, getState, getState);
 
   const run = useCallback(

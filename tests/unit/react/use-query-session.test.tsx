@@ -129,7 +129,7 @@ describe("useQuerySession view.isCompletedFor", () => {
     return Probe;
   }
 
-  const COMPLETED: QueryExecution = { kind: "completed", generation: 1, queryId: "q-1", rows: 1, bytes: 8, isTruncated: false, snapshots: {} };
+  const COMPLETED: QueryExecution = { kind: "completed", generation: 1, queryId: "q-1", status: { state: "completed", rows: 1, isTruncated: false } };
 
   it("is true only for the completed state matching the given generation", () => {
     const Probe = settledProbe(COMPLETED);

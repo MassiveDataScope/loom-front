@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Button, ButtonLink, EmptyState, Panel, Progress, StatusBar } from "../../../src/ui";
+import { Button, ButtonLink, EmptyState, Icon, Panel, Progress, StatusBar, TypeBadge } from "../../../src/ui";
 
 afterEach(cleanup);
 
@@ -105,5 +105,27 @@ describe("Progress", () => {
   it("is a named, indeterminate progressbar", () => {
     render(<Progress label="Running query" />);
     expect(screen.getByRole("progressbar", { name: "Running query" }).hasAttribute("aria-valuenow")).toBe(false);
+  });
+});
+
+describe("Icon", () => {
+  it("draws the path its consumer gives, decorative, on a 16 by 16 grid", () => {
+    const { container } = render(<Icon path="M1 1h2" className="extra" />);
+    const svg = container.querySelector("svg");
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    expect(svg?.getAttribute("focusable")).toBe("false");
+    expect(svg?.getAttribute("viewBox")).toBe("0 0 16 16");
+    expect(svg?.getAttribute("class")).toContain("extra");
+    expect(svg?.querySelector("path")?.getAttribute("d")).toBe("M1 1h2");
+  });
+});
+
+describe("TypeBadge", () => {
+  it("draws its own clock for temporal columns, and a glyph for the rest", () => {
+    const { container, rerender } = render(<TypeBadge family="temporal" />);
+    expect(container.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/);
+    rerender(<TypeBadge family="integer" />);
+    expect(container.querySelector("svg")).toBeNull();
+    expect(container.textContent).toBe("#");
   });
 });

@@ -44,10 +44,34 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "bounds a number between two others",
   },
   {
+    file: "src/testing/vitest/arrow-query-transport.contract.ts",
+    name: "describeArrowQueryTransportContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery a consumer runs against its own ArrowQueryTransport",
+  },
+  {
+    file: "src/testing/vitest/csrf-token-source.contract.ts",
+    name: "describeCsrfTokenSourceContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any CsrfTokenSource runs",
+  },
+  {
+    file: "src/testing/vitest/preference-store.contract.ts",
+    name: "describePreferenceStoreContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any PreferenceStore runs",
+  },
+  {
     file: "src/ui/class-names.ts",
     name: "classNames",
     motive: "pure",
     why: "joins class name strings, skipping empty ones",
+  },
+  {
+    file: "src/ui/notice-labels.ts",
+    name: "DEFAULT_NOTICE_LABELS.announce",
+    motive: "pure",
+    why: "the English wording of a notice's announcement, a label the consumer replaces: joins three strings",
   },
   // Tests and playground: fixtures, builders and runner steps; anything with state of its own is a class.
   {
@@ -105,34 +129,22 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "the source of a type-only import from a specifier",
   },
   {
-    file: "tests/contract/csrf-token-source.contract.ts",
-    name: "describeCsrfTokenSourceContract",
+    file: "tests/contract/batch-sink.contract.ts",
+    name: "describeBatchSinkContract",
     motive: "framework",
-    why: "registers a Vitest contract battery any CsrfTokenSource runs",
+    why: "registers a Vitest contract battery the BatchSink double and ResultBuffer run",
   },
   {
-    file: "tests/contract/preference-store.contract.ts",
-    name: "describePreferenceStoreContract",
+    file: "src/testing/vitest/token-source.contract.ts",
+    name: "describeTokenSourceContract",
     motive: "framework",
-    why: "registers a Vitest contract battery any PreferenceStore runs",
+    why: "registers a Vitest contract battery any TokenSource runs",
   },
   {
     file: "tests/contract/security-lint.test.ts",
     name: "securityFindings",
     motive: "framework",
     why: "lints a snippet with ESLint (foreign API) and keeps the security rules' messages",
-  },
-  {
-    file: "tests/contract/dist.test.ts",
-    name: "specifiersOf",
-    motive: "pure",
-    why: "the import specifiers in a built file's text",
-  },
-  {
-    file: "tests/contract/dist.test.ts",
-    name: "externalsOf",
-    motive: "pure",
-    why: "the bare imports an entry reaches through its chunks",
   },
   {
     file: "tests/contract/dist.test.ts",
@@ -163,6 +175,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "scrollTo",
     motive: "framework",
     why: "Playwright step: scrolls the grid to an offset",
+  },
+  {
+    file: "tests/unit/ui/NoticeRegion.test.tsx",
+    name: "hasOpenDialog",
+    motive: "framework",
+    why: "the modalDetector seam of NoticeRegion: stands in for `dialog:modal`, which jsdom cannot query",
   },
   {
     file: "tests/support/jsdom-layout.ts",
@@ -289,12 +307,6 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "recordingFetch",
     motive: "framework",
     why: "a Vitest mock fetch answering a fixed response (ported test, kept as is)",
-  },
-  {
-    file: "tests/unit/ui/StatusSwatch.test.tsx",
-    name: "swatchOf",
-    motive: "framework",
-    why: "renders a swatch with Testing Library and returns its element",
   },
   {
     file: "tests/unit/ui/local-storage-preference-store.test.ts",

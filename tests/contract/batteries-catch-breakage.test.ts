@@ -1,0 +1,150 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+
+const ROOT = join(import.meta.dirname, "..", "..");
+const VITEST = join(ROOT, "node_modules", "vitest", "vitest.mjs");
+const BREAKAGE_CONFIG = join(import.meta.dirname, "breakage", "vitest.config.ts");
+/** A hung case fails when the battery's per-case timeout (2 s) runs out; a little slack for the timer. */
+const HUNG_CASE_MIN_MS = 1_900;
+
+interface CaseResult {
+  readonly ancestorTitles: readonly string[];
+  readonly title: string;
+  readonly status: string;
+  readonly duration?: number;
+}
+
+/** One Vitest run over every broken variant in `breakage/`, in a process of its own, read from its JSON report. */
+class BatteryRun {
+  private constructor(private readonly cases: readonly CaseResult[]) {}
+
+  static execute(): BatteryRun {
+    const folder = mkdtempSync(join(tmpdir(), "loom-front-breakage-"));
+    const report = join(folder, "report.json");
+    // The worker's own VITEST_* variables would make the child believe it runs inside this run.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("VITEST")));
+    try {
+      spawnSync(process.execPath, [VITEST, "run", "--config", BREAKAGE_CONFIG, "--reporter=json", `--outputFile=${report}`], {
+        cwd: ROOT,
+        env,
+        encoding: "utf8",
+      });
+      const parsed = JSON.parse(readFileSync(report, "utf8")) as { testResults: { assertionResults: CaseResult[] }[] };
+      return new BatteryRun(parsed.testResults.flatMap((file) => file.assertionResults));
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
+
+  /** The cases that failed for `variant`, by title. */
+  failuresOf(variant: string): string[] {
+    return this.casesOf(variant)
+      .filter((result) => result.status === "failed")
+      .map((result) => result.title);
+  }
+
+  /** How many cases ran for `variant`, so a fixture that never loaded cannot pass for one that broke nothing. */
+  countOf(variant: string): number {
+    return this.casesOf(variant).length;
+  }
+
+  durationOf(variant: string, title: string): number {
+    return this.casesOf(variant).find((result) => result.title === title)?.duration ?? 0;
+  }
+
+  private casesOf(variant: string): CaseResult[] {
+    return this.cases.filter((result) => result.ancestorTitles[0]?.startsWith(`${variant} honours `));
+  }
+}
+
+const TOKEN = {
+  holds: "resolves the token it holds",
+  isNull: "resolves null when there is no token, never an empty string",
+  isStable: "resolves the same token on every call while it holds it",
+} as const;
+const CSRF = {
+  holds: "answers the token the BFF set, synchronously",
+  isNull: "answers null when there is no token, never an empty string",
+  isStable: "answers the same token on every call",
+} as const;
+const PREFERENCE = {
+  isNull: "loads null for a key never saved",
+  loads: "loads what it saved, and the last value saved",
+  keepsApart: "keeps keys apart",
+} as const;
+const SINK = {
+  withinBudget: "answers ok to a push within its budget",
+  overBudget: "answers over_budget once a push exceeds its budget, and to every push after it",
+  countsEveryPush: "counts every push of a result against its budget, not each batch alone",
+  releasesOnOpen: "releases what it retained when a new result opens",
+  resetBeforeOpen: "never throws on a reset, even before any open",
+  afterReset: "accepts batches again after a reset and a new open",
+} as const;
+const TRANSPORT = {
+  schema: "resolves start with the result's schema",
+  batches: "delivers every batch in order, then ends",
+  earlyAbort: "rejects start with an AbortError when the signal has already aborted",
+  streamAbort: "rejects the batches when the signal aborts during the stream",
+  brokenStream: "rejects the batches when the stream breaks",
+  request: "sends the SQL and the row limit it is given: another query or another limit is refused",
+  status: "answers, once the stream has ended, the server's status of the query it started, and of no other",
+  statusAbort: "rejects status when its signal has already aborted",
+  cancel: "cancels the query it started, and rejects when the server refuses another id",
+} as const;
+
+/** Each broken variant, its battery's case count, and the cases its breakage must fail, and only those. */
+const BREAKAGES: readonly (readonly [string, number, readonly string[]])[] = [
+  ["WrongTokenSource", 3, [TOKEN.holds]],
+  ["EmptyStringTokenSource", 3, [TOKEN.isNull]],
+  ["ForgetfulTokenSource", 3, [TOKEN.isStable]],
+  ["WrongCsrfTokenSource", 3, [CSRF.holds]],
+  ["EmptyStringCsrfTokenSource", 3, [CSRF.isNull]],
+  ["ForgetfulCsrfTokenSource", 3, [CSRF.isStable]],
+  ["EmptyStringPreferenceStore", 3, [PREFERENCE.isNull]],
+  ["FirstValuePreferenceStore", 3, [PREFERENCE.loads]],
+  ["SingleSlotPreferenceStore", 3, [PREFERENCE.keepsApart]],
+  ["RefusesFirstPushSink", 6, [SINK.withinBudget]],
+  ["IgnoresBudgetSink", 6, [SINK.overBudget, SINK.countsEveryPush]],
+  ["PerBatchBudgetSink", 6, [SINK.countsEveryPush]],
+  ["KeepsRetainedOnOpenSink", 6, [SINK.releasesOnOpen]],
+  ["ThrowsOnResetBeforeOpenSink", 6, [SINK.resetBeforeOpen]],
+  ["RetiresOnResetSink", 6, [SINK.afterReset]],
+  ["WrongSchemaTransport", 9, [TRANSPORT.schema]],
+  ["ReversedBatchesTransport", 9, [TRANSPORT.batches]],
+  // A stream that never ends hangs every case that reads it to the end before asking for the status.
+  ["EndlessStreamTransport", 9, [TRANSPORT.batches, TRANSPORT.status, TRANSPORT.statusAbort]],
+  ["IgnoresEarlyAbortTransport", 9, [TRANSPORT.earlyAbort]],
+  ["IgnoresStreamAbortTransport", 9, [TRANSPORT.streamAbort]],
+  ["UnbrokenStreamTransport", 9, [TRANSPORT.brokenStream]],
+  ["AnyRequestTransport", 9, [TRANSPORT.request]],
+  ["WrongStatusTransport", 9, [TRANSPORT.status]],
+  // A server that answers any id lets both status and cancel through.
+  ["AnyQueryIdTransport", 9, [TRANSPORT.status, TRANSPORT.cancel]],
+  ["IgnoresStatusAbortTransport", 9, [TRANSPORT.statusAbort]],
+  ["OwnIdCancelTransport", 9, [TRANSPORT.cancel]],
+  ["SwallowsCancelRefusalTransport", 9, [TRANSPORT.cancel]],
+  ["HangingCancelTransport", 9, [TRANSPORT.cancel]],
+];
+
+describe("every contract battery catches what breaks its rules (SC-003)", () => {
+  let run: BatteryRun;
+
+  beforeAll(() => {
+    run = BatteryRun.execute();
+  }, 120_000);
+
+  it.each(BREAKAGES)("%s fails only its rules' cases", (variant, count, rules) => {
+    expect(run.countOf(variant)).toBe(count);
+    expect(run.failuresOf(variant)).toEqual(rules);
+  });
+
+  it.each([
+    ["EndlessStreamTransport", TRANSPORT.batches],
+    ["HangingCancelTransport", TRANSPORT.cancel],
+  ] as const)("%s fails by timeout instead of hanging the run (FR-008)", (variant, rule) => {
+    expect(run.durationOf(variant, rule)).toBeGreaterThanOrEqual(HUNG_CASE_MIN_MS);
+  });
+});

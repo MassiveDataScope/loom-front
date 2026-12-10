@@ -1,0 +1,10 @@
+/**
+ * Contract batteries for the ports a consumer implements: run one against your own adapter, from a Vitest test, to
+ * prove it keeps the same contract as the library's doubles. Needs `vitest` (an optional peer).
+ *
+ * @packageDocumentation
+ */
+export { describeCsrfTokenSourceContract, type CsrfSourceFactory } from "./csrf-token-source.contract.js";
+export { describePreferenceStoreContract, type PreferenceStoreFactory } from "./preference-store.contract.js";
+export { describeTokenSourceContract, type TokenSourceFactory } from "./token-source.contract.js";
+export { describeArrowQueryTransportContract, type ArrowTransportFactory } from "./arrow-query-transport.contract.js";

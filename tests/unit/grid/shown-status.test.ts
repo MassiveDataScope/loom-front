@@ -24,11 +24,11 @@ describe("ShownStatus", () => {
     [{ kind: "cancelling", generation: 1 }, { kind: "running" }],
     [{ kind: "cancelled", generation: 1 }, { kind: "cancelled" }],
     [
-      { kind: "completed", generation: 1, queryId: "q", rows: 1, bytes: 1, isTruncated: false, snapshots: {} },
+      { kind: "completed", generation: 1, queryId: "q", status: { state: "completed", rows: 1, isTruncated: false } },
       { kind: "complete" },
     ],
     [
-      { kind: "completed", generation: 1, queryId: "q", rows: 1, bytes: 1, isTruncated: true, snapshots: {} },
+      { kind: "completed", generation: 1, queryId: "q", status: { state: "completed", rows: 1, isTruncated: true } },
       { kind: "truncated" },
     ],
     [failedWith("stream_incomplete"), { kind: "incomplete", message: "failed with stream_incomplete" }],

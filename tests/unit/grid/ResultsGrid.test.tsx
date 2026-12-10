@@ -3,7 +3,7 @@ import type { RecordBatch } from "apache-arrow";
 import { stubJsdomLayout } from "../../support/jsdom-layout";
 import { recordBatchOf } from "../../support/test-vectors";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { ResultBuffer } from "../../../src/arrow";
+import { CellFormatter, ResultBuffer } from "../../../src/arrow";
 import { createRef } from "react";
 import { ResultsGrid, type ResultsGridHandle } from "../../../src/grid";
 
@@ -237,6 +237,24 @@ describe("ResultsGrid", () => {
     expect(within(detail).getByText(long)).toBeTruthy();
     fireEvent.keyDown(detail, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows a number in the buffer's locale while the copy and the detail keep the exact text", () => {
+    const batch = recordBatchOf({ amount: Float64Array.of(1234.5) });
+    const buffer = new ResultBuffer({ formatter: new CellFormatter({ locale: "es-ES" }) });
+    buffer.open(batch.schema);
+    buffer.push(batch);
+    const onCopyCell = vi.fn();
+    render(<ResultsGrid buffer={buffer} status={{ kind: "complete" }} onCopyCell={onCopyCell} />);
+
+    const cell = screen.getByRole("gridcell");
+    expect(cell.textContent).toBe("1234,5");
+    cell.focus();
+    fireEvent.keyDown(cell, { key: "c", ctrlKey: true });
+    expect(onCopyCell).toHaveBeenCalledWith("1234.5");
+
+    fireEvent.keyDown(cell, { key: "Enter" });
+    expect(within(screen.getByRole("dialog", { name: "Cell value" })).getByText("1234.5")).toBeTruthy();
   });
 });
 

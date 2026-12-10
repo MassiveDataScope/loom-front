@@ -3,13 +3,27 @@
   "version": "0.1.0",
   "description": "Agnostic front base for systems built with loom: typed loom.rest client, Arrow IPC streaming, React bindings and UI pieces",
   "license": "Apache-2.0",
+  "keywords": [
+    "loom",
+    "apache-arrow",
+    "arrow-ipc",
+    "openapi",
+    "rest-client",
+    "react",
+    "data-grid",
+    "accessibility"
+  ],
+  "homepage": "https://github.com/MassiveDataScope/loom-front#readme",
+  "bugs": {
+    "url": "https://github.com/MassiveDataScope/loom-front/issues"
+  },
   "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MassiveDataScope/loom-front.git"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24"
   },
   "sideEffects": [
     "**/*.css"
@@ -42,12 +56,21 @@
       "types": "./dist/types/grid/index.d.ts",
       "import": "./dist/grid.js"
     },
+    "./testing": {
+      "types": "./dist/types/testing/index.d.ts",
+      "import": "./dist/testing.js"
+    },
+    "./testing/vitest": {
+      "types": "./dist/types/testing/vitest/index.d.ts",
+      "import": "./dist/testing/vitest.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./tokens.css": "./dist/tokens.css",
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p tsconfig.build.json --noEmit",
@@ -58,7 +81,8 @@
     "build": "vite build && tsc -p tsconfig.build.json",
     "playground": "vite --config playground/vite.config.ts",
     "test:e2e": "playwright test",
-    "test:dist": "vitest run --config vitest.dist.config.ts"
+    "test:dist": "vitest run --config vitest.dist.config.ts",
+    "prepare": "husky"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"
@@ -66,7 +90,8 @@
   "peerDependencies": {
     "@tanstack/react-virtual": "^3.14.13",
     "apache-arrow": "^18.1.0",
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "vitest": "^4.0.0"
   },
   "peerDependenciesMeta": {
     "@tanstack/react-virtual": {
@@ -77,15 +102,20 @@
     },
     "react": {
       "optional": true
+    },
+    "vitest": {
+      "optional": true
     }
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.63.0",
     "@tanstack/react-virtual": "^3.14.13",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^22.20.7",
+    "@types/node": "^24.19.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
@@ -94,12 +124,17 @@
     "eslint": "^10.11.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.12.0",
+    "husky": "^9.1.7",
     "jsdom": "^30.1.0",
+    "lint-staged": "^17.6.3",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.71.0",
     "vite": "^7.3.6",
     "vitest": "^4.1.11"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js}": "eslint --max-warnings=0 --no-warn-ignored --fix"
   }
 }

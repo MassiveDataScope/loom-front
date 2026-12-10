@@ -15,6 +15,10 @@ export interface CellValue {
 export interface CellFormatOptions {
   /** Maximum display characters (bytes for binary) before truncation. */
   readonly maxLength?: number;
+  /** BCP 47 tag. Without it, every cell shows its exact text. */
+  readonly locale?: string;
+  /** IANA zone for timestamps that carry a zone in their type; UTC when omitted. Only used with `locale`. */
+  readonly timeZone?: string;
 }
 
 export const DEFAULT_MAX_CELL_LENGTH = 256;
@@ -29,38 +33,98 @@ const FRACTION_DIGITS = {
   [TimeUnit.NANOSECOND]: 9,
 } satisfies Record<TimeUnit, number>;
 
+/** `Intl` rounds past this many fraction digits (its maximum). */
+const MAX_FRACTION_DIGITS = 100;
+const NUMBER_OPTIONS = { useGrouping: false, maximumFractionDigits: MAX_FRACTION_DIGITS } as const;
+const DATE_OPTIONS = { dateStyle: "medium" } as const;
+const TIME_OPTIONS = { timeStyle: "medium" } as const;
+
 interface Exact {
   readonly kind: CellKind;
   readonly text: string;
+}
+
+interface FormattedCell {
+  readonly exact: Exact;
+  /** What the cell shows: the exact text, or its localized form when the formatter has a locale. */
+  readonly shown: string;
+}
+
+/** Timestamp split into whole seconds rounded down and a non-negative fraction of `perSecond` units. */
+interface TimestampParts {
+  readonly seconds: bigint;
+  readonly fraction: bigint;
+  readonly digits: number;
+  readonly perSecond: bigint;
+}
+
+/** The `Intl` formatters of one locale, built once. */
+interface LocaleFormats {
+  readonly locale: string;
+  readonly number: Intl.NumberFormat;
+  /** A date has no zone: always UTC. */
+  readonly day: Intl.DateTimeFormat;
+  /** An instant, in the requested zone. */
+  readonly instant: Intl.DateTimeFormat;
+  /** A wall-clock reading, shown as stored (UTC). */
+  readonly wallClock: Intl.DateTimeFormat;
 }
 
 /**
  * Formats Arrow cells without losing precision: 64-bit integers, decimals and timestamps never pass through
  * a JavaScript double. Intended for visible cells only: a cell's display text is built only as far as its
  * limit, so a huge binary or list value costs no more than a short one until its full text is asked for.
+ *
+ * With `locale`, the text a cell shows follows the language; without it, every cell is exactly as it always was.
+ * - An invalid `locale` or `timeZone` throws a `RangeError` on construction that names which one; with both
+ *   wrong it names the locale. A `timeZone` is checked even without a `locale`, and then changes nothing.
+ * - Only numbers, dates and timestamps change. Text, booleans, binary, lists, structs (and what they hold),
+ *   times, durations and intervals are untouched.
+ * - No number loses a digit and none is grouped by thousands. A decimal shows the scale of its type (`10,50`).
+ *   A number `Intl` could not give without rounding (more than 100 fraction digits) shows its exact text.
+ * - A day-unit date never changes day. A timestamp with a zone in its type is an instant, shown in `timeZone`
+ *   (UTC by default); one without a zone, and a millisecond-unit date, are wall-clock readings shown as stored.
+ *   The result does not depend on the machine's zone.
+ * - A date or timestamp the environment cannot represent degrades to `?` and never throws.
+ * - `fullText()` is always the exact text, with or without `locale`, whether or not the cell was shortened;
+ *   `isTruncated` refers to the text shown.
+ * - The `Intl` formatters are built in the constructor, except the decimal ones: one per scale from 1 to 100,
+ *   on first use. Formatting a cell builds nothing else.
  */
 export class CellFormatter {
   private readonly maxLength: number;
+  private readonly formats: LocaleFormats | undefined;
+  private readonly decimalFormats = new Map<number, Intl.NumberFormat>();
 
+  /** @throws RangeError when `locale` or `timeZone` is not valid. */
   constructor(options: CellFormatOptions = {}) {
     this.maxLength = options.maxLength ?? DEFAULT_MAX_CELL_LENGTH;
+    this.formats = this.buildFormats(options.locale, options.timeZone);
   }
 
   /** The cell at `index` of `vector`, shortened past `maxLength` (bytes for binary). */
   format(vector: Vector, index: number): CellValue {
     // One character past the longest limit (binary's) is enough to tell whether the value needs shortening.
-    const exact = this.safeExactValue(vector, index, 2 + this.maxLength * 2 + 1);
+    const { exact, shown } = this.safeFormatted(vector, index, 2 + this.maxLength * 2 + 1);
     if (exact.kind === "null") return NULL_CELL;
 
     const limit = exact.kind === "binary" ? 2 + this.maxLength * 2 : this.maxLength;
-    const shown = exact.text;
-    if (shown.length <= limit) return { text: shown, kind: exact.kind, isTruncated: false, fullText: () => shown };
+    if (shown.length <= limit) return { text: shown, kind: exact.kind, isTruncated: false, fullText: () => exact.text };
     return {
       text: `${shown.slice(0, limit)}…`,
       kind: exact.kind,
       isTruncated: true,
       fullText: () => this.safeExactValue(vector, index, Number.POSITIVE_INFINITY).text,
     };
+  }
+
+  private safeFormatted(vector: Vector, index: number, budget: number): FormattedCell {
+    try {
+      const exact = this.exactValue(vector, index, budget);
+      return { exact, shown: this.shownText(vector, index, exact) };
+    } catch {
+      return { exact: { kind: "unknown", text: "?" }, shown: "?" };
+    }
   }
 
   private safeExactValue(vector: Vector, index: number, budget: number): Exact {
@@ -172,6 +236,14 @@ export class CellFormatter {
   }
 
   private timestampText(raw: bigint, type: Timestamp): string {
+    const { seconds, fraction, digits } = this.splitTimestamp(raw, type);
+    const base = new Date(Number(seconds) * 1000).toISOString().slice(0, 19);
+    const decimals = digits === 0 ? "" : `.${fraction.toString().padStart(digits, "0")}`;
+    // Stored instants are UTC; a zone-less type is a wall-clock value and gets no suffix.
+    return `${base}${decimals}${type.timezone ? "Z" : ""}`;
+  }
+
+  private splitTimestamp(raw: bigint, type: Timestamp): TimestampParts {
     const digits = FRACTION_DIGITS[type.unit];
     const perSecond = 10n ** BigInt(digits);
     let seconds = raw / perSecond;
@@ -180,10 +252,78 @@ export class CellFormatter {
       fraction += perSecond;
       seconds -= 1n;
     }
-    const base = new Date(Number(seconds) * 1000).toISOString().slice(0, 19);
-    const decimals = digits === 0 ? "" : `.${fraction.toString().padStart(digits, "0")}`;
-    // Stored instants are UTC; a zone-less type is a wall-clock value and gets no suffix.
-    return `${base}${decimals}${type.timezone ? "Z" : ""}`;
+    return { seconds, fraction, digits, perSecond };
+  }
+
+  private timestampMilliseconds(raw: bigint, type: Timestamp): number {
+    const { seconds, fraction, perSecond } = this.splitTimestamp(raw, type);
+    return Number(seconds) * 1000 + Number((fraction * 1000n) / perSecond);
+  }
+
+  private shownText(vector: Vector, index: number, exact: Exact): string {
+    const formats = this.formats;
+    if (!formats) return exact.text;
+    const type = vector.type as DataType;
+
+    if (exact.kind === "number") {
+      if (type.typeId === Type.Decimal) return this.shownDecimal(formats, exact.text, (type as Decimal).scale);
+      return this.shownNumber(formats.number, exact.text);
+    }
+    if (exact.kind !== "temporal") return exact.text;
+    if (type.typeId === Type.Timestamp) {
+      const raw = this.rawValue(vector, index) as bigint;
+      const format = (type as Timestamp).timezone ? formats.instant : formats.wallClock;
+      return format.format(this.timestampMilliseconds(raw, type as Timestamp));
+    }
+    if (type.typeId === Type.Date) {
+      const isDay = (type as DataType & { unit: DateUnit }).unit === DateUnit.DAY;
+      return (isDay ? formats.day : formats.wallClock).format(Number(vector.get(index)));
+    }
+    return exact.text;
+  }
+
+  private shownDecimal(formats: LocaleFormats, exactText: string, scale: number): string {
+    if (scale <= 0) return this.shownNumber(formats.number, exactText);
+    if (scale > MAX_FRACTION_DIGITS) return exactText;
+    let format = this.decimalFormats.get(scale);
+    if (!format) {
+      format = new Intl.NumberFormat(formats.locale, { ...NUMBER_OPTIONS, minimumFractionDigits: scale });
+      this.decimalFormats.set(scale, format);
+    }
+    return this.shownNumber(format, exactText);
+  }
+
+  /** `Intl` reads the string exactly (MDN), so no digit passes through a double. */
+  private shownNumber(format: Intl.NumberFormat, exactText: string): string {
+    if (this.hasTooManyFractionDigits(exactText)) return exactText;
+    return format.format(exactText as unknown as number);
+  }
+
+  private hasTooManyFractionDigits(exactText: string): boolean {
+    const match = /^-?\d+(?:\.(\d+))?e-(\d+)$/.exec(exactText);
+    if (!match) return false;
+    return (match[1]?.length ?? 0) + Number(match[2]) > MAX_FRACTION_DIGITS;
+  }
+
+  private buildFormats(locale: string | undefined, timeZone: string | undefined): LocaleFormats | undefined {
+    if (locale === undefined) {
+      if (timeZone !== undefined) this.buildOrThrow("time zone", timeZone, () => new Intl.DateTimeFormat(undefined, { timeZone }));
+      return undefined;
+    }
+    const zone = timeZone ?? "UTC";
+    const dateTime = { ...DATE_OPTIONS, ...TIME_OPTIONS };
+    const day = this.buildOrThrow("locale", locale, () => new Intl.DateTimeFormat(locale, { ...DATE_OPTIONS, timeZone: "UTC" }));
+    const instant = this.buildOrThrow("time zone", zone, () => new Intl.DateTimeFormat(locale, { ...dateTime, timeZone: zone }));
+    const wallClock = zone === "UTC" ? instant : new Intl.DateTimeFormat(locale, { ...dateTime, timeZone: "UTC" });
+    return { locale, number: new Intl.NumberFormat(locale, NUMBER_OPTIONS), day, instant, wallClock };
+  }
+
+  private buildOrThrow<T>(what: "locale" | "time zone", value: string, build: () => T): T {
+    try {
+      return build();
+    } catch (error) {
+      throw new RangeError(`Invalid ${what}: ${JSON.stringify(value)}`, { cause: error });
+    }
   }
 }
 

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { PreferenceStore } from "../../src/ui";
+import type { PreferenceStore } from "../../ui/index.js";
+
+/** Builds an empty store: a new one for each case. */
+export type PreferenceStoreFactory = () => PreferenceStore;
 
 /** What every `PreferenceStore` promises (its TSDoc), for the double and for each adapter alike. */
-export function describePreferenceStoreContract(name: string, makeStore: () => PreferenceStore): void {
+export function describePreferenceStoreContract(name: string, makeStore: PreferenceStoreFactory): void {
   describe(`${name} honours the PreferenceStore contract`, () => {
     it("loads null for a key never saved", () => {
       expect(makeStore().load("never-saved")).toBeNull();

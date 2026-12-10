@@ -24,42 +24,96 @@ const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
   "react.js": ["react"],
   "ui.js": ["react", ...JSX],
   "grid.js": ["react", ...JSX, "@tanstack/react-virtual"],
+  "testing.js": ["apache-arrow"],
+  "testing/vitest.js": ["vitest", "apache-arrow"],
 };
 
-/** Run-time import specifiers of a built module: static imports and re-exports, never `import type`. */
-function specifiersOf(file: string): string[] {
-  const source = readFileSync(file, "utf8");
-  return [...source.matchAll(/(?:^|[;}\s])(?:import|export)\s*(?:[^"';]*?\sfrom\s*)?["']([^"']+)["']/g)].map(
-    (match) => match[1] ?? "",
-  );
+/** The entries only tests load: the doubles, and the batteries that run under Vitest. */
+const TESTING_ENTRIES = ["testing.js", "testing/vitest.js"];
+
+/**
+ * Text only the testing entries carry (the batteries' suite titles, the doubles' error names): minification keeps
+ * string literals, so testing code copied into a production entry still shows them.
+ */
+const TESTING_MARKERS = [" honours the ", "ScriptedRefusalError", "ScriptedStreamError", "no start is held"] as const;
+
+/** The production entries: none of them may reach a chunk of a testing entry (FR-009). */
+const PRODUCTION_ENTRIES = Object.keys(ALLOWED_EXTERNALS).filter((entry) => !TESTING_ENTRIES.includes(entry));
+
+/** The built `dist/`: which files and packages each entry loads, and what it exports. */
+class BuiltPackage {
+  constructor(private readonly root: string) {}
+
+  /** The built files an entry loads: itself and every relative chunk it reaches. */
+  filesReachedFrom(entry: string): Set<string> {
+    const seen = new Set<string>();
+    const pending = [join(this.root, entry)];
+    for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+      if (seen.has(file)) continue;
+      seen.add(file);
+      for (const specifier of this.specifiersOf(file)) {
+        if (specifier.startsWith(".")) pending.push(normalize(join(dirname(file), specifier)));
+      }
+    }
+    return seen;
+  }
+
+  /** Packages an entry loads, through every relative chunk it reaches. */
+  externalsOf(entry: string): Set<string> {
+    return new Set(
+      [...this.filesReachedFrom(entry)].flatMap((file) => this.specifiersOf(file).filter((specifier) => !specifier.startsWith("."))),
+    );
+  }
+
+  /** The names an entry exports: `export { a, b as c }` gives `a` and `c`. */
+  exportedNamesOf(entry: string): string[] {
+    const source = readFileSync(join(this.root, entry), "utf8");
+    return [...source.matchAll(/export\s*\{([^}]*)\}/g)].flatMap((match) =>
+      (match[1] ?? "").split(",").map((part) => part.trim().split(/\s+as\s+/).pop() ?? "").filter(Boolean),
+    );
+  }
+
+  /** Run-time import specifiers of a built module: static imports and re-exports, never `import type`. */
+  private specifiersOf(file: string): string[] {
+    const source = readFileSync(file, "utf8");
+    return [...source.matchAll(/(?:^|[;}\s])(?:import|export)\s*(?:[^"';]*?\sfrom\s*)?["']([^"']+)["']/g)].map(
+      (match) => match[1] ?? "",
+    );
+  }
 }
 
-/** Packages an entry loads, through every relative chunk it reaches. */
-function externalsOf(entry: string): Set<string> {
-  const externals = new Set<string>();
-  const seen = new Set<string>();
-  const visit = (file: string) => {
-    if (seen.has(file)) return;
-    seen.add(file);
-    for (const specifier of specifiersOf(file)) {
-      if (specifier.startsWith(".")) visit(normalize(join(dirname(file), specifier)));
-      else externals.add(specifier);
-    }
-  };
-  visit(join(DIST, entry));
-  return externals;
-}
+const built = new BuiltPackage(DIST);
 
 describe("the built package", () => {
-  it.each(Object.entries(ALLOWED_EXTERNALS))("%s loads only %j at run time", (entry, allowed) => {
-    expect([...externalsOf(entry)].sort()).toEqual([...allowed].sort());
+  it.each(Object.entries(ALLOWED_EXTERNALS))("%s loads nothing outside %j at run time", (entry, allowed) => {
+    expect([...built.externalsOf(entry)].filter((name) => !allowed.includes(name))).toEqual([]);
+  });
+
+  it("keeps the testing entries out of every production entry (FR-009)", () => {
+    // Shared files and string literals, not names: the build minifies the names of what it bundles, never its text.
+    const testingFiles = new Set(TESTING_ENTRIES.flatMap((entry) => [...built.filesReachedFrom(entry)]));
+    const testingSource = [...testingFiles].map((file) => readFileSync(file, "utf8")).join("\n");
+    for (const marker of TESTING_MARKERS) expect(testingSource, marker).toContain(marker);
+    for (const entry of PRODUCTION_ENTRIES) {
+      const entryFiles = [...built.filesReachedFrom(entry)];
+      expect(entryFiles.length, entry).toBeGreaterThan(0);
+      expect([...built.externalsOf(entry)], entry).not.toContain("vitest");
+      expect(entryFiles.filter((file) => testingFiles.has(file)), entry).toEqual([]);
+      const marked = entryFiles.filter((file) => TESTING_MARKERS.some((marker) => readFileSync(file, "utf8").includes(marker)));
+      expect(marked, entry).toEqual([]);
+    }
+  });
+
+  it("sees what it guards: the chunk ui and grid share is found as shared", () => {
+    const uiFiles = built.filesReachedFrom("ui.js");
+    expect([...built.filesReachedFrom("grid.js")].filter((file) => uiFiles.has(file)).length).toBeGreaterThan(0);
   });
 
   it("points every export at a file that exists", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets.length).toBe(15);
+    expect(targets.length).toBe(19);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 
@@ -81,13 +135,16 @@ import { ResultBuffer } from "${PACKAGE.name}/arrow";
 import { useQuerySession } from "${PACKAGE.name}/react";
 import { Column, ColumnType, ErrorNotice, ThemePreference } from "${PACKAGE.name}/ui";
 import { ResultsGrid, type GridColumn } from "${PACKAGE.name}/grid";
+import { MemoryCsrfTokenSource } from "${PACKAGE.name}/testing";
+import { describeCsrfTokenSourceContract } from "${PACKAGE.name}/testing/vitest";
 
 const header: GridColumn = { index: 0, column: new Column("id", ColumnType.parse("int64")) };
 const status: number = ApiError.fromClientFailure("over_budget", "message").status;
+const csrf: string | null = new MemoryCsrfTokenSource("a-token").loadCsrfToken();
 // The one expected error: if types were lost to \`any\`, this would compile.
 const wrong: number = header.column.name;
 
-export { LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, status, wrong };
+export { LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, describeCsrfTokenSourceContract, status, csrf, wrong };
 `;
 
 function diagnosticsFor(options: ts.CompilerOptions): string[] {

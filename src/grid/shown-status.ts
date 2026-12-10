@@ -56,7 +56,7 @@ export class ShownStatus implements GridStatusInput {
       case "cancelling":
         return { kind: "running" };
       case "completed":
-        return { kind: execution.isTruncated ? "truncated" : "complete" };
+        return { kind: execution.status.isTruncated ? "truncated" : "complete" };
       case "failed":
         return {
           kind: execution.error.code === "stream_incomplete" ? "incomplete" : "failed",

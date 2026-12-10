@@ -1,10 +1,11 @@
 name: release
 
-# Run by hand until the first release: release-please then opens one release PR (version + CHANGELOG).
-# Merging it creates the vX.Y.Z tag and the GitHub release, and only then is the package published.
-# Once releases start, add `push: branches: [master]` so the release PR stays up to date by itself.
+# npmjs.com trusts this workflow by file name (release.yml): renaming it breaks publishing.
+# It may only stage a version; a maintainer makes it live with 2FA (`npm stage approve`).
 
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
 
 permissions: {}
@@ -15,7 +16,6 @@ concurrency:
 
 jobs:
   release-please:
-    # A fork never releases or publishes.
     if: ${{ github.repository == 'MassiveDataScope/loom-front' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,10 +57,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "22"
-          registry-url: https://npm.pkg.github.com
-          scope: "@massivedatascope"
-      # No install scripts while a token that can publish is in the environment of later steps.
+          node-version: "24"
+      - name: npm supports staged publishing
+        run: |
+          node -e 'const [core,pre]=process.argv[1].split("+")[0].split(/-(.*)/); const [a,b,c]=core.split(".").map(Number); process.exit(a>11||(a===11&&(b>15||(b===15&&(c>0||(c===0&&pre===undefined)))))?0:1)' "$(npm -v)" \
+            || { echo "npm $(npm -v) is older than 11.15.0"; exit 1; }
       - run: npm ci --ignore-scripts
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
@@ -68,13 +69,12 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:dist
-      - name: The package version is the tag's
+      - name: Package version matches tag
         env:
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
           version="v$(node -p 'require("./package.json").version')"
           [ "$version" = "$TAG" ] || { echo "package.json says $version, the tag is $TAG"; exit 1; }
-      # No setup-node cache in this job: a poisoned cache would run where the publish token is.
-      - run: npm publish --ignore-scripts
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # No setup-node cache in this job: a poisoned cache would run where the publish credential is minted.
+      # Access and registry repeat publishConfig: npm's docs do not say that staging reads it.
+      - run: npm stage publish --ignore-scripts --access public --registry https://registry.npmjs.org/

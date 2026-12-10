@@ -2,7 +2,8 @@ import { ApiError, type ClientErrorCode } from "../core/index.js";
 import type { ArrowQueryTransport, QueryState, QueryStatus, StartedQuery } from "./query-transport.js";
 import type { BatchSink, SinkCloseReason } from "./result-buffer.js";
 
-export type QueryExecution =
+/** A query's lifecycle. `completed` carries the server's whole status, as wide as the product's transport returns it. */
+export type QueryExecution<TStatus extends QueryStatus = QueryStatus> =
   | { readonly kind: "idle" }
   | { readonly kind: "starting"; readonly generation: number }
   | { readonly kind: "streaming"; readonly generation: number; readonly queryId: string }
@@ -11,10 +12,7 @@ export type QueryExecution =
       readonly kind: "completed";
       readonly generation: number;
       readonly queryId: string;
-      readonly rows: number;
-      readonly bytes: number;
-      readonly isTruncated: boolean;
-      readonly snapshots: Readonly<Record<string, number>>;
+      readonly status: TStatus;
     }
   | { readonly kind: "failed"; readonly generation: number; readonly queryId?: string; readonly error: ApiError }
   | { readonly kind: "cancelled"; readonly generation: number; readonly queryId?: string };
@@ -34,7 +32,7 @@ export interface RunOptions {
   readonly maxRows?: number;
 }
 
-export interface QueryController {
+export interface QueryController<TStatus extends QueryStatus = QueryStatus> {
   /** Returns the generation of the run just started, so a consumer can tell its own answer apart from a later one. */
   run(sql: string, options?: RunOptions): number;
   cancel(): void;
@@ -42,11 +40,11 @@ export interface QueryController {
   destroy(): void;
   subscribe(listener: () => void): () => void;
   /** Same reference until the state changes. */
-  getState(): QueryExecution;
+  getState(): QueryExecution<TStatus>;
 }
 
-export interface ArrowQueryControllerDependencies {
-  readonly transport: ArrowQueryTransport;
+export interface ArrowQueryControllerDependencies<TStatus extends QueryStatus = QueryStatus> {
+  readonly transport: ArrowQueryTransport<TStatus>;
   readonly sink: BatchSink;
 }
 
@@ -82,16 +80,16 @@ type IdentifiedQuery = StartedQuery & { readonly queryId: string };
  * Each phase (`start`, `stream`, `confirm`) ends a stopped or failed run with `finishStopped` or `fail`, which
  * return `undefined` so the phase can return them and `execute` stops there.
  */
-export class ArrowQueryController implements QueryController {
-  private readonly transport: ArrowQueryTransport;
+export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> implements QueryController<TStatus> {
+  private readonly transport: ArrowQueryTransport<TStatus>;
   private readonly sink: BatchSink;
   private readonly listeners = new Set<() => void>();
-  private state: QueryExecution = { kind: "idle" };
+  private state: QueryExecution<TStatus> = { kind: "idle" };
   private generation = 0;
   private current: Run | undefined;
   private isDestroyed = false;
 
-  constructor({ transport, sink }: ArrowQueryControllerDependencies) {
+  constructor({ transport, sink }: ArrowQueryControllerDependencies<TStatus>) {
     this.transport = transport;
     this.sink = sink;
     this.subscribe = this.subscribe.bind(this);
@@ -132,7 +130,7 @@ export class ArrowQueryController implements QueryController {
     return () => this.listeners.delete(listener);
   }
 
-  getState(): QueryExecution {
+  getState(): QueryExecution<TStatus> {
     return this.state;
   }
 
@@ -201,7 +199,7 @@ export class ArrowQueryController implements QueryController {
 
   /** A clean end of stream is not success until the server confirms it. */
   private async confirm(run: Run, queryId: string): Promise<void> {
-    let status: QueryStatus;
+    let status: TStatus;
     try {
       status = await this.transport.status(queryId, { signal: run.abort.signal });
     } catch (error) {
@@ -213,15 +211,7 @@ export class ArrowQueryController implements QueryController {
     if (state !== "completed") return this.fail(run, this.unfinishedError(state, status.error));
 
     this.settle(run, "complete");
-    this.setState({
-      kind: "completed",
-      generation: run.generation,
-      queryId,
-      rows: status.rows,
-      bytes: status.bytes,
-      isTruncated: status.isTruncated,
-      snapshots: status.snapshots,
-    });
+    this.setState({ kind: "completed", generation: run.generation, queryId, status });
   }
 
   /** A status that is not `completed`: the server's own error when it gave one, otherwise the state as a code. */
@@ -235,7 +225,7 @@ export class ArrowQueryController implements QueryController {
     await started.batches[Symbol.asyncIterator]().return?.()?.catch(() => undefined);
   }
 
-  private setState(next: QueryExecution): void {
+  private setState(next: QueryExecution<TStatus>): void {
     this.state = next;
     for (const listener of [...this.listeners]) listener();
   }
