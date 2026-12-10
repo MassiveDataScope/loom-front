@@ -78,7 +78,11 @@ describe("QueryController", () => {
     harness.transport.streams[0]?.end();
     await flush();
 
-    expect(harness.controller.getState()).toMatchObject({ kind: "completed", queryId: "q-1", status: { rows: 1, isTruncated: false } });
+    expect(harness.controller.getState()).toMatchObject({
+      kind: "completed",
+      queryId: "q-1",
+      status: { rows: 1, isTruncated: false },
+    });
     expect(harness.sink.events).toEqual(["open", "push:1", "close:complete"]);
     expect(harness.states).toEqual(["starting", "streaming", "completed"]);
     expect(harness.transport.start).toHaveBeenCalledWith("select 1", expect.objectContaining({ maxRows: 5 }));
@@ -102,7 +106,6 @@ describe("QueryController", () => {
     expect(harness.controller.run("select 2")).toBe(2);
   });
 
-
   it("keeps the same state reference until the state changes", () => {
     const harness = new ControllerHarness();
     expect(harness.controller.getState()).toBe(harness.controller.getState());
@@ -113,7 +116,9 @@ describe("QueryController", () => {
   it("fails with the server error when the request is rejected before streaming", async () => {
     const harness = new ControllerHarness();
     harness.controller.run("delete from orders");
-    harness.transport.releaseStart(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
+    harness.transport.releaseStart(
+      new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }),
+    );
     await flush();
 
     expect(harness.controller.getState()).toMatchObject({ kind: "failed", error: { code: "sql_not_allowed" } });
@@ -140,16 +145,23 @@ describe("QueryController", () => {
   });
 
   it("fails when the server does not confirm completion", async () => {
-    const failed = new ControllerHarness({ status: async () => ({ ...COMPLETED, state: "failed", error: { code: "storage", message: "S3 lost" } }) });
+    const failed = new ControllerHarness({
+      status: async () => ({ ...COMPLETED, state: "failed", error: { code: "storage", message: "S3 lost" } }),
+    });
     failed.controller.run("select 1");
     failed.transport.releaseStart();
     await flush();
     failed.transport.streams[0]?.end();
     await flush();
-    expect(failed.controller.getState()).toMatchObject({ kind: "failed", error: { code: "storage", message: "S3 lost" } });
+    expect(failed.controller.getState()).toMatchObject({
+      kind: "failed",
+      error: { code: "storage", message: "S3 lost" },
+    });
     expect(failed.sink.events).toEqual(["open", "close:incomplete"]);
 
-    const unreachable = new ControllerHarness({ status: async () => Promise.reject(new ApiError({ status: 404, code: "not_found", message: "Unknown query" })) });
+    const unreachable = new ControllerHarness({
+      status: async () => Promise.reject(new ApiError({ status: 404, code: "not_found", message: "Unknown query" })),
+    });
     unreachable.controller.run("select 1");
     unreachable.transport.releaseStart();
     await flush();
@@ -249,7 +261,6 @@ describe("QueryController", () => {
   });
 
   it("never lets an obsolete run touch the view, whatever the resolution order", async () => {
-
     for (let seed = 1; seed <= 100; seed++) {
       const random = mulberry32(seed);
       const sink = new RecordingBatchSink();
@@ -288,7 +299,10 @@ describe("QueryController", () => {
       expect(controller.getState(), `seed ${seed}`).toMatchObject({ kind: "completed", queryId: `q-${runs}` });
       const pushes = sink.events.filter((event) => event.startsWith("push:"));
       expect(pushes, `seed ${seed}`).toEqual([`push:${runs}`, `push:${runs}`]);
-      expect(sink.events.filter((event) => event === "open"), `seed ${seed}`).toHaveLength(1);
+      expect(
+        sink.events.filter((event) => event === "open"),
+        `seed ${seed}`,
+      ).toHaveLength(1);
     }
   });
 
@@ -305,7 +319,9 @@ describe("QueryController", () => {
     harness.controller.run("delete from orders");
     expect(harness.sink.resets).toBe(2);
     expect(harness.sink.events).toEqual([]);
-    harness.transport.releaseStart(new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }));
+    harness.transport.releaseStart(
+      new ApiError({ status: 400, code: "sql_not_allowed", message: "Only read queries" }),
+    );
     await flush();
 
     expect(harness.controller.getState()).toMatchObject({ kind: "failed", error: { code: "sql_not_allowed" } });
@@ -328,7 +344,9 @@ describe("QueryController", () => {
   });
 
   it("does not cancel remotely after a failure that was already reported", async () => {
-    const harness = new ControllerHarness({ status: async () => ({ ...COMPLETED, state: "failed", error: { code: "storage", message: "S3 lost" } }) });
+    const harness = new ControllerHarness({
+      status: async () => ({ ...COMPLETED, state: "failed", error: { code: "storage", message: "S3 lost" } }),
+    });
     harness.controller.run("select 1");
     harness.transport.releaseStart();
     await flush();

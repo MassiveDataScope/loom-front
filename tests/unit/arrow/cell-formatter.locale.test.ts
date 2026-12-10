@@ -67,17 +67,25 @@ describe("CellFormatter locale options", () => {
       ["null", vectorFromArray([null], new Utf8())],
     ];
 
-    it.each(vectors)("gives the same %s cell as a formatter with no options, with or without a valid zone", (_type, vector) => {
-      const plain = new CellFormatter().format(vector, 0);
-      const zoned = new CellFormatter({ timeZone: "Europe/Madrid" }).format(vector, 0);
+    it.each(vectors)(
+      "gives the same %s cell as a formatter with no options, with or without a valid zone",
+      (_type, vector) => {
+        const plain = new CellFormatter().format(vector, 0);
+        const zoned = new CellFormatter({ timeZone: "Europe/Madrid" }).format(vector, 0);
 
-      expect({ text: zoned.text, fullText: zoned.fullText(), kind: zoned.kind, isTruncated: zoned.isTruncated }).toEqual({
-        text: plain.text,
-        fullText: plain.fullText(),
-        kind: plain.kind,
-        isTruncated: plain.isTruncated,
-      });
-    });
+        expect({
+          text: zoned.text,
+          fullText: zoned.fullText(),
+          kind: zoned.kind,
+          isTruncated: zoned.isTruncated,
+        }).toEqual({
+          text: plain.text,
+          fullText: plain.fullText(),
+          kind: plain.kind,
+          isTruncated: plain.isTruncated,
+        });
+      },
+    );
   });
 });
 
@@ -140,7 +148,13 @@ describe("CellFormatter locale precision", () => {
     ["Decimal scale zero", decimalVector([42n], 10, 0), "42", "42", "42"],
     ["Decimal negative scale", decimalVector([5n], 10, -2), "500", "500", "500"],
     ["Float 0.1", vectorFromArray([0.1], new Float64()), "0,1", "0.1", "0.1"],
-    ["Float 1/3", vectorFromArray([1 / 3], new Float64()), "0,3333333333333333", "0.3333333333333333", "0.3333333333333333"],
+    [
+      "Float 1/3",
+      vectorFromArray([1 / 3], new Float64()),
+      "0,3333333333333333",
+      "0.3333333333333333",
+      "0.3333333333333333",
+    ],
     ["Float 1234.5 never grouped", vectorFromArray([1234.5], new Float64()), "1234,5", "1234.5", "1234.5"],
     ["Float negative zero", vectorFromArray([-0], new Float64()), "0", "0", "0"],
     [
@@ -179,8 +193,16 @@ describe("CellFormatter locale precision", () => {
     ["5e-324 (324 decimals)", vectorFromArray([5e-324], new Float64()), "5e-324"],
     ["-5e-324", vectorFromArray([-5e-324], new Float64()), "-5e-324"],
     ["1.5e-100 (101 decimals)", vectorFromArray([1.5e-100], new Float64()), "1.5e-100"],
-    ["1.2345678901234566e-90 (106 decimals)", vectorFromArray([1.2345678901234566e-90], new Float64()), "1.2345678901234566e-90"],
-    ["a decimal of scale 101", decimalVector([1n], 38, 101), "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"],
+    [
+      "1.2345678901234566e-90 (106 decimals)",
+      vectorFromArray([1.2345678901234566e-90], new Float64()),
+      "1.2345678901234566e-90",
+    ],
+    [
+      "a decimal of scale 101",
+      decimalVector([1n], 38, 101),
+      "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+    ],
   ];
 
   it.each(unformattable)("shows %s with its exact text, which no locale can round", (_title, vector, exact) => {
@@ -190,7 +212,11 @@ describe("CellFormatter locale precision", () => {
 
   const nestedCases: [string, Vector, string][] = [
     ["a list of floats", vectorFromArray([[1234.5]], new List(new Field("item", new Float64()))), "[1234.5]"],
-    ["a list of 64-bit integers", vectorFromArray([[9007199254740993n]], new List(new Field("item", new Int64()))), '["9007199254740993"]'],
+    [
+      "a list of 64-bit integers",
+      vectorFromArray([[9007199254740993n]], new List(new Field("item", new Int64()))),
+      '["9007199254740993"]',
+    ],
     ["a struct with a float", vectorFromArray([{ amount: 1234.5 }]), '{"amount":1234.5}'],
   ];
 
@@ -228,7 +254,11 @@ describe("CellFormatter locale dates and truncation", () => {
   it("shows a millisecond-unit date as UTC wall-clock time, whatever the zone", () => {
     const vector = vectorFromArray([new Date(Date.UTC(2026, 6, 1, 10, 0, 0))], new DateMillisecond());
 
-    expect(cellOf(MADRID, vector)).toEqual({ text: "1 jul 2026, 10:00:00", kind: "temporal", fullText: "2026-07-01T10:00:00.000Z" });
+    expect(cellOf(MADRID, vector)).toEqual({
+      text: "1 jul 2026, 10:00:00",
+      kind: "temporal",
+      fullText: "2026-07-01T10:00:00.000Z",
+    });
     expect(cellOf(ENGLISH, vector).text).toBe("Jul 1, 2026, 10:00:00 AM");
   });
 
@@ -236,15 +266,27 @@ describe("CellFormatter locale dates and truncation", () => {
     ["seconds", TimeUnit.SECOND, EXACT_INSTANT_SECONDS, "2026-07-01T10:00:00Z"],
     ["milliseconds", TimeUnit.MILLISECOND, EXACT_INSTANT_SECONDS * 1000n, "2026-07-01T10:00:00.000Z"],
     ["microseconds", TimeUnit.MICROSECOND, EXACT_INSTANT_SECONDS * 1_000_000n + 123456n, "2026-07-01T10:00:00.123456Z"],
-    ["nanoseconds", TimeUnit.NANOSECOND, EXACT_INSTANT_SECONDS * 1_000_000_000n + 123456789n, "2026-07-01T10:00:00.123456789Z"],
+    [
+      "nanoseconds",
+      TimeUnit.NANOSECOND,
+      EXACT_INSTANT_SECONDS * 1_000_000_000n + 123456789n,
+      "2026-07-01T10:00:00.123456789Z",
+    ],
   ];
 
-  it.each(zonedUnits)("shows a zoned timestamp in %s in the requested zone and keeps its exact UTC text", (_unit, unit, raw, exact) => {
-    const vector = timestampVector([raw], unit, "UTC");
+  it.each(zonedUnits)(
+    "shows a zoned timestamp in %s in the requested zone and keeps its exact UTC text",
+    (_unit, unit, raw, exact) => {
+      const vector = timestampVector([raw], unit, "UTC");
 
-    expect(cellOf(MADRID, vector)).toEqual({ text: `1 jul 2026, ${MADRID_SUMMER_HOUR}`, kind: "temporal", fullText: exact });
-    expect(cellOf(MADRID_ENGLISH, vector).text).toBe("Jul 1, 2026, 12:00:00 PM");
-  });
+      expect(cellOf(MADRID, vector)).toEqual({
+        text: `1 jul 2026, ${MADRID_SUMMER_HOUR}`,
+        kind: "temporal",
+        fullText: exact,
+      });
+      expect(cellOf(MADRID_ENGLISH, vector).text).toBe("Jul 1, 2026, 12:00:00 PM");
+    },
+  );
 
   it("shows a zoned timestamp in UTC when no zone is requested", () => {
     const vector = timestampVector([EXACT_INSTANT_SECONDS], TimeUnit.SECOND, "Europe/Madrid");
@@ -255,7 +297,11 @@ describe("CellFormatter locale dates and truncation", () => {
   it("keeps a zone-less timestamp where it is, whatever the zone, with no Z", () => {
     const vector = timestampVector([EXACT_INSTANT_SECONDS * 1000n], TimeUnit.MILLISECOND);
 
-    expect(cellOf(MADRID, vector)).toEqual({ text: "1 jul 2026, 10:00:00", kind: "temporal", fullText: "2026-07-01T10:00:00.000" });
+    expect(cellOf(MADRID, vector)).toEqual({
+      text: "1 jul 2026, 10:00:00",
+      kind: "temporal",
+      fullText: "2026-07-01T10:00:00.000",
+    });
     expect(cellOf(MADRID_ENGLISH, vector).text).toBe("Jul 1, 2026, 10:00:00 AM");
   });
 
@@ -325,7 +371,10 @@ describe("CellFormatter locale dates and truncation", () => {
     });
 
     it("decides truncation on the text that is shown, when it is longer than the exact text", () => {
-      const cell = new CellFormatter({ locale: "es-ES", maxLength: 5 }).format(vectorFromArray([1e-7], new Float64()), 0);
+      const cell = new CellFormatter({ locale: "es-ES", maxLength: 5 }).format(
+        vectorFromArray([1e-7], new Float64()),
+        0,
+      );
 
       expect(cell).toMatchObject({ text: "0,000…", isTruncated: true });
       expect(cell.fullText()).toBe("1e-7");
@@ -352,33 +401,45 @@ describe("CellFormatter and the machine's zone (SC-004)", () => {
   const instant = EXACT_INSTANT_SECONDS * 1000n;
   const madrid = { locale: "es-ES", timeZone: "Europe/Madrid" };
 
-  it.each(["UTC", "America/New_York", "Asia/Tokyo"])("shows the same cells when the machine is in %s", (machineZone) => {
-    process.env.TZ = machineZone;
-    const formatter = new CellFormatter(madrid);
-    const textOf = (vector: Vector) => formatter.format(vector, 0).text;
+  it.each(["UTC", "America/New_York", "Asia/Tokyo"])(
+    "shows the same cells when the machine is in %s",
+    (machineZone) => {
+      process.env.TZ = machineZone;
+      const formatter = new CellFormatter(madrid);
+      const textOf = (vector: Vector) => formatter.format(vector, 0).text;
 
-    expect([
-      textOf(timestampVector([instant], TimeUnit.MILLISECOND, "UTC")),
-      textOf(timestampVector([instant], TimeUnit.MILLISECOND)),
-      textOf(vectorFromArray([new Date(Date.UTC(2026, 6, 1))], new DateDay())),
-      textOf(vectorFromArray([new Date(Date.UTC(2026, 6, 1, 10))], new DateMillisecond())),
-    ]).toEqual(["1 jul 2026, 12:00:00", "1 jul 2026, 10:00:00", "1 jul 2026", "1 jul 2026, 10:00:00"]);
-  });
+      expect([
+        textOf(timestampVector([instant], TimeUnit.MILLISECOND, "UTC")),
+        textOf(timestampVector([instant], TimeUnit.MILLISECOND)),
+        textOf(vectorFromArray([new Date(Date.UTC(2026, 6, 1))], new DateDay())),
+        textOf(vectorFromArray([new Date(Date.UTC(2026, 6, 1, 10))], new DateMillisecond())),
+      ]).toEqual(["1 jul 2026, 12:00:00", "1 jul 2026, 10:00:00", "1 jul 2026", "1 jul 2026, 10:00:00"]);
+    },
+  );
 
-  it.each(["UTC", "America/New_York", "Asia/Tokyo"])("shows a zoned timestamp in UTC by default when the machine is in %s", (machineZone) => {
-    process.env.TZ = machineZone;
-    const vector = timestampVector([instant], TimeUnit.MILLISECOND, "Europe/Madrid");
+  it.each(["UTC", "America/New_York", "Asia/Tokyo"])(
+    "shows a zoned timestamp in UTC by default when the machine is in %s",
+    (machineZone) => {
+      process.env.TZ = machineZone;
+      const vector = timestampVector([instant], TimeUnit.MILLISECOND, "Europe/Madrid");
 
-    expect(new CellFormatter({ locale: "es-ES" }).format(vector, 0).text).toBe("1 jul 2026, 10:00:00");
-  });
+      expect(new CellFormatter({ locale: "es-ES" }).format(vector, 0).text).toBe("1 jul 2026, 10:00:00");
+    },
+  );
 });
 
 describe("CellFormatter locale cost", () => {
   afterEach(() => vi.restoreAllMocks());
 
   const rows = 1000;
-  const integers = vectorFromArray(Array.from({ length: rows }, (_, index) => index), new Int32());
-  const floats = vectorFromArray(Array.from({ length: rows }, (_, index) => index + 0.5), new Float64());
+  const integers = vectorFromArray(
+    Array.from({ length: rows }, (_, index) => index),
+    new Int32(),
+  );
+  const floats = vectorFromArray(
+    Array.from({ length: rows }, (_, index) => index + 0.5),
+    new Float64(),
+  );
   const days = vectorFromArray(
     Array.from({ length: rows }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index))),
     new DateDay(),
@@ -433,8 +494,16 @@ describe("CellFormatter locale cost", () => {
   it("builds one more number formatter per decimal scale, and none per cell", () => {
     const { numbers } = spyOnIntl();
     const formatter = new CellFormatter({ locale: "es-ES" });
-    const scaleTwo = decimalVector(Array.from({ length: rows }, (_, index) => BigInt(index)), 10, 2);
-    const scaleFour = decimalVector(Array.from({ length: rows }, (_, index) => BigInt(index)), 10, 4);
+    const scaleTwo = decimalVector(
+      Array.from({ length: rows }, (_, index) => BigInt(index)),
+      10,
+      2,
+    );
+    const scaleFour = decimalVector(
+      Array.from({ length: rows }, (_, index) => BigInt(index)),
+      10,
+      4,
+    );
     const afterConstruction = numbers.mock.calls.length;
 
     formatter.format(scaleTwo, 0);

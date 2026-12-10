@@ -12,8 +12,10 @@ async function restrictedImports(file: string, code: string): Promise<string[]> 
     .map((message) => message.message);
 }
 
-const importOf = (specifier: string, name = "x") => `import { ${name} } from "${specifier}";\nexport const a = ${name};`;
-const typeImportOf = (specifier: string, name = "X") => `import type { ${name} } from "${specifier}";\nexport type A = ${name};`;
+const importOf = (specifier: string, name = "x") =>
+  `import { ${name} } from "${specifier}";\nexport const a = ${name};`;
+const typeImportOf = (specifier: string, name = "X") =>
+  `import type { ${name} } from "${specifier}";\nexport type A = ${name};`;
 
 describe("layer boundaries (constitution IV)", () => {
   it.each([

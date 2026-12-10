@@ -41,7 +41,17 @@ export interface ApiErrorInit {
 }
 
 /** The keys of loom's error detail (`loom.http.asgi.ErrorField`); every other key is a public extra field. */
-const LOOM_DETAIL_KEYS = new Set(["code", "message", "trace_id", "entity", "id", "violations", "committed", "reason", "missing"]);
+const LOOM_DETAIL_KEYS = new Set([
+  "code",
+  "message",
+  "trace_id",
+  "entity",
+  "id",
+  "violations",
+  "committed",
+  "reason",
+  "missing",
+]);
 const RETRYABLE_STATUSES = new Set([429, 503]);
 const NO_RESPONSE = 0;
 

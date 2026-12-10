@@ -1,5 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { Dictionary, Int32, Utf8, makeData, makeVector, vectorFromArray, RecordBatch, Struct, Field, Schema } from "apache-arrow";
+import {
+  Dictionary,
+  Int32,
+  Utf8,
+  makeData,
+  makeVector,
+  vectorFromArray,
+  RecordBatch,
+  Struct,
+  Field,
+  Schema,
+} from "apache-arrow";
 import { ResultBuffer } from "../../../src/arrow";
 import { recordBatchOf } from "../../support/test-vectors";
 
@@ -105,7 +116,10 @@ describe("ResultBuffer", () => {
     const toBatch = (begin: number, end: number) => {
       const child = source.slice(begin, end).data[0];
       if (!child) throw new Error("fixture has no data");
-      return new RecordBatch(schema, makeData({ type: new Struct(schema.fields), length: end - begin, children: [child] }));
+      return new RecordBatch(
+        schema,
+        makeData({ type: new Struct(schema.fields), length: end - begin, children: [child] }),
+      );
     };
     const dictionaryBytes = (source.data[0]?.dictionary?.data ?? []).reduce(
       (total, data) => total + new Set([data.values?.buffer, data.valueOffsets?.buffer].filter(Boolean)).size,

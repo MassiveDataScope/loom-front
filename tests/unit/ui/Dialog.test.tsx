@@ -66,7 +66,8 @@ describe("Dialog", () => {
     render(<Fixture onClose={onClose} />);
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     const dialog = screen.getByRole("dialog", { name: "A dialog" });
-    dialog.getBoundingClientRect = () => ({ top: 100, left: 100, right: 300, bottom: 300, width: 200, height: 200 }) as DOMRect;
+    dialog.getBoundingClientRect = () =>
+      ({ top: 100, left: 100, right: 300, bottom: 300, width: 200, height: 200 }) as DOMRect;
 
     fireEvent.click(screen.getByRole("button", { name: "Inside" }));
     expect(onClose).not.toHaveBeenCalled();
@@ -89,7 +90,13 @@ describe("Dialog", () => {
 
   it("anchors to the bottom-right corner, the mirror of `corner`", () => {
     render(
-      <Dialog open titleId="t2" anchor="corner-end" size={{ width: "35rem", height: "22rem" }} onClose={() => undefined}>
+      <Dialog
+        open
+        titleId="t2"
+        anchor="corner-end"
+        size={{ width: "35rem", height: "22rem" }}
+        onClose={() => undefined}
+      >
         <h2 id="t2">Step peek</h2>
       </Dialog>,
     );

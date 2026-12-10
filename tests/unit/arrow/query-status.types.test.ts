@@ -17,7 +17,9 @@ describe("the minimal query status (FR-003, research R5)", () => {
   it("keeps a product's wider status, typed, in the completed state", () => {
     type Completed = Extract<QueryExecution<ProductStatus>, { kind: "completed" }>;
     expectTypeOf<Completed["status"]["snapshots"]>().toEqualTypeOf<Readonly<Record<string, number>>>();
-    expectTypeOf<ReturnType<ArrowQueryController<ProductStatus>["getState"]>>().toEqualTypeOf<QueryExecution<ProductStatus>>();
+    expectTypeOf<ReturnType<ArrowQueryController<ProductStatus>["getState"]>>().toEqualTypeOf<
+      QueryExecution<ProductStatus>
+    >();
     expectTypeOf<QueryExecution<ProductStatus>>().toExtend<QueryExecution>();
   });
 

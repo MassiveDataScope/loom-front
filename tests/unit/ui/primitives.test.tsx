@@ -19,7 +19,11 @@ describe("Button", () => {
 
   it("does not activate while disabled", () => {
     const onClick = vi.fn();
-    render(<Button disabled onClick={onClick} variant="danger">Cancel</Button>);
+    render(
+      <Button disabled onClick={onClick} variant="danger">
+        Cancel
+      </Button>,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClick).not.toHaveBeenCalled();
   });
@@ -84,7 +88,16 @@ describe("Panel", () => {
 
 describe("StatusBar", () => {
   it("announces changes politely and exposes labelled values", () => {
-    render(<StatusBar label="Query status" tone="success" items={[{ label: "Rows", value: "1,024" }, { label: "State", value: "completed" }]} />);
+    render(
+      <StatusBar
+        label="Query status"
+        tone="success"
+        items={[
+          { label: "Rows", value: "1,024" },
+          { label: "State", value: "completed" },
+        ]}
+      />,
+    );
     const status = screen.getByRole("status", { name: "Query status" });
     expect(status.getAttribute("aria-live")).toBe("polite");
     expect(within(status).getByText("Rows")).toBeTruthy();

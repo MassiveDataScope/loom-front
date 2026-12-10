@@ -10,7 +10,10 @@ const ROOT = join(import.meta.dirname, "..", "..");
 describe("the README locale example", () => {
   it("is exactly the code this test runs", () => {
     const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block = /<!-- readme-locale-example:start -->\s*```ts\n([\s\S]*?)```\s*<!-- readme-locale-example:end -->/.exec(readme)?.[1];
+    const block =
+      /<!-- readme-locale-example:start -->\s*```ts\n([\s\S]*?)```\s*<!-- readme-locale-example:end -->/.exec(
+        readme,
+      )?.[1];
 
     expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-locale-example.ts"), "utf8"));
   });

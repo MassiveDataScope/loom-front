@@ -9,7 +9,9 @@ async function loadAll(page: Page): Promise<void> {
 }
 
 async function settle(page: Page): Promise<void> {
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))),
+  );
 }
 
 async function scrollTo(page: Page, top: number, left: number): Promise<void> {
@@ -25,7 +27,11 @@ test("keeps mounted and formatted cells proportional to the viewport, not to the
   expect(initial).toBeGreaterThan(20);
   expect(initial).toBeLessThan(1200);
 
-  for (const [top, left] of [[1_400_000, 0], [2_799_000, 31_000], [700_000, 15_000]] as const) {
+  for (const [top, left] of [
+    [1_400_000, 0],
+    [2_799_000, 31_000],
+    [700_000, 15_000],
+  ] as const) {
     await page.evaluate(() => (window.__cellCalls = 0));
     await scrollTo(page, top, left);
     const mounted = await cells.count();
@@ -86,7 +92,9 @@ test("never drops keyboard focus while moving across virtualized rows and column
   await page.keyboard.press("Control+Home");
   await settle(page);
   await expect(page.locator(":focus")).toHaveAttribute("aria-colindex", "1");
-  expect(await page.locator(":focus").evaluate((element) => element.parentElement?.getAttribute("aria-rowindex"))).toBe("2");
+  expect(await page.locator(":focus").evaluate((element) => element.parentElement?.getAttribute("aria-rowindex"))).toBe(
+    "2",
+  );
 });
 
 test("says a partial result is partial and opens the exact value of a shortened cell", async ({ page }) => {

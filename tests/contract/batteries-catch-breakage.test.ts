@@ -27,11 +27,15 @@ class BatteryRun {
     // The worker's own VITEST_* variables would make the child believe it runs inside this run.
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("VITEST")));
     try {
-      spawnSync(process.execPath, [VITEST, "run", "--config", BREAKAGE_CONFIG, "--reporter=json", `--outputFile=${report}`], {
-        cwd: ROOT,
-        env,
-        encoding: "utf8",
-      });
+      spawnSync(
+        process.execPath,
+        [VITEST, "run", "--config", BREAKAGE_CONFIG, "--reporter=json", `--outputFile=${report}`],
+        {
+          cwd: ROOT,
+          env,
+          encoding: "utf8",
+        },
+      );
       const parsed = JSON.parse(readFileSync(report, "utf8")) as { testResults: { assertionResults: CaseResult[] }[] };
       return new BatteryRun(parsed.testResults.flatMap((file) => file.assertionResults));
     } finally {

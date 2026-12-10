@@ -15,7 +15,11 @@ export interface PanelProps {
 export function Panel({ title, actions, children, className, isFlush = false }: PanelProps) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} data-flush={isFlush || undefined} className={classNames(styles.panel, className)}>
+    <section
+      aria-labelledby={headingId}
+      data-flush={isFlush || undefined}
+      className={classNames(styles.panel, className)}
+    >
       <header className={styles.header}>
         <h2 id={headingId} className={styles.title}>
           {title}

@@ -121,7 +121,9 @@ export class ScriptedBatchStream {
  * cancellation, and it can hold starts and streams so that a test decides when each step happens. `TStatus` is the
  * product's own status, when its transport returns a wider one.
  */
-export class ScriptedArrowQueryTransport<TStatus extends QueryStatus = QueryStatus> implements ArrowQueryTransport<TStatus> {
+export class ScriptedArrowQueryTransport<
+  TStatus extends QueryStatus = QueryStatus,
+> implements ArrowQueryTransport<TStatus> {
   readonly streams: ScriptedBatchStream[] = [];
   readonly cancels: string[] = [];
   private readonly heldStarts: HeldStart[] = [];
@@ -133,7 +135,8 @@ export class ScriptedArrowQueryTransport<TStatus extends QueryStatus = QueryStat
 
   async start(sql: string, { signal, maxRows }: QueryStartOptions): Promise<StartedQuery> {
     if (signal.aborted) throw new DOMException(ABORTED, "AbortError");
-    if (!this.isServed(sql, maxRows)) throw new ScriptedRefusalError(`the scenario does not serve ${JSON.stringify({ sql, maxRows })}`);
+    if (!this.isServed(sql, maxRows))
+      throw new ScriptedRefusalError(`the scenario does not serve ${JSON.stringify({ sql, maxRows })}`);
     if (this.options.holdStarts) await this.hold(signal);
     const stream = new ScriptedBatchStream(signal);
     this.streams.push(stream);
@@ -166,7 +169,8 @@ export class ScriptedArrowQueryTransport<TStatus extends QueryStatus = QueryStat
 
   private refuseUnknown(queryId: string): void {
     const served = this.scenario.queryId;
-    if (served !== undefined && queryId !== served) throw new ScriptedRefusalError(`the scenario has no query ${queryId}`);
+    if (served !== undefined && queryId !== served)
+      throw new ScriptedRefusalError(`the scenario has no query ${queryId}`);
   }
 
   private isServed(sql: string, maxRows: number | undefined): boolean {

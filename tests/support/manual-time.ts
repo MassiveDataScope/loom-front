@@ -48,7 +48,9 @@ export class ManualTime {
   }
 
   private nextDueBy(target: number): PendingCall | undefined {
-    return this.pendingCalls.filter((call) => call.dueAt <= target).sort((first, second) => first.dueAt - second.dueAt)[0];
+    return this.pendingCalls
+      .filter((call) => call.dueAt <= target)
+      .sort((first, second) => first.dueAt - second.dueAt)[0];
   }
 
   private fire(call: PendingCall): void {

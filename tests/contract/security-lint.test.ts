@@ -23,10 +23,10 @@ async function securityFindings(file: string, code: string): Promise<string[]> {
 
 describe("security lint (constitution V)", () => {
   it.each([
-    ["src/core/x.ts", 'export const run = (code: string) => eval(code);'],
+    ["src/core/x.ts", "export const run = (code: string) => eval(code);"],
     ["src/core/x.ts", 'export const later = () => setTimeout("alert(1)", 0);'],
     ["src/core/x.ts", 'export const make = () => new Function("return 1");'],
-    ["src/ui/X.tsx", 'export const X = (html: string) => <div dangerouslySetInnerHTML={{ __html: html }} />;'],
+    ["src/ui/X.tsx", "export const X = (html: string) => <div dangerouslySetInnerHTML={{ __html: html }} />;"],
     ["src/http/x.ts", 'export const keep = (token: string) => localStorage.setItem("t", token);'],
     ["src/http/x.ts", 'export const keep = (token: string) => sessionStorage.setItem("t", token);'],
     ["src/http/x.ts", 'export const keep = (token: string) => window.localStorage.setItem("t", token);'],

@@ -24,7 +24,12 @@ export class ArrowStreamLimitError extends ApiError {
 /** The stream ended without its end-of-stream marker; an `ApiError` with code `stream_incomplete`. */
 export class ArrowStreamTruncatedError extends ApiError {
   constructor() {
-    super({ status: 0, code: "stream_incomplete", message: "Arrow IPC stream ended without an end-of-stream marker", isRetryable: false });
+    super({
+      status: 0,
+      code: "stream_incomplete",
+      message: "Arrow IPC stream ended without an end-of-stream marker",
+      isRetryable: false,
+    });
     this.name = "ArrowStreamTruncatedError";
   }
 }
@@ -68,7 +73,10 @@ export class ArrowStreamReader {
     return new ArrowStreamReader(reader.schema, ArrowStreamReader.batchesOf(reader, signal));
   }
 
-  private static async *batchesOf(reader: RecordBatchReader, signal: AbortSignal | undefined): AsyncGenerator<RecordBatch> {
+  private static async *batchesOf(
+    reader: RecordBatchReader,
+    signal: AbortSignal | undefined,
+  ): AsyncGenerator<RecordBatch> {
     try {
       for await (const batch of reader) {
         if (signal?.aborted) throw ArrowStreamReader.abortError();

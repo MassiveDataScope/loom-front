@@ -55,7 +55,9 @@ export interface Paths {
     post: {
       parameters: { query?: never; header?: never; path?: never; cookie?: never };
       requestBody: { content: { "application/json": { sql: string } } };
-      responses: { 200: { headers: Record<string, unknown>; content: { "application/vnd.apache.arrow.stream": unknown } } };
+      responses: {
+        200: { headers: Record<string, unknown>; content: { "application/vnd.apache.arrow.stream": unknown } };
+      };
     };
     get?: never;
     put?: never;

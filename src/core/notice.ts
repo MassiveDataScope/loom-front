@@ -48,7 +48,8 @@ export class Notice {
    */
   static fromInit(init: NoticeInit, id: string, defaultDurationMs: number): Notice {
     if (init.title.trim() === "") throw new RangeError("A notice needs a title.");
-    if (!NOTICE_TONES.includes(init.tone)) throw new RangeError(`A notice's tone must be one of ${NOTICE_TONES.join(", ")}.`);
+    if (!NOTICE_TONES.includes(init.tone))
+      throw new RangeError(`A notice's tone must be one of ${NOTICE_TONES.join(", ")}.`);
     const durationMs = Notice.readableDurationMs(init.durationMs ?? defaultDurationMs);
     const detail = init.detail?.trim() === "" ? undefined : init.detail;
     const action = init.action && Object.freeze({ label: init.action.label, onSelect: init.action.onSelect });
@@ -60,7 +61,8 @@ export class Notice {
    * @throws RangeError when the duration is not a finite number.
    */
   static readableDurationMs(durationMs: number): number {
-    if (!Number.isFinite(durationMs)) throw new RangeError("A notice's duration must be a finite number of milliseconds.");
+    if (!Number.isFinite(durationMs))
+      throw new RangeError("A notice's duration must be a finite number of milliseconds.");
     return Math.max(durationMs, MIN_NOTICE_DURATION_MS);
   }
 

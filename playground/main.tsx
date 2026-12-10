@@ -99,7 +99,11 @@ function Playground() {
               { label: "orders", value: "v4" },
             ]}
           />
-          <StatusBar label="Truncated status" tone="warning" items={[{ label: "State", value: "truncated at 100,000 rows" }]} />
+          <StatusBar
+            label="Truncated status"
+            tone="warning"
+            items={[{ label: "State", value: "truncated at 100,000 rows" }]}
+          />
           <StatusBar label="Failed status" tone="danger" items={[{ label: "State", value: "failed" }]} />
           <Progress label="Running query" />
         </div>

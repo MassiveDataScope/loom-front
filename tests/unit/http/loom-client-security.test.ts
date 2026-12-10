@@ -12,31 +12,33 @@ describe("LoomClient security (architecture §4.5, FR-023 to FR-026)", () => {
 
     it("never sends a request to a URL disguised with userinfo (the Fetch standard refuses to build it)", async () => {
       const { client, sent } = new RecordingClient({ tokenSource, csrf: { source: csrfSource } });
-      await expect(client.api.POST("/tables", { baseUrl: "http://api.test@evil.example", body: { name: "x" } })).rejects.toThrow(
-        TypeError,
-      );
+      await expect(
+        client.api.POST("/tables", { baseUrl: "http://api.test@evil.example", body: { name: "x" } }),
+      ).rejects.toThrow(TypeError);
       expect(sent()).toEqual([]);
     });
 
-    it.each([
-      "http://evil.example",
-      "http://api.test.evil.example",
-      "http://api.test:8080",
-      "https://api.test",
-    ])("sends no credential nor CSRF token to %s", async (otherBaseUrl) => {
-      const { client, sent } = new RecordingClient({ tokenSource, csrf: { source: csrfSource } });
-      await client.api.POST("/tables", { baseUrl: otherBaseUrl, body: { name: "x" } });
+    it.each(["http://evil.example", "http://api.test.evil.example", "http://api.test:8080", "https://api.test"])(
+      "sends no credential nor CSRF token to %s",
+      async (otherBaseUrl) => {
+        const { client, sent } = new RecordingClient({ tokenSource, csrf: { source: csrfSource } });
+        await client.api.POST("/tables", { baseUrl: otherBaseUrl, body: { name: "x" } });
 
-      const request = sent()[0];
-      expect(request?.headers.get("authorization")).toBeNull();
-      expect(request?.headers.get("x-csrf-token")).toBeNull();
-    });
+        const request = sent()[0];
+        expect(request?.headers.get("authorization")).toBeNull();
+        expect(request?.headers.get("x-csrf-token")).toBeNull();
+      },
+    );
 
     it("never puts the token in a URL", async () => {
       const { client, sent } = new RecordingClient({ tokenSource });
       await client.api.GET("/tables");
       await client.api.POST("/tables", { body: { name: "x" } });
-      expect(sent().map((request) => request.url).join(" ")).not.toContain(TOKEN);
+      expect(
+        sent()
+          .map((request) => request.url)
+          .join(" "),
+      ).not.toContain(TOKEN);
     });
   });
 
@@ -54,7 +56,9 @@ describe("LoomClient security (architecture §4.5, FR-023 to FR-026)", () => {
     });
 
     it("turns a refused redirect into a network ApiError that does not carry the token", async () => {
-      const { client } = new RecordingClient({ tokenSource }, () => Promise.reject(new TypeError("fetch failed: unexpected redirect")));
+      const { client } = new RecordingClient({ tokenSource }, () =>
+        Promise.reject(new TypeError("fetch failed: unexpected redirect")),
+      );
       const failure = await client.api.GET("/tables").catch((error: unknown) => error);
 
       expect(failure).toBeInstanceOf(ApiError);
@@ -130,9 +134,16 @@ describe("LoomClient security (architecture §4.5, FR-023 to FR-026)", () => {
       const { client } = new RecordingClient({ tokenSource, csrf: { source: csrfSource } }, () =>
         Response.json({ detail: { code: "refused", message: "Refused", trace_id: "t-1" } }, { status }),
       );
-      const failure = (await client.api.POST("/tables", { body: { name: "x" } }).catch((error: unknown) => error)) as ApiError;
+      const failure = (await client.api
+        .POST("/tables", { body: { name: "x" } })
+        .catch((error: unknown) => error)) as ApiError;
 
-      const exposed = [failure.message, JSON.stringify(failure.fields), String(failure.cause ?? ""), JSON.stringify(failure)].join(" ");
+      const exposed = [
+        failure.message,
+        JSON.stringify(failure.fields),
+        String(failure.cause ?? ""),
+        JSON.stringify(failure),
+      ].join(" ");
       expect(exposed).not.toContain(TOKEN);
       expect(exposed).not.toContain(CSRF);
     });

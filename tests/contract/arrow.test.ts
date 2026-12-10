@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { tableFromArrays, tableToIPC, type RecordBatch } from "apache-arrow";
-import { ArrowStreamLimitError, ArrowStreamReader, ArrowStreamTruncatedError, type ArrowStreamReaderOptions } from "../../src/arrow";
+import {
+  ArrowStreamLimitError,
+  ArrowStreamReader,
+  ArrowStreamTruncatedError,
+  type ArrowStreamReaderOptions,
+} from "../../src/arrow";
 import { mulberry32 } from "../support/test-vectors";
 
 function responseFromChunks(bytes: Uint8Array, chunkSize: number): Response {
@@ -39,7 +44,7 @@ function responseFromParts(parts: Uint8Array[]): Response {
 function randomParts(bytes: Uint8Array, seed: number): Uint8Array[] {
   const random = mulberry32(seed);
   const parts: Uint8Array[] = [];
-  for (let offset = 0; offset < bytes.length; ) {
+  for (let offset = 0; offset < bytes.length;) {
     const size = 1 + Math.floor(random() * 97);
     parts.push(bytes.slice(offset, offset + size));
     offset += size;
@@ -114,7 +119,9 @@ describe("ArrowStreamReader", () => {
       },
     });
 
-    await expect(collect(new Response(stream), { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    await expect(collect(new Response(stream), { signal: controller.signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
     expect(pulls).toBe(1);
   });
 

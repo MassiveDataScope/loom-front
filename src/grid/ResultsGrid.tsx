@@ -80,7 +80,15 @@ function clamp(value: number, min: number, max: number): number {
  * mounted. It never sorts or filters, because the rows may be a partial result
  * and any local order would pass for a global one.
  */
-export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu, onCopyCell, labels: labelOverrides, isFramed = true }: ResultsGridProps) {
+export function ResultsGrid({
+  ref,
+  buffer,
+  status: hostStatus,
+  renderHeaderMenu,
+  onCopyCell,
+  labels: labelOverrides,
+  isFramed = true,
+}: ResultsGridProps) {
   const labels = { ...DEFAULT_GRID_LABELS, ...labelOverrides };
   const snapshot = useSyncExternalStore(buffer.subscribe, buffer.getSnapshot, buffer.getSnapshot);
   const status = ShownStatus.from(hostStatus, snapshot.completeness);
@@ -88,7 +96,10 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
   const fields = useMemo(() => schema?.fields ?? [], [schema]);
   const columnCount = fields.length;
   const rowCount = snapshot.rowCount;
-  const columnsOfSchema = useMemo(() => fields.map((field) => new Column(field.name, ColumnType.parse(String(field.type)))), [fields]);
+  const columnsOfSchema = useMemo(
+    () => fields.map((field) => new Column(field.name, ColumnType.parse(String(field.type)))),
+    [fields],
+  );
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [widths, setWidths] = useState<Record<number, number>>({});
@@ -155,14 +166,11 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
     setFocusRequest((current) => current + 1);
   }
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      revealColumn(index) {
-        if (Number.isInteger(index) && index >= 0 && index < columnCount) moveTo(HEADER_ROW, index);
-      },
-    }),
-  );
+  useImperativeHandle(ref, () => ({
+    revealColumn(index) {
+      if (Number.isInteger(index) && index >= 0 && index < columnCount) moveTo(HEADER_ROW, index);
+    },
+  }));
 
   function resize(column: number, delta: number): void {
     setWidths((current) => withWidth(current, column, (current[column] ?? DEFAULT_COLUMN_WIDTH) + delta));
@@ -210,7 +218,8 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
 
   function startPointerResize(column: number, startX: number): void {
     const startWidth = widthOf(column);
-    const onMove = (event: PointerEvent) => setWidths((current) => withWidth(current, column, startWidth + event.clientX - startX));
+    const onMove = (event: PointerEvent) =>
+      setWidths((current) => withWidth(current, column, startWidth + event.clientX - startX));
     const stop = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", stop);
@@ -236,7 +245,8 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
   // The frozen column tracks the horizontal scroll offset itself: position: sticky would need
   // inset-block-start unset to avoid fighting the row's own top:0 cells (see ResultsGrid.module.css).
   const frozenColumnX = (columns.scrollOffset ?? 0) + GUTTER_WIDTH;
-  const columnX = (item: { index: number; start: number }) => (item.index === FROZEN_COLUMN ? frozenColumnX : item.start);
+  const columnX = (item: { index: number; start: number }) =>
+    item.index === FROZEN_COLUMN ? frozenColumnX : item.start;
   // With no data rows the header is the only place the tab stop can live.
   const tabStopRow = rowCount === 0 ? HEADER_ROW : focused.row;
   const isTabStop = (row: number, column: number) => row === tabStopRow && column === focused.column;
@@ -256,7 +266,12 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
         onKeyDown={onKeyDown}
       >
         <div className={styles.canvas} style={{ blockSize: rows.getTotalSize(), inlineSize: columns.getTotalSize() }}>
-          <div role="row" aria-rowindex={1} className={styles.headerRow} style={{ blockSize: HEADER_HEIGHT, inlineSize: columns.getTotalSize() }}>
+          <div
+            role="row"
+            aria-rowindex={1}
+            className={styles.headerRow}
+            style={{ blockSize: HEADER_HEIGHT, inlineSize: columns.getTotalSize() }}
+          >
             <div aria-hidden="true" className={styles.gutter} style={{ inlineSize: GUTTER_WIDTH }} />
             {visibleColumns.map((item) => {
               const field = fields[item.index];
@@ -305,7 +320,11 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
               aria-rowindex={rowItem.index + 2}
               data-active={focused.row === rowItem.index}
               className={styles.row}
-              style={{ blockSize: rowItem.size, inlineSize: columns.getTotalSize(), transform: `translateY(${rowItem.start}px)` }}
+              style={{
+                blockSize: rowItem.size,
+                inlineSize: columns.getTotalSize(),
+                transform: `translateY(${rowItem.start}px)`,
+              }}
             >
               <div aria-hidden="true" className={styles.gutter} style={{ inlineSize: GUTTER_WIDTH }}>
                 {rowItem.index + 1}
@@ -328,7 +347,9 @@ export function ResultsGrid({ ref, buffer, status: hostStatus, renderHeaderMenu,
                     className={styles.cell}
                     style={{ inlineSize: columnItem.size, transform: `translateX(${columnX(columnItem)}px)` }}
                     onFocus={() => setFocus({ row: rowItem.index, column: columnItem.index })}
-                    onDoubleClick={() => setDetail({ row: rowItem.index, column: columnItem.index, text: cell.fullText() })}
+                    onDoubleClick={() =>
+                      setDetail({ row: rowItem.index, column: columnItem.index, text: cell.fullText() })
+                    }
                   >
                     {isEmpty ? '""' : cell.text}
                   </div>

@@ -83,7 +83,8 @@ export class NoticeCenter {
       return () => clearTimeout(timer);
     },
   }: NoticeCenterOptions = {}) {
-    if (!Number.isInteger(maxVisible) || maxVisible < 1) throw new RangeError("A notice centre shows a whole number of notices, one at least.");
+    if (!Number.isInteger(maxVisible) || maxVisible < 1)
+      throw new RangeError("A notice centre shows a whole number of notices, one at least.");
     this.maxVisible = maxVisible;
     this.defaultDurationMs = Notice.readableDurationMs(defaultDurationMs);
     this.now = now;
@@ -114,7 +115,10 @@ export class NoticeCenter {
     const { visible } = this.current;
     const isOnShow = visible.some((shown) => shown.notice.id === notice.id);
     const isWaiting = this.waiting.some((waiting) => waiting.id === notice.id);
-    if (isOnShow) this.show(visible.map((shown) => (shown.notice.id === notice.id ? { notice, revision: shown.revision + 1 } : shown)));
+    if (isOnShow)
+      this.show(
+        visible.map((shown) => (shown.notice.id === notice.id ? { notice, revision: shown.revision + 1 } : shown)),
+      );
     else if (isWaiting) this.waiting = this.waiting.map((waiting) => (waiting.id === notice.id ? notice : waiting));
     else this.show(visible, [...this.waiting, notice]);
     return notice.id;
@@ -124,7 +128,10 @@ export class NoticeCenter {
   dismiss(id: string): void {
     const { visible } = this.current;
     const kept = visible.filter((shown) => shown.notice.id !== id);
-    this.show(kept.length < visible.length ? kept : visible, this.waiting.filter((waiting) => waiting.id !== id));
+    this.show(
+      kept.length < visible.length ? kept : visible,
+      this.waiting.filter((waiting) => waiting.id !== id),
+    );
   }
 
   /** Takes every notice away, those waiting too. */
@@ -189,7 +196,10 @@ export class NoticeCenter {
 
   private nextCountedId(): number {
     let count = this.issuedIds + 1;
-    const queuedIds = new Set([...this.current.visible.map((shown) => shown.notice.id), ...this.waiting.map((waiting) => waiting.id)]);
+    const queuedIds = new Set([
+      ...this.current.visible.map((shown) => shown.notice.id),
+      ...this.waiting.map((waiting) => waiting.id),
+    ]);
     while (queuedIds.has(`notice-${count}`)) count += 1;
     return count;
   }
@@ -209,7 +219,9 @@ export class NoticeCenter {
     const visible = [...kept, ...promoted];
     this.change(() => {
       const expiring = visible.filter((shown) => shown.notice.isAutoExpiring);
-      this.timeLeftMs = new Map(expiring.map((shown) => [shown, this.timeLeftMs.get(shown) ?? shown.notice.durationMs]));
+      this.timeLeftMs = new Map(
+        expiring.map((shown) => [shown, this.timeLeftMs.get(shown) ?? shown.notice.durationMs]),
+      );
       this.publish({ visible: Object.freeze(visible.map((shown) => Object.freeze(shown))) });
     });
   }

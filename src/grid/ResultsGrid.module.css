@@ -25,7 +25,8 @@
 .wrapper[data-framed="false"] > .scroll {
   margin: 0;
   border: 0;
-  border-radius: 0 0 calc(var(--nt-radius-md) - var(--nt-border-width)) calc(var(--nt-radius-md) - var(--nt-border-width));
+  border-radius: 0 0 calc(var(--nt-radius-md) - var(--nt-border-width))
+    calc(var(--nt-radius-md) - var(--nt-border-width));
 }
 
 /* Without the sheet's frame around it, a status notice keeps its own inset from the container's edges. */
@@ -82,7 +83,11 @@
 
 .row .gutter {
   background:
-    repeating-linear-gradient(to bottom, var(--nt-color-rule) 0 var(--nt-border-width), transparent var(--nt-border-width) var(--nt-space-1)),
+    repeating-linear-gradient(
+      to bottom,
+      var(--nt-color-rule) 0 var(--nt-border-width),
+      transparent var(--nt-border-width) var(--nt-space-1)
+    ),
     var(--nt-color-surface-sunken);
 }
 
@@ -132,7 +137,13 @@
  */
 .cell {
   --nt-cell-bg: var(--nt-color-bg);
-  background: repeating-linear-gradient(to bottom, var(--nt-color-rule) 0 var(--nt-border-width), transparent var(--nt-border-width) var(--nt-space-1)), var(--nt-cell-bg);
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      var(--nt-color-rule) 0 var(--nt-border-width),
+      transparent var(--nt-border-width) var(--nt-space-1)
+    ),
+    var(--nt-cell-bg);
   font-family: var(--nt-font-family-mono);
   font-size: var(--nt-font-size-sm);
 }

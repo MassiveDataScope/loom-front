@@ -11,7 +11,10 @@ const failedWith = (code: ClientErrorCode): QueryExecution => ({
 
 describe("ShownStatus", () => {
   it("lets the buffer override the host: out of budget, or not the whole answer", () => {
-    expect(ShownStatus.from({ kind: "complete", message: "m" }, "over_budget")).toMatchObject({ kind: "over_budget", message: "m" });
+    expect(ShownStatus.from({ kind: "complete", message: "m" }, "over_budget")).toMatchObject({
+      kind: "over_budget",
+      message: "m",
+    });
     expect(ShownStatus.from({ kind: "complete" }, "incomplete").kind).toBe("incomplete");
     expect(ShownStatus.from({ kind: "failed" }, "incomplete").kind).toBe("failed");
     expect(ShownStatus.from({ kind: "complete" }, "complete").kind).toBe("complete");
@@ -38,7 +41,8 @@ describe("ShownStatus", () => {
   });
 
   it("reads a notice only for the kinds that say the rows are not the whole answer", () => {
-    for (const kind of GRID_NOTICE_KINDS) expect(ShownStatus.from({ kind }, "complete").noticeText(DEFAULT_GRID_LABELS)).not.toBeNull();
+    for (const kind of GRID_NOTICE_KINDS)
+      expect(ShownStatus.from({ kind }, "complete").noticeText(DEFAULT_GRID_LABELS)).not.toBeNull();
     for (const kind of ["idle", "running", "complete"] as const) {
       expect(ShownStatus.from({ kind }, "complete").noticeText(DEFAULT_GRID_LABELS)).toBeNull();
     }

@@ -60,7 +60,11 @@ describe("ResultsGrid", () => {
   });
 
   it("right-aligns magnitudes but not identifiers, which nobody compares by size", () => {
-    const batch = recordBatchOf({ order_id: Int32Array.of(7), amount: Float64Array.of(1.5), note: ["", "x"].slice(0, 1) });
+    const batch = recordBatchOf({
+      order_id: Int32Array.of(7),
+      amount: Float64Array.of(1.5),
+      note: ["", "x"].slice(0, 1),
+    });
     const buffer = new ResultBuffer();
     buffer.open(batch.schema);
     buffer.push(batch);
@@ -169,7 +173,9 @@ describe("ResultsGrid", () => {
       buffer.push(narrow);
     });
 
-    const stops = [...screen.getAllByRole("gridcell"), ...screen.getAllByRole("columnheader")].filter((cell) => cell.tabIndex === 0);
+    const stops = [...screen.getAllByRole("gridcell"), ...screen.getAllByRole("columnheader")].filter(
+      (cell) => cell.tabIndex === 0,
+    );
     expect(stops).toHaveLength(1);
     expect(() => fireEvent.keyDown(stops[0] as HTMLElement, { key: "Enter" })).not.toThrow();
     expect(() => fireEvent.keyDown(stops[0] as HTMLElement, { key: "c", ctrlKey: true })).not.toThrow();

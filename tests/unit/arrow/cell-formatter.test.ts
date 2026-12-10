@@ -29,9 +29,7 @@ describe("CellFormatter", () => {
       kind: "number",
       isTruncated: false,
     });
-    expect(formatCell(vectorFromArray([18446744073709551615n], new Uint64()), 0).text).toBe(
-      "18446744073709551615",
-    );
+    expect(formatCell(vectorFromArray([18446744073709551615n], new Uint64()), 0).text).toBe("18446744073709551615");
   });
 
   it("renders decimals from their unscaled integer without floating point", () => {
@@ -67,9 +65,7 @@ describe("CellFormatter", () => {
   });
 
   it("renders timestamps before the epoch without corrupting the fraction", () => {
-    expect(formatCell(timestampVector([-1n], TimeUnit.MICROSECOND, "UTC"), 0).text).toBe(
-      "1969-12-31T23:59:59.999999Z",
-    );
+    expect(formatCell(timestampVector([-1n], TimeUnit.MICROSECOND, "UTC"), 0).text).toBe("1969-12-31T23:59:59.999999Z");
   });
 
   it("reads exact timestamps from sliced vectors", () => {

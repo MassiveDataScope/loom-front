@@ -21,7 +21,7 @@ describe("a panel", () => {
   });
 
   it("can hold its content edge to edge, so a framed sheet inside it does not draw a second frame", () => {
-    expect(css.rule('.panel[data-flush] > .body')).toMatch(/padding:\s*0/);
+    expect(css.rule(".panel[data-flush] > .body")).toMatch(/padding:\s*0/);
   });
 });
 
@@ -40,7 +40,9 @@ describe("the results grid", () => {
   });
 
   it("keeps a status notice off the edges when it has no frame to sit in", () => {
-    expect(css.rule('.wrapper[data-framed="false"] > .notice')).toMatch(/margin:\s*var\(--nt-space-3\) var\(--nt-space-3\) var\(--nt-space-2\)/);
+    expect(css.rule('.wrapper[data-framed="false"] > .notice')).toMatch(
+      /margin:\s*var\(--nt-space-3\) var\(--nt-space-3\) var\(--nt-space-2\)/,
+    );
   });
 });
 
@@ -49,7 +51,9 @@ describe("the notice region on a phone", () => {
   const tokens = CssModule.read("src/ui/tokens.css").text;
 
   it("keeps clear of the screen's safe areas, and of its edges by the usual space where there are none", () => {
-    expect(tokens).toMatch(/--nt-notice-inset-block:\s*max\(var\(--nt-space-4\),\s*env\(safe-area-inset-bottom, 0px\)\);/);
+    expect(tokens).toMatch(
+      /--nt-notice-inset-block:\s*max\(var\(--nt-space-4\),\s*env\(safe-area-inset-bottom, 0px\)\);/,
+    );
     expect(tokens).toMatch(
       /--nt-notice-inset-inline:\s*max\(var\(--nt-space-4\),\s*env\(safe-area-inset-left, 0px\),\s*env\(safe-area-inset-right, 0px\)\);/,
     );
@@ -58,15 +62,21 @@ describe("the notice region on a phone", () => {
   });
 
   it("never draws a notice wider than the room between the two side insets", () => {
-    expect(tokens).toMatch(/--nt-notice-width:\s*min\(22\.5rem,\s*calc\(100vw - 2 \* var\(--nt-notice-inset-inline\)\)\);/);
+    expect(tokens).toMatch(
+      /--nt-notice-width:\s*min\(22\.5rem,\s*calc\(100vw - 2 \* var\(--nt-notice-inset-inline\)\)\);/,
+    );
   });
 
   it("gives the close button and the action a touch target of 44 px, only where the pointer is coarse", () => {
     const coarse = /@media \(pointer: coarse\)\s*\{([\s\S]*?\})\s*\}/.exec(css.text)?.[1] ?? "";
 
     expect(tokens).toMatch(/--nt-size-touch:\s*2\.75rem;/);
-    expect(coarse).toMatch(/\.item \.close\s*\{[^}]*inline-size:\s*var\(--nt-size-touch\)[^}]*min-block-size:\s*var\(--nt-size-touch\)/);
-    expect(coarse).toMatch(/\.item \.action\s*\{[^}]*min-inline-size:\s*var\(--nt-size-touch\)[^}]*min-block-size:\s*var\(--nt-size-touch\)/);
+    expect(coarse).toMatch(
+      /\.item \.close\s*\{[^}]*inline-size:\s*var\(--nt-size-touch\)[^}]*min-block-size:\s*var\(--nt-size-touch\)/,
+    );
+    expect(coarse).toMatch(
+      /\.item \.action\s*\{[^}]*min-inline-size:\s*var\(--nt-size-touch\)[^}]*min-block-size:\s*var\(--nt-size-touch\)/,
+    );
     expect(css.rule(".item .close")).toMatch(/inline-size:\s*var\(--nt-size-control\)/);
   });
 });

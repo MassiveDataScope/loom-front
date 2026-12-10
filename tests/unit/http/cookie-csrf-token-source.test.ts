@@ -51,9 +51,12 @@ describe("CookieCsrfTokenSource", () => {
     expect(new CookieCsrfTokenSource().loadCsrfToken()).toBeNull();
   });
 
-  it.each(["loom-csrf", "__Secure-loom-csrf", "__host-loom-csrf", "__Host-"])("refuses the unprotected name %j", (name) => {
-    expect(() => new CookieCsrfTokenSource(name)).toThrow(TypeError);
-  });
+  it.each(["loom-csrf", "__Secure-loom-csrf", "__host-loom-csrf", "__Host-"])(
+    "refuses the unprotected name %j",
+    (name) => {
+      expect(() => new CookieCsrfTokenSource(name)).toThrow(TypeError);
+    },
+  );
 
   it("defaults to the __Host- prefixed name", () => {
     expect(new CookieCsrfTokenSource().cookieName).toBe(NAME);

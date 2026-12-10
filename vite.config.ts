@@ -8,10 +8,7 @@ const LAYERS = ["core", "http", "arrow", "react", "ui", "grid", "testing", "test
 const SOURCE = resolve(import.meta.dirname, "src");
 const OUTPUT = resolve(import.meta.dirname, "dist");
 
-const EXTERNAL_PACKAGES = [
-  ...Object.keys(packageJson.dependencies),
-  ...Object.keys(packageJson.peerDependencies),
-];
+const EXTERNAL_PACKAGES = [...Object.keys(packageJson.dependencies), ...Object.keys(packageJson.peerDependencies)];
 
 /** Tokens ship as their own file so a consumer can override them before or after the components' styles. */
 const copyTokens: Plugin = {

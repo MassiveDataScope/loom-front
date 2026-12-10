@@ -5,7 +5,6 @@ import { SourceTree } from "../../support/source-tree";
 
 const SRC = join(import.meta.dirname, "..", "..", "..", "src");
 
-
 describe("design tokens", () => {
   const tokens = readFileSync(join(SRC, "ui", "tokens.css"), "utf8");
 
@@ -61,7 +60,10 @@ describe("design tokens", () => {
     for (const groundName of grounds) {
       const ground = lightDark(groundName);
       for (const theme of themes) {
-        expect(contrastRatio(colour[theme], ground[theme]), `${foreground} on ${groundName}, ${theme}`).toBeGreaterThanOrEqual(minimum);
+        expect(
+          contrastRatio(colour[theme], ground[theme]),
+          `${foreground} on ${groundName}, ${theme}`,
+        ).toBeGreaterThanOrEqual(minimum);
       }
     }
   };
@@ -112,11 +114,15 @@ describe("design tokens", () => {
     expectContrast("--nt-color-on-danger", ["--nt-color-danger", "--nt-color-danger-hover"], 4.5);
   });
 
-  it.each(["--nt-color-danger"])("keeps %s at least 30 degrees of hue away from the accent, so an error never reads as a link", (name) => {
-    const accent = lightDark("--nt-color-accent");
-    const colour = lightDark(name);
-    for (const theme of themes) expect(hueDistance(colour[theme], accent[theme]), `${name}, ${theme}`).toBeGreaterThanOrEqual(30);
-  });
+  it.each(["--nt-color-danger"])(
+    "keeps %s at least 30 degrees of hue away from the accent, so an error never reads as a link",
+    (name) => {
+      const accent = lightDark("--nt-color-accent");
+      const colour = lightDark(name);
+      for (const theme of themes)
+        expect(hueDistance(colour[theme], accent[theme]), `${name}, ${theme}`).toBeGreaterThanOrEqual(30);
+    },
+  );
 
   it.each(["--nt-color-accent", "--nt-color-danger"])(
     "keeps every data-type family at least 25 degrees of hue away from %s, so a type never reads as an action or a failure",
@@ -124,7 +130,8 @@ describe("design tokens", () => {
       const other = lightDark(name);
       for (const family of TYPE_FAMILIES) {
         const colour = lightDark(`--nt-color-type-${family}`);
-        for (const theme of themes) expect(hueDistance(colour[theme], other[theme]), `${family}, ${theme}`).toBeGreaterThanOrEqual(25);
+        for (const theme of themes)
+          expect(hueDistance(colour[theme], other[theme]), `${family}, ${theme}`).toBeGreaterThanOrEqual(25);
       }
     },
   );
@@ -137,9 +144,12 @@ describe("design tokens", () => {
     expectContrast("--nt-color-border-strong", ["--nt-color-bg", "--nt-color-surface", "--nt-color-surface-sunken"], 3);
   });
 
-  it.each(TYPE_FAMILIES)("keeps the %s type glyph readable (>= 4.5:1) on its badge surface and on the page background", (family) => {
-    expectContrast(`--nt-color-type-${family}`, [`--nt-color-type-${family}-surface`, "--nt-color-bg"], 4.5);
-  });
+  it.each(TYPE_FAMILIES)(
+    "keeps the %s type glyph readable (>= 4.5:1) on its badge surface and on the page background",
+    (family) => {
+      expectContrast(`--nt-color-type-${family}`, [`--nt-color-type-${family}-surface`, "--nt-color-bg"], 4.5);
+    },
+  );
 
   it("ships no web font: both families are system stacks a product may prepend its own face to", () => {
     const families = [...tokens.matchAll(/--nt-font-family(?:-mono)?:\s*([^;]+);/g)].map((match) => match[1] ?? "");
@@ -149,7 +159,9 @@ describe("design tokens", () => {
   });
 
   it("has no type size below 11px", () => {
-    const sizes = [...tokens.matchAll(/--nt-font-size-[a-z0-9-]+:\s*([\d.]+)(rem|px)/g)].map((match) => Number(match[1]) * (match[2] === "rem" ? 16 : 1));
+    const sizes = [...tokens.matchAll(/--nt-font-size-[a-z0-9-]+:\s*([\d.]+)(rem|px)/g)].map(
+      (match) => Number(match[1]) * (match[2] === "rem" ? 16 : 1),
+    );
     expect(sizes.length).toBeGreaterThan(4);
     expect(sizes.filter((size) => size < 11)).toEqual([]);
   });
@@ -175,9 +187,9 @@ describe("neutral tokens", () => {
   const chrome = tokens.slice(tokens.indexOf("── Surfaces"), tokens.indexOf("── Accent"));
   /** Tinted on purpose: a selected row and the soft accent fill must read as selection and accent. */
   const TINTED = new Set(["selection", "accent-surface"]);
-  const chromeGreys = [...chrome.matchAll(/--nt-color-([a-z-]+):\s*light-dark\(#([0-9a-f]{6}),\s*#([0-9a-f]{6})\)/g)].filter(
-    (match) => !TINTED.has(match[1] ?? ""),
-  );
+  const chromeGreys = [
+    ...chrome.matchAll(/--nt-color-([a-z-]+):\s*light-dark\(#([0-9a-f]{6}),\s*#([0-9a-f]{6})\)/g),
+  ].filter((match) => !TINTED.has(match[1] ?? ""));
 
   it("finds every chrome colour of the surfaces, text and border sections", () => {
     expect(chromeGreys.map((match) => match[1])).toEqual(
