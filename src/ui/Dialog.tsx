@@ -63,7 +63,11 @@ export function Dialog({ open, titleId, anchor = "center", size, className, chil
     const onClick = (event: MouseEvent) => {
       if (event.target !== dialog) return;
       const box = dialog.getBoundingClientRect();
-      const isInside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      const isInside =
+        event.clientX >= box.left &&
+        event.clientX <= box.right &&
+        event.clientY >= box.top &&
+        event.clientY <= box.bottom;
       if (!isInside) onCloseRef.current();
     };
     dialog.addEventListener("cancel", onCancel);

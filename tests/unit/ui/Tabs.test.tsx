@@ -63,7 +63,13 @@ describe("Tabs", () => {
 
   it("draws a tab's mark before its label, out of its accessible name", () => {
     render(
-      <Tabs idPrefix="attempts" label="Attempts" tabs={[{ id: "a1", label: "Attempt 1 · Failed", mark: <b>×</b> }]} selected="a1" onSelect={() => undefined} />,
+      <Tabs
+        idPrefix="attempts"
+        label="Attempts"
+        tabs={[{ id: "a1", label: "Attempt 1 · Failed", mark: <b>×</b> }]}
+        selected="a1"
+        onSelect={() => undefined}
+      />,
     );
     const tab = screen.getByRole("tab", { name: "Attempt 1 · Failed" });
     expect(tab.textContent).toBe("×Attempt 1 · Failed");
@@ -75,16 +81,34 @@ describe("two tab lists on one page (reuse review)", () => {
   it("keep their ids apart, so each panel is labelled by its own tab", () => {
     render(
       <>
-        <Tabs idPrefix="left" label="Left" tabs={[{ id: "data", label: "Data" }]} selected="data" onSelect={() => undefined} />
-        <TabPanel idPrefix="left" tab="data">left</TabPanel>
-        <Tabs idPrefix="right" label="Right" tabs={[{ id: "data", label: "Data" }]} selected="data" onSelect={() => undefined} />
-        <TabPanel idPrefix="right" tab="data">right</TabPanel>
+        <Tabs
+          idPrefix="left"
+          label="Left"
+          tabs={[{ id: "data", label: "Data" }]}
+          selected="data"
+          onSelect={() => undefined}
+        />
+        <TabPanel idPrefix="left" tab="data">
+          left
+        </TabPanel>
+        <Tabs
+          idPrefix="right"
+          label="Right"
+          tabs={[{ id: "data", label: "Data" }]}
+          selected="data"
+          onSelect={() => undefined}
+        />
+        <TabPanel idPrefix="right" tab="data">
+          right
+        </TabPanel>
       </>,
     );
     const ids = [...document.querySelectorAll("[id]")].map((element) => element.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const panel of screen.getAllByRole("tabpanel")) {
-      expect(document.getElementById(panel.getAttribute("aria-labelledby") ?? "")?.getAttribute("aria-controls")).toBe(panel.id);
+      expect(document.getElementById(panel.getAttribute("aria-labelledby") ?? "")?.getAttribute("aria-controls")).toBe(
+        panel.id,
+      );
     }
   });
 });

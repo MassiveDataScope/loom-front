@@ -4,7 +4,11 @@ import { MIN_NOTICE_DURATION_MS, NOTICE_TONES, Notice, type NoticeInit } from ".
 describe("Notice.fromInit", () => {
   it("copies the tone, the title, the detail and the action, under the id it is given", () => {
     const action = { label: "Open", onSelect: vi.fn() };
-    const notice = Notice.fromInit({ tone: "success", title: "Export ready", detail: "42 rows", action }, "notice-7", 6000);
+    const notice = Notice.fromInit(
+      { tone: "success", title: "Export ready", detail: "42 rows", action },
+      "notice-7",
+      6000,
+    );
 
     expect(notice).toMatchObject({ id: "notice-7", tone: "success", title: "Export ready", detail: "42 rows", action });
   });

@@ -81,7 +81,16 @@ export function NoticeRegion({ center, labels: labelOverrides, hotkey = "F8", mo
 
   if (regionOwner !== claimant) return null;
   const labels = { ...DEFAULT_NOTICE_LABELS, ...labelOverrides };
-  return <NoticeLandmark center={center} holder={claimant} visible={visible} labels={labels} hotkey={hotkey} modalDetector={modalDetector} />;
+  return (
+    <NoticeLandmark
+      center={center}
+      holder={claimant}
+      visible={visible}
+      labels={labels}
+      hotkey={hotkey}
+      modalDetector={modalDetector}
+    />
+  );
 }
 
 interface NoticeLandmarkProps {
@@ -129,7 +138,8 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
 
   useEffect(() => {
     const focusLatest = (event: globalThis.KeyboardEvent) => {
-      const isHotkeyAlone = event.key === hotkey && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+      const isHotkeyAlone =
+        event.key === hotkey && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
       const latest = list.current?.lastElementChild;
       // Under a modal dialog the notices are inert: taking the key would leave the person nowhere.
       if (!isHotkeyAlone || isModalOpen || !(latest instanceof HTMLElement)) return;
@@ -226,7 +236,13 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
       <LiveAnnouncer visible={drawn} labels={labels} />
       <ol ref={list} className={styles.list}>
         {drawn.map(({ notice }) => (
-          <NoticeItem key={notice.id} notice={notice} labels={labels} onRemovedWithFocus={keepLostFocus} onDismiss={() => center.dismiss(notice.id)} />
+          <NoticeItem
+            key={notice.id}
+            notice={notice}
+            labels={labels}
+            onRemovedWithFocus={keepLostFocus}
+            onDismiss={() => center.dismiss(notice.id)}
+          />
         ))}
       </ol>
     </section>
@@ -261,7 +277,11 @@ function useModalDialogOpen(modalDetector: (() => boolean) | undefined): boolean
     observer.observe(document.body, { subtree: true, childList: true, attributeFilter: ["open"] });
     return () => observer.disconnect();
   }, []);
-  return useSyncExternalStore(subscribe, modalDetector ?? (() => document.querySelector("dialog:modal") !== null), () => false);
+  return useSyncExternalStore(
+    subscribe,
+    modalDetector ?? (() => document.querySelector("dialog:modal") !== null),
+    () => false,
+  );
 }
 
 interface LiveAnnouncerProps {

@@ -255,9 +255,12 @@ describe("NoticeCenter", () => {
     expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["The product's own", "Counted"]);
   });
 
-  it.each([Number.NaN, Number.POSITIVE_INFINITY])("refuses to be built with the default duration %s", (defaultDurationMs) => {
-    expect(() => new NoticeCenter({ defaultDurationMs })).toThrow(RangeError);
-  });
+  it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+    "refuses to be built with the default duration %s",
+    (defaultDurationMs) => {
+      expect(() => new NoticeCenter({ defaultDurationMs })).toThrow(RangeError);
+    },
+  );
 
   it("raises a default duration below the minimum reading time", () => {
     const center = new NoticeCenter({ defaultDurationMs: 100 });
@@ -382,7 +385,10 @@ describe("NoticeCenter", () => {
     it.each([
       ["a warning", { tone: "warning", title: "Disk almost full" }],
       ["an error", { tone: "error", title: "Export failed" }],
-      ["a notice with an action", { tone: "info", title: "Export ready", action: { label: "Open", onSelect: () => undefined } }],
+      [
+        "a notice with an action",
+        { tone: "info", title: "Export ready", action: { label: "Open", onSelect: () => undefined } },
+      ],
     ] as const)("never schedules %s to expire", (_kind, init) => {
       const time = new ManualTime();
       const center = new NoticeCenter(time);
@@ -658,7 +664,11 @@ describe("NoticeCenter", () => {
 
       for (let count = 1; count <= 20; count += 1) center.notify({ tone: "error", title: `Notice ${count}` });
 
-      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["Notice 1", "Notice 2", "Notice 3"]);
+      expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual([
+        "Notice 1",
+        "Notice 2",
+        "Notice 3",
+      ]);
     });
 
     it("shows as many notices as the product allows", () => {
@@ -670,9 +680,12 @@ describe("NoticeCenter", () => {
       expect(center.getSnapshot().visible.map((shown) => shown.notice.title)).toEqual(["First"]);
     });
 
-    it.each([0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY])("refuses to be built to show %s notices", (maxVisible) => {
-      expect(() => new NoticeCenter({ maxVisible })).toThrow(RangeError);
-    });
+    it.each([0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY])(
+      "refuses to be built to show %s notices",
+      (maxVisible) => {
+        expect(() => new NoticeCenter({ maxVisible })).toThrow(RangeError);
+      },
+    );
 
     it("keeps the snapshot and tells nobody when a notice only joins those waiting", () => {
       const center = new NoticeCenter({ maxVisible: 1 });
@@ -761,7 +774,9 @@ describe("NoticeCenter", () => {
       expect(center.getSnapshot()).toBe(before);
       center.dismiss(first);
 
-      expect(center.getSnapshot().visible.map((shown) => [shown.notice.title, shown.revision])).toEqual([["Export ready", 1]]);
+      expect(center.getSnapshot().visible.map((shown) => [shown.notice.title, shown.revision])).toEqual([
+        ["Export ready", 1],
+      ]);
     });
 
     it("never counts an id that is waiting", () => {

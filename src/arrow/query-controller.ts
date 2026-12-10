@@ -100,7 +100,12 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
     if (this.isDestroyed) return this.generation;
     if (this.current) this.abandon(this.current);
     this.sink.reset();
-    const run: Run = { generation: ++this.generation, abort: new AbortController(), isCancelRequested: false, phase: "starting" };
+    const run: Run = {
+      generation: ++this.generation,
+      abort: new AbortController(),
+      isCancelRequested: false,
+      phase: "starting",
+    };
     this.current = run;
     this.setState({ kind: "starting", generation: run.generation });
     void this.execute(run, sql, options?.maxRows);
@@ -158,7 +163,10 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
     }
     const queryId = started.queryId;
     if (queryId === null) {
-      return this.fail(run, ApiError.fromClientFailure("missing_query_id", "The server did not expose the query identifier"));
+      return this.fail(
+        run,
+        ApiError.fromClientFailure("missing_query_id", "The server did not expose the query identifier"),
+      );
     }
     run.queryId = queryId;
     if (run.isCancelRequested) {
@@ -185,7 +193,10 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
         if (this.isStopped(run)) return this.finishStopped(run);
         if (this.sink.push(batch) === "over_budget") {
           this.cancelRemotely(started.queryId);
-          return this.fail(run, ApiError.fromClientFailure("over_budget", "The result exceeds the memory budget of this view"));
+          return this.fail(
+            run,
+            ApiError.fromClientFailure("over_budget", "The result exceeds the memory budget of this view"),
+          );
         }
       }
     } catch (error) {
@@ -222,7 +233,9 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
 
   /** Closes the batches of a stream nobody will read, so its download stops. */
   private async release(started: StartedQuery): Promise<void> {
-    await started.batches[Symbol.asyncIterator]().return?.()?.catch(() => undefined);
+    await started.batches[Symbol.asyncIterator]()
+      .return?.()
+      ?.catch(() => undefined);
   }
 
   private setState(next: QueryExecution<TStatus>): void {

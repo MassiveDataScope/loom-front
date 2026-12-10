@@ -108,7 +108,10 @@ export class LoomClient<Paths extends object> {
    */
   static #serializedPath(pathname: string, params: Record<string, unknown>): string {
     if (!Object.values(params).every((value) => LoomClient.#isPlainParameter(value))) {
-      throw ApiError.fromClientFailure("invalid_path_parameter", "A path parameter must be a string, a number or a boolean");
+      throw ApiError.fromClientFailure(
+        "invalid_path_parameter",
+        "A path parameter must be a string, a number or a boolean",
+      );
     }
     const serialized = defaultPathSerializer(pathname, params);
     if (serialized.split(SEGMENT_SEPARATOR).some((segment) => DOT_SEGMENT.test(segment.replace(ENCODED_DOT, ".")))) {

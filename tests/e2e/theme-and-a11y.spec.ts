@@ -27,6 +27,10 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByRole("gridcell").first().focus();
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(" | ")}`)).toEqual([]);
+    expect(
+      results.violations.map(
+        (violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(" | ")}`,
+      ),
+    ).toEqual([]);
   });
 }

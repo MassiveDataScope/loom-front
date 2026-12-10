@@ -1,4 +1,13 @@
-import { Decimal, Timestamp, makeData, makeVector, tableFromArrays, type RecordBatch, type TimeUnit, type Vector } from "apache-arrow";
+import {
+  Decimal,
+  Timestamp,
+  makeData,
+  makeVector,
+  tableFromArrays,
+  type RecordBatch,
+  type TimeUnit,
+  type Vector,
+} from "apache-arrow";
 
 function decimalWords(unscaled: bigint): Uint32Array {
   let rest = BigInt.asUintN(128, unscaled);

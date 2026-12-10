@@ -42,17 +42,17 @@ Requirements:
 
 Each layer is a subpath export. Code that only speaks JSON installs neither Arrow nor React.
 
-| Subpath | Provides | Requires |
-|---|---|---|
-| `core` | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices)) | nothing |
-| `http` | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource` | `openapi-fetch` (installed as a dependency) |
-| `arrow` | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController` | `apache-arrow` ^18.1 |
-| `react` | `useQuerySession` | `react` ^19 |
-| `ui` | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference` | `react` ^19 |
-| `grid` | `ResultsGrid`, a virtualized table over a `ResultBuffer` | `react` ^19, `@tanstack/react-virtual` ^3.14 |
-| `testing` | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters)) | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport` |
-| `testing/vitest` | Contract suites for those ports, run from Vitest | `vitest` ^4, `apache-arrow` ^18.1 |
-| `tokens.css`, `styles.css` | Neutral design tokens and the component styles | — |
+| Subpath                    | Provides                                                                                                                                                                                           | Requires                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices)) | nothing                                                |
+| `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                       | `openapi-fetch` (installed as a dependency)            |
+| `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                    | `apache-arrow` ^18.1                                   |
+| `react`                    | `useQuerySession`                                                                                                                                                                                  | `react` ^19                                            |
+| `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`                                                  | `react` ^19                                            |
+| `grid`                     | `ResultsGrid`, a virtualized table over a `ResultBuffer`                                                                                                                                           | `react` ^19, `@tanstack/react-virtual` ^3.14           |
+| `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                    | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport` |
+| `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                   | `vitest` ^4, `apache-arrow` ^18.1                      |
+| `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                     | —                                                      |
 
 The library ships no product vocabulary. `Icon` draws the SVG path it receives in `path`; each product keeps its
 own icons and components.
@@ -65,6 +65,7 @@ own icons and components.
 an `ApiError` carrying the message, the per-field violations and the `trace_id` of loom's error body.
 
 <!-- readme-example:start -->
+
 ```tsx
 import { useState } from "react";
 import { ApiError } from "@massivedatascope/loom-front/core";
@@ -94,6 +95,7 @@ export function CreateTable() {
   );
 }
 ```
+
 <!-- readme-example:end -->
 
 This block is the very file that `tests/docs/readme-example.test.tsx` runs against a mocked API answering with a
@@ -150,6 +152,7 @@ A notice tells the user that something has finished or failed, without taking fo
 which events to announce and with what text: the library ships no notice text and never raises notices on its own.
 
 <!-- readme-notices-example:start -->
+
 ```tsx
 import { NoticeCenter } from "@massivedatascope/loom-front/core";
 import { Button, NoticeRegion } from "@massivedatascope/loom-front/ui";
@@ -165,6 +168,7 @@ export function App() {
   );
 }
 ```
+
 <!-- readme-notices-example:end -->
 
 This block is `tests/docs/readme-notices-example.tsx`, which `tests/docs/readme-notices-example.test.tsx` mounts
@@ -207,7 +211,9 @@ change from language to language:
     close: t("notices.close"),
     tones: { info: t("tone.info"), success: t("tone.success"), warning: t("tone.warning"), error: t("tone.error") },
     announce: (tone, title, detail) =>
-      detail === undefined ? t("notices.announce", { tone, title }) : t("notices.announceWithDetail", { tone, title, detail }),
+      detail === undefined
+        ? t("notices.announce", { tone, title })
+        : t("notices.announceWithDetail", { tone, title, detail }),
   }}
 />
 ```
@@ -219,6 +225,7 @@ product creates the `CellFormatter` with its `locale` (a BCP 47 tag) and, option
 and hands it to the `ResultBuffer`:
 
 <!-- readme-locale-example:start -->
+
 ```ts
 import { CellFormatter, ResultBuffer } from "@massivedatascope/loom-front/arrow";
 
@@ -227,6 +234,7 @@ const timeZone = "Europe/Madrid";
 
 export const buffer = new ResultBuffer({ formatter: new CellFormatter({ locale, timeZone }) });
 ```
+
 <!-- readme-locale-example:end -->
 
 This block is `tests/docs/readme-locale-example.ts`, which `tests/docs/readme-locale-example.test.ts` runs and
@@ -256,16 +264,17 @@ Each port a consumer implements has a contract suite in `@massivedatascope/loom-
 rules the library's own adapters and doubles pass, packaged as a function you call from a Vitest test with a factory
 for your adapter. The in-memory doubles live in `@massivedatascope/loom-front/testing`, which does not need Vitest.
 
-| Port | Contract suite | In-memory double |
-|---|---|---|
-| `TokenSource` (bearer mode) | `describeTokenSourceContract(name, (token) => source)` | `MemoryTokenSource` |
-| `CsrfTokenSource` | `describeCsrfTokenSourceContract(name, (token) => source)` | `MemoryCsrfTokenSource` |
-| `PreferenceStore` | `describePreferenceStoreContract(name, () => store)` | `MemoryPreferenceStore` |
-| `ArrowQueryTransport` | `describeArrowQueryTransportContract(name, (scenario) => transport)` | `ScriptedArrowQueryTransport` |
+| Port                        | Contract suite                                                       | In-memory double              |
+| --------------------------- | -------------------------------------------------------------------- | ----------------------------- |
+| `TokenSource` (bearer mode) | `describeTokenSourceContract(name, (token) => source)`               | `MemoryTokenSource`           |
+| `CsrfTokenSource`           | `describeCsrfTokenSourceContract(name, (token) => source)`           | `MemoryCsrfTokenSource`       |
+| `PreferenceStore`           | `describePreferenceStoreContract(name, () => store)`                 | `MemoryPreferenceStore`       |
+| `ArrowQueryTransport`       | `describeArrowQueryTransportContract(name, (scenario) => transport)` | `ScriptedArrowQueryTransport` |
 
 A custom `PreferenceStore` over `sessionStorage`, checked by its contract suite:
 
 <!-- readme-testing-example:start -->
+
 ```ts
 import { beforeEach } from "vitest";
 import { describePreferenceStoreContract } from "@massivedatascope/loom-front/testing/vitest";
@@ -275,6 +284,7 @@ beforeEach(() => sessionStorage.clear());
 
 describePreferenceStoreContract("SessionStoragePreferenceStore", () => new SessionStoragePreferenceStore());
 ```
+
 <!-- readme-testing-example:end -->
 
 This block is `tests/docs/readme-testing-example.test.ts`, which runs with the rest of the tests.
@@ -379,16 +389,16 @@ IndexedDB and Cache Storage, browser storage outside `ui/preference-store.ts`, a
 
 ### Traceability
 
-| Control | ISO/IEC 27001:2022 Annex A | OWASP / IETF |
-|---|---|---|
-| BFF or PKCE, never the implicit flow | 8.5 | RFC 9700; OAuth 2.0 for Browser-Based Apps |
-| Token in memory only, sent only to its origin, never in the URL, no redirects | 8.5, 8.24 | ASVS (tokens, web front end); Session Management Cheat Sheet |
-| Rejection of non-primitive or `.`/`..` path parameters, of a `baseUrl` with a query or credentials, and of malformed tokens | 8.9, 8.26, 8.28 | ASVS (input validation); OWASP Top 10 A01, A05 |
-| CSRF: signed double-submit cookie in BFF mode; none needed in bearer mode | 8.26, 8.28 | CSRF Prevention Cheat Sheet (signed double-submit, Fetch Metadata) |
-| Errors without secrets; bounded error bodies | 8.28 | ASVS (error handling, resources) |
-| No dynamic HTML or JavaScript; CSP-compatible | 8.26, 8.28 | ASVS (web front end); Content Security Policy Cheat Sheet |
-| Dependency audit, lockfile, actions pinned by SHA | 8.25, 8.28 | ASVS (configuration and dependencies) |
-| Security review before release | 8.25, 8.29 | — |
+| Control                                                                                                                     | ISO/IEC 27001:2022 Annex A | OWASP / IETF                                                       |
+| --------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------ |
+| BFF or PKCE, never the implicit flow                                                                                        | 8.5                        | RFC 9700; OAuth 2.0 for Browser-Based Apps                         |
+| Token in memory only, sent only to its origin, never in the URL, no redirects                                               | 8.5, 8.24                  | ASVS (tokens, web front end); Session Management Cheat Sheet       |
+| Rejection of non-primitive or `.`/`..` path parameters, of a `baseUrl` with a query or credentials, and of malformed tokens | 8.9, 8.26, 8.28            | ASVS (input validation); OWASP Top 10 A01, A05                     |
+| CSRF: signed double-submit cookie in BFF mode; none needed in bearer mode                                                   | 8.26, 8.28                 | CSRF Prevention Cheat Sheet (signed double-submit, Fetch Metadata) |
+| Errors without secrets; bounded error bodies                                                                                | 8.28                       | ASVS (error handling, resources)                                   |
+| No dynamic HTML or JavaScript; CSP-compatible                                                                               | 8.26, 8.28                 | ASVS (web front end); Content Security Policy Cheat Sheet          |
+| Dependency audit, lockfile, actions pinned by SHA                                                                           | 8.25, 8.28                 | ASVS (configuration and dependencies)                              |
+| Security review before release                                                                                              | 8.25, 8.29                 | —                                                                  |
 
 ## Contributing
 

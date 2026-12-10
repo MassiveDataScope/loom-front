@@ -17,7 +17,7 @@ npx playwright install chromium webkit   # once, for the end-to-end tests
 Every pull request must pass the same checks as CI:
 
 ```sh
-npm run lint && npm run typecheck && npm test   # unit, contract and architecture tests
+npm run format:check && npm run lint && npm run typecheck && npm test   # unit, contract and architecture tests
 npm run build && npm run test:dist              # the package exactly as it is published
 npm run test:e2e                                # the playground in Playwright with axe: desktop, plus notices on two mobile viewports
 ```
@@ -28,11 +28,11 @@ npm run test:e2e                                # the playground in Playwright w
 
 `npm ci` installs the hooks with [husky](https://typicode.github.io/husky/):
 
-| Hook | Runs | Why |
-|---|---|---|
-| `pre-commit` | ESLint, with `--fix`, on the staged files only ([lint-staged](https://github.com/lint-staged/lint-staged)) | catches lint errors in seconds |
-| `commit-msg` | [commitlint](https://commitlint.js.org/) with the Conventional Commits rules | release-please reads every message |
-| `pre-push` | `npm run typecheck && npm test` | what CI runs first, before it reaches CI |
+| Hook         | Runs                                                                                                                                           | Why                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `pre-commit` | ESLint with `--fix` and [Prettier](https://prettier.io/), on the staged files only ([lint-staged](https://github.com/lint-staged/lint-staged)) | catches lint and format errors in seconds |
+| `commit-msg` | [commitlint](https://commitlint.js.org/) with the Conventional Commits rules                                                                   | release-please reads every message        |
+| `pre-push`   | `npm run typecheck && npm test`                                                                                                                | what CI runs first, before it reaches CI  |
 
 CI checks the commit messages of every pull request again, so `--no-verify` only delays the failure.
 

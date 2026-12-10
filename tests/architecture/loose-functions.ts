@@ -4,11 +4,7 @@ import ts from "typescript";
 import { SourceTree } from "../support/source-tree";
 
 /** Constitution III: the only reasons a function may live outside an owner. */
-export const LOOSE_FUNCTION_MOTIVES = [
-  "pure",
-  "framework",
-  "composition",
-] as const;
+export const LOOSE_FUNCTION_MOTIVES = ["pure", "framework", "composition"] as const;
 export type LooseFunctionMotive = (typeof LOOSE_FUNCTION_MOTIVES)[number];
 
 export interface AllowedLooseFunction {
@@ -341,23 +337,13 @@ export interface ModuleFunction {
 /** The scanned trees: the library, its tests and the playground. */
 const SCANNED_ROOTS = ["src", "tests", "playground"] as const;
 /** Where a component or a hook may live without an entry: React's own layers, test fixtures and the playground. */
-const FRAMEWORK_SCOPES = [
-  "src/react/",
-  "src/ui/",
-  "src/grid/",
-  "tests/",
-  "playground/",
-] as const;
+const FRAMEWORK_SCOPES = ["src/react/", "src/ui/", "src/grid/", "tests/", "playground/"] as const;
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const HOOK_NAME = /^use[A-Z][A-Za-z0-9]*$/;
 const HOOK_CALL = /^use([A-Z]|$)/;
 const SOURCE_FILE = /\.tsx?$/;
 
-type FunctionNode =
-  | ts.FunctionDeclaration
-  | ts.ArrowFunction
-  | ts.FunctionExpression
-  | ts.MethodDeclaration;
+type FunctionNode = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression | ts.MethodDeclaration;
 
 /** Reads every module-level function with the TypeScript parser, and what framework role each one plays. */
 export class ModuleFunctionScanner {
@@ -366,12 +352,8 @@ export class ModuleFunctionScanner {
   /** Every module-level function under `src/`, `tests/` and `playground/`. */
   scan(): ModuleFunction[] {
     return SCANNED_ROOTS.flatMap((tree) =>
-      new SourceTree(join(this.root, tree)).files((name) =>
-        this.isSourceFile(name),
-      ),
-    ).flatMap((path) =>
-      this.functionsIn(this.repositoryPath(path), readFileSync(path, "utf8")),
-    );
+      new SourceTree(join(this.root, tree)).files((name) => this.isSourceFile(name)),
+    ).flatMap((path) => this.functionsIn(this.repositoryPath(path), readFileSync(path, "utf8")));
   }
 
   /**
@@ -380,78 +362,46 @@ export class ModuleFunctionScanner {
    * default export, in one file.
    */
   functionsIn(file: string, text: string): ModuleFunction[] {
-    const source = ts.createSourceFile(
-      file,
-      text,
-      ts.ScriptTarget.ES2022,
-      true,
-    );
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
     return source.statements.flatMap((statement) =>
-      this.functionsOf(statement).map(([name, node]) =>
-        this.moduleFunction(file, name, node),
-      ),
+      this.functionsOf(statement).map(([name, node]) => this.moduleFunction(file, name, node)),
     );
   }
 
-  private moduleFunction(
-    file: string,
-    name: string,
-    node: FunctionNode,
-  ): ModuleFunction {
+  private moduleFunction(file: string, name: string, node: FunctionNode): ModuleFunction {
     const role = this.roleOf(name, node);
     return role ? { file, name, role } : { file, name };
   }
 
   private roleOf(name: string, node: FunctionNode): FrameworkRole | undefined {
-    if (
-      COMPONENT_NAME.test(name) &&
-      this.contains(node, (child) => this.isJsx(child))
-    )
-      return "component";
-    if (
-      HOOK_NAME.test(name) &&
-      this.contains(node, (child) => this.isHookCall(child))
-    )
-      return "hook";
+    if (COMPONENT_NAME.test(name) && this.contains(node, (child) => this.isJsx(child))) return "component";
+    if (HOOK_NAME.test(name) && this.contains(node, (child) => this.isHookCall(child))) return "hook";
     return undefined;
   }
 
   private functionsOf(statement: ts.Statement): Array<[string, FunctionNode]> {
-    if (ts.isFunctionDeclaration(statement))
-      return [[statement.name?.text ?? "default", statement]];
+    if (ts.isFunctionDeclaration(statement)) return [[statement.name?.text ?? "default", statement]];
     if (ts.isExportAssignment(statement)) {
       const expression = this.unwrapped(statement.expression);
       return this.isFunction(expression) ? [["default", expression]] : [];
     }
     if (!ts.isVariableStatement(statement)) return [];
     return statement.declarationList.declarations.flatMap((declaration) =>
-      declaration.initializer
-        ? this.functionsInValue(
-            declaration.name.getText(),
-            declaration.initializer,
-          )
-        : [],
+      declaration.initializer ? this.functionsInValue(declaration.name.getText(), declaration.initializer) : [],
     );
   }
 
   /** A function value, or the functions an object literal holds, named `object.key` (`object.inner.key` nested). */
-  private functionsInValue(
-    name: string,
-    value: ts.Expression,
-  ): Array<[string, FunctionNode]> {
+  private functionsInValue(name: string, value: ts.Expression): Array<[string, FunctionNode]> {
     const expression = this.unwrapped(value);
     if (this.isFunction(expression)) return [[name, expression]];
     if (!ts.isObjectLiteralExpression(expression)) return [];
-    return expression.properties.flatMap(
-      (property): Array<[string, FunctionNode]> => {
-        if (!property.name) return [];
-        const key = `${name}.${property.name.getText()}`;
-        if (ts.isMethodDeclaration(property)) return [[key, property]];
-        return ts.isPropertyAssignment(property)
-          ? this.functionsInValue(key, property.initializer)
-          : [];
-      },
-    );
+    return expression.properties.flatMap((property): Array<[string, FunctionNode]> => {
+      if (!property.name) return [];
+      const key = `${name}.${property.name.getText()}`;
+      if (ts.isMethodDeclaration(property)) return [[key, property]];
+      return ts.isPropertyAssignment(property) ? this.functionsInValue(key, property.initializer) : [];
+    });
   }
 
   /** The expression under `as`, `satisfies` and parentheses, which do not change what it is. */
@@ -466,43 +416,23 @@ export class ModuleFunctionScanner {
     return expression;
   }
 
-  private isFunction(
-    node: ts.Expression,
-  ): node is ts.ArrowFunction | ts.FunctionExpression {
+  private isFunction(node: ts.Expression): node is ts.ArrowFunction | ts.FunctionExpression {
     return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
   }
 
   private isJsx(node: ts.Node): boolean {
-    return (
-      ts.isJsxElement(node) ||
-      ts.isJsxSelfClosingElement(node) ||
-      ts.isJsxFragment(node)
-    );
+    return ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node);
   }
 
   private isHookCall(node: ts.Node): boolean {
     if (!ts.isCallExpression(node)) return false;
     const callee = node.expression;
-    const name = ts.isPropertyAccessExpression(callee)
-      ? callee.name.text
-      : ts.isIdentifier(callee)
-        ? callee.text
-        : "";
+    const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isIdentifier(callee) ? callee.text : "";
     return HOOK_CALL.test(name);
   }
 
-  private contains(
-    node: ts.Node,
-    matches: (child: ts.Node) => boolean,
-  ): boolean {
-    return (
-      matches(node) ||
-      (ts.forEachChild(
-        node,
-        (child) => this.contains(child, matches) || undefined,
-      ) ??
-        false)
-    );
+  private contains(node: ts.Node, matches: (child: ts.Node) => boolean): boolean {
+    return matches(node) || (ts.forEachChild(node, (child) => this.contains(child, matches) || undefined) ?? false);
   }
 
   private isSourceFile(name: string): boolean {
@@ -520,33 +450,21 @@ export class LooseFunctionRule {
 
   /** The functions that neither play a framework role in a framework scope nor are registered with a motive. */
   violationsIn(functions: readonly ModuleFunction[]): ModuleFunction[] {
-    return functions.filter(
-      (found) => !this.isFrameworkFunction(found) && !this.isRegistered(found),
-    );
+    return functions.filter((found) => !this.isFrameworkFunction(found) && !this.isRegistered(found));
   }
 
   /** Registered entries whose function no longer exists, so the list cannot rot. */
-  staleEntriesFor(
-    functions: readonly ModuleFunction[],
-  ): AllowedLooseFunction[] {
+  staleEntriesFor(functions: readonly ModuleFunction[]): AllowedLooseFunction[] {
     return this.allowed.filter(
-      (entry) =>
-        !functions.some(
-          (found) => found.file === entry.file && found.name === entry.name,
-        ),
+      (entry) => !functions.some((found) => found.file === entry.file && found.name === entry.name),
     );
   }
 
   private isFrameworkFunction(found: ModuleFunction): boolean {
-    return (
-      found.role !== undefined &&
-      FRAMEWORK_SCOPES.some((scope) => found.file.startsWith(scope))
-    );
+    return found.role !== undefined && FRAMEWORK_SCOPES.some((scope) => found.file.startsWith(scope));
   }
 
   private isRegistered(found: ModuleFunction): boolean {
-    return this.allowed.some(
-      (entry) => entry.file === found.file && entry.name === found.name,
-    );
+    return this.allowed.some((entry) => entry.file === found.file && entry.name === found.name);
   }
 }

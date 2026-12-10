@@ -65,7 +65,8 @@
   /* ── Elevation: only floating things cast shadows ─────────────────────── */
   --nt-shadow-raised: 0 1px 2px light-dark(rgba(20, 20, 20, 0.08), rgba(0, 0, 0, 0.5));
   --nt-shadow-overlay:
-    0 8px 24px light-dark(rgba(20, 20, 20, 0.14), rgba(0, 0, 0, 0.6)), 0 0 0 1px light-dark(rgba(20, 20, 20, 0.06), rgba(255, 255, 255, 0.06));
+    0 8px 24px light-dark(rgba(20, 20, 20, 0.14), rgba(0, 0, 0, 0.6)),
+    0 0 0 1px light-dark(rgba(20, 20, 20, 0.06), rgba(255, 255, 255, 0.06));
 
   /* ── Motion ───────────────────────────────────────────────────────────── */
   --nt-motion-fast: 120ms; /* hover, press, reveal */
@@ -88,7 +89,10 @@
   --nt-color-text-muted: light-dark(#525252, #acacac); /* secondary */
   --nt-color-text-subtle: light-dark(#666666, #979797); /* tertiary: types, counters, prefixes */
   --nt-color-null: light-dark(#666666, #979797);
-  --nt-color-rule: light-dark(rgba(24, 24, 24, 0.05), rgba(234, 234, 234, 0.05)); /* ruled-paper hairline, decorative, no contrast requirement */
+  --nt-color-rule: light-dark(
+    rgba(24, 24, 24, 0.05),
+    rgba(234, 234, 234, 0.05)
+  ); /* ruled-paper hairline, decorative, no contrast requirement */
 
   /* ── Borders ──────────────────────────────────────────────────────────── */
   --nt-color-border-subtle: light-dark(#e8e8e8, #252525); /* grid row lines (decorative) */
@@ -119,7 +123,10 @@
   --nt-color-type-decimal-surface: light-dark(#eee9f9, #241c3d);
   --nt-color-type-text: light-dark(#2a6b3a, #7fcf95); /* green   glyph "Aa"  */
   --nt-color-type-text-surface: light-dark(#e6f1e8, #14291b);
-  --nt-color-type-temporal: light-dark(#8a2a9c, #dd94ee); /* plum    glyph clock (not magenta: magenta reads as a failure) */
+  --nt-color-type-temporal: light-dark(
+    #8a2a9c,
+    #dd94ee
+  ); /* plum    glyph clock (not magenta: magenta reads as a failure) */
   --nt-color-type-temporal-surface: light-dark(#f4e6f7, #33183b);
   --nt-color-type-boolean: light-dark(#1d6874, #7cc4cf); /* teal    glyph "tf"  (not rust: rust reads as the accent) */
   --nt-color-type-boolean-surface: light-dark(#e6f0f1, #122a2e);
@@ -139,7 +146,6 @@
   --nt-notice-width: min(22.5rem, calc(100vw - 2 * var(--nt-notice-inset-inline))); /* 360, less on a narrow viewport */
   --nt-notice-gap: var(--nt-space-2);
   --nt-notice-z: 1000; /* above the page; a modal dialog sits in the top layer, above any z-index */
-
 }
 
 [data-theme="light"] {

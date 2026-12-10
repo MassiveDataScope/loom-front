@@ -8,18 +8,28 @@ process.env.TZ = "UTC";
 export default defineConfig({
   // The README example imports the package by its published names; tests resolve them to the source.
   resolve: {
-    alias: [{ find: /^@massivedatascope\/loom-front\/([\w/]+)$/, replacement: join(import.meta.dirname, "src/$1/index.ts") }],
+    alias: [
+      { find: /^@massivedatascope\/loom-front\/([\w/]+)$/, replacement: join(import.meta.dirname, "src/$1/index.ts") },
+    ],
   },
   test: {
     // No root `include`: with `extends: true` a project would add it to its own list and run every file twice.
     projects: [
       {
         extends: true,
-        test: { name: "node", include: ["tests/**/*.test.{ts,tsx}"], exclude: ["tests/unit/{ui,grid,react}/**", "tests/docs/**", "tests/contract/dist.test.ts"] },
+        test: {
+          name: "node",
+          include: ["tests/**/*.test.{ts,tsx}"],
+          exclude: ["tests/unit/{ui,grid,react}/**", "tests/docs/**", "tests/contract/dist.test.ts"],
+        },
       },
       {
         extends: true,
-        test: { name: "dom", environment: "jsdom", include: ["tests/unit/{ui,grid,react}/**/*.test.{ts,tsx}", "tests/docs/**/*.test.{ts,tsx}"] },
+        test: {
+          name: "dom",
+          environment: "jsdom",
+          include: ["tests/unit/{ui,grid,react}/**/*.test.{ts,tsx}", "tests/docs/**/*.test.{ts,tsx}"],
+        },
       },
     ],
     coverage: {

@@ -7,7 +7,8 @@ for (const theme of ["light", "dark"] as const) {
   test(`has no WCAG A/AA violations with a notice of each tone on show, in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);
     await page.goto("/");
-    for (const tone of ["info", "success", "warning", "error"]) await page.getByRole("button", { name: `Notify ${tone}`, exact: true }).click();
+    for (const tone of ["info", "success", "warning", "error"])
+      await page.getByRole("button", { name: `Notify ${tone}`, exact: true }).click();
     const notices = page.getByRole("region", REGION).getByRole("listitem");
     await expect(notices).toHaveCount(4);
     await page.keyboard.press("F8");
@@ -16,7 +17,11 @@ for (const theme of ["light", "dark"] as const) {
     await expect(notices.last()).toHaveCSS("opacity", "1");
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(" | ")}`)).toEqual([]);
+    expect(
+      results.violations.map(
+        (violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(" | ")}`,
+      ),
+    ).toEqual([]);
   });
 }
 
@@ -34,7 +39,10 @@ test("keeps the close button at its desktop size where the pointer is fine", asy
   expect(close?.height).toBe(28);
 });
 
-test("reaches, acts on and closes notices with the keyboard alone, and the focus always lands somewhere", async ({ page, isMobile }) => {
+test("reaches, acts on and closes notices with the keyboard alone, and the focus always lands somewhere", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "A phone has no keyboard to press F8, Tab or Escape on.");
   await page.goto("/");
   await page.getByRole("button", { name: "Notify error", exact: true }).press("Enter");
@@ -59,7 +67,10 @@ test("reaches, acts on and closes notices with the keyboard alone, and the focus
   await expect(opener).toBeFocused();
 });
 
-test("takes the focus to the region, with a visible ring, when it came from nowhere and the last notice is closed", async ({ page, isMobile }) => {
+test("takes the focus to the region, with a visible ring, when it came from nowhere and the last notice is closed", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "A phone has no keyboard to press F8 or Escape on.");
   await page.goto("/");
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
@@ -77,7 +88,10 @@ test("takes the focus to the region, with a visible ring, when it came from nowh
   expect(ring?.height).toBeGreaterThan(20);
 });
 
-test("moves the focus to the next notice, never to the page's start, when a close button is clicked", async ({ page, isMobile }) => {
+test("moves the focus to the next notice, never to the page's start, when a close button is clicked", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "On a phone the close button is tapped, not clicked: notices.mobile.spec.ts checks it.");
   await page.goto("/");
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
@@ -93,7 +107,9 @@ test("moves the focus to the next notice, never to the page's start, when a clos
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 });
 
-test("holds back a notice raised under a real modal dialog, without letting its time run, and shows it when the dialog closes", async ({ page }) => {
+test("holds back a notice raised under a real modal dialog, without letting its time run, and shows it when the dialog closes", async ({
+  page,
+}) => {
   await page.clock.install({ time: 0 });
   await page.goto("/");
   await page.clock.pauseAt(10_000);
@@ -116,7 +132,10 @@ test("holds back a notice raised under a real modal dialog, without letting its 
   await expect(region.getByRole("listitem")).toHaveCount(0);
 });
 
-test("keeps the notices while the pointer is on any of them, and lets them go once it leaves", async ({ page, isMobile }) => {
+test("keeps the notices while the pointer is on any of them, and lets them go once it leaves", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "A finger does not hover.");
   await page.clock.install({ time: 0 });
   await page.goto("/");
@@ -139,7 +158,9 @@ test("keeps the notices while the pointer is on any of them, and lets them go on
   await expect(notices).toHaveCount(0);
 });
 
-test("shows as many notices of a burst as the centre allows, and one notice for an id raised again", async ({ page }) => {
+test("shows as many notices of a burst as the centre allows, and one notice for an id raised again", async ({
+  page,
+}) => {
   await page.goto("/");
   const notices = page.getByRole("region", REGION).getByRole("listitem");
 
@@ -173,10 +194,17 @@ test("brings a notice in without animation or transition when the person asks fo
   await expect(notice).toHaveCSS("transition-duration", "0s");
   await expect(notice).toHaveCSS("opacity", "1");
   await expect(notice).toHaveCSS("transform", "none");
-  expect(await notice.evaluate((element) => element.getAnimations().filter((animation) => animation.playState === "running").length)).toBe(0);
+  expect(
+    await notice.evaluate(
+      (element) => element.getAnimations().filter((animation) => animation.playState === "running").length,
+    ),
+  ).toBe(0);
 });
 
-test("leaves the focus where the person put it when they click away from a notice and it later expires", async ({ page, isMobile }) => {
+test("leaves the focus where the person put it when they click away from a notice and it later expires", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "A phone has no keyboard to press F8 on.");
   await page.clock.install({ time: 0 });
   await page.goto("/");
@@ -194,7 +222,10 @@ test("leaves the focus where the person put it when they click away from a notic
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 });
 
-test("lets the other notices expire after the one under the pointer is closed, though the pointer never moves again", async ({ page, isMobile }) => {
+test("lets the other notices expire after the one under the pointer is closed, though the pointer never moves again", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "A finger does not hover, so it leaves no pointer on a notice.");
   await page.clock.install({ time: 0 });
   await page.goto("/");

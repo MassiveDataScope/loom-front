@@ -104,7 +104,10 @@ describe("NoticeRegion", () => {
     const input = screen.getByRole("textbox", { name: "Name" });
     input.focus();
 
-    act(() => void center.notify({ tone: "error", title: "Export failed", action: { label: "Retry", onSelect: vi.fn() } }));
+    act(
+      () =>
+        void center.notify({ tone: "error", title: "Export failed", action: { label: "Retry", onSelect: vi.fn() } }),
+    );
 
     expect(document.activeElement).toBe(input);
   });
@@ -136,7 +139,10 @@ describe("NoticeRegion", () => {
   it("offers the action as a native button, which the keyboard reaches and Enter or Space activates", () => {
     const center = new NoticeCenter();
     render(<NoticeRegion center={center} />);
-    act(() => void center.notify({ tone: "success", title: "Export ready", action: { label: "Open", onSelect: vi.fn() } }));
+    act(
+      () =>
+        void center.notify({ tone: "success", title: "Export ready", action: { label: "Open", onSelect: vi.fn() } }),
+    );
 
     const action = screen.getByRole("button", { name: "Open" });
     action.focus();
@@ -476,30 +482,33 @@ describe("NoticeRegion", () => {
       expect(screen.getByRole("listitem")).toBeTruthy();
     });
 
-    it.each(["pointer", "focus", "hidden", "modal"] as const)("takes back its %s pause when it unmounts", async (reason) => {
-      const time = new ManualTime();
-      const center = new NoticeCenter(time);
-      const page = render(<dialog />);
-      const view = render(<NoticeRegion center={center} modalDetector={hasOpenDialog} />);
-      act(() => void center.notify({ tone: "info", title: "Saved" }));
-      const pauses = {
-        pointer: () => fireEvent.pointerEnter(screen.getByRole("listitem")),
-        focus: () => screen.getByRole("button", { name: "Close" }).focus(),
-        hidden: () => {
-          Object.defineProperty(document, "hidden", { configurable: true, value: true });
-          fireEvent(document, new Event("visibilitychange"));
-        },
-        modal: () => page.rerender(<dialog open />),
-      };
-      await act(async () => void pauses[reason]());
+    it.each(["pointer", "focus", "hidden", "modal"] as const)(
+      "takes back its %s pause when it unmounts",
+      async (reason) => {
+        const time = new ManualTime();
+        const center = new NoticeCenter(time);
+        const page = render(<dialog />);
+        const view = render(<NoticeRegion center={center} modalDetector={hasOpenDialog} />);
+        act(() => void center.notify({ tone: "info", title: "Saved" }));
+        const pauses = {
+          pointer: () => fireEvent.pointerEnter(screen.getByRole("listitem")),
+          focus: () => screen.getByRole("button", { name: "Close" }).focus(),
+          hidden: () => {
+            Object.defineProperty(document, "hidden", { configurable: true, value: true });
+            fireEvent(document, new Event("visibilitychange"));
+          },
+          modal: () => page.rerender(<dialog open />),
+        };
+        await act(async () => void pauses[reason]());
 
-      expect(time.pendingDelays).toEqual([]);
+        expect(time.pendingDelays).toEqual([]);
 
-      view.unmount();
-      center.claimRegion({});
+        view.unmount();
+        center.claimRegion({});
 
-      expect(time.pendingDelays).toEqual([6000]);
-    });
+        expect(time.pendingDelays).toEqual([6000]);
+      },
+    );
   });
 
   describe("pauses it owns", () => {
@@ -805,7 +814,10 @@ describe("NoticeRegion", () => {
     it("closes with Escape from a control inside the notice too", () => {
       const center = new NoticeCenter();
       render(<NoticeRegion center={center} />);
-      act(() => void center.notify({ tone: "error", title: "Export failed", action: { label: "Retry", onSelect: vi.fn() } }));
+      act(
+        () =>
+          void center.notify({ tone: "error", title: "Export failed", action: { label: "Retry", onSelect: vi.fn() } }),
+      );
       const action = screen.getByRole("button", { name: "Retry" });
       act(() => action.focus());
 
@@ -1116,7 +1128,11 @@ describe("NoticeRegion", () => {
 
       fireEvent.click(firstClose);
 
-      expect(screen.getAllByRole("listitem").map((item) => within(item).getByText(/^Notice/).textContent)).toEqual(["Notice 2.", "Notice 3.", "Notice 4."]);
+      expect(screen.getAllByRole("listitem").map((item) => within(item).getByText(/^Notice/).textContent)).toEqual([
+        "Notice 2.",
+        "Notice 3.",
+        "Notice 4.",
+      ]);
       expect(screen.getByRole("alert").textContent).toBe("Error: Notice 4.");
     });
   });
@@ -1125,24 +1141,27 @@ describe("NoticeRegion", () => {
     it.each([
       ["dismisses it", (center: NoticeCenter) => center.dismiss("export")],
       ["clears the notices", (center: NoticeCenter) => center.clear()],
-    ] as const)("leaves the focus on the page's background, where the person put it, when the product later %s", (_how, withdraw) => {
-      const center = new NoticeCenter();
-      render(
-        <>
-          <input aria-label="Name" />
-          <NoticeRegion center={center} />
-        </>,
-      );
-      act(() => void center.notify({ id: "export", tone: "error", title: "Export failed" }));
-      const input = screen.getByRole("textbox", { name: "Name" });
-      input.focus();
-      fireEvent.keyDown(input, { key: "F8" });
-      act(() => screen.getByRole("listitem").blur());
+    ] as const)(
+      "leaves the focus on the page's background, where the person put it, when the product later %s",
+      (_how, withdraw) => {
+        const center = new NoticeCenter();
+        render(
+          <>
+            <input aria-label="Name" />
+            <NoticeRegion center={center} />
+          </>,
+        );
+        act(() => void center.notify({ id: "export", tone: "error", title: "Export failed" }));
+        const input = screen.getByRole("textbox", { name: "Name" });
+        input.focus();
+        fireEvent.keyDown(input, { key: "F8" });
+        act(() => screen.getByRole("listitem").blur());
 
-      act(() => withdraw(center));
+        act(() => withdraw(center));
 
-      expect(document.activeElement).toBe(document.body);
-    });
+        expect(document.activeElement).toBe(document.body);
+      },
+    );
 
     it("leaves the focus on the page's background when the notice it had left expires", () => {
       const time = new ManualTime();
@@ -1284,16 +1303,19 @@ describe("NoticeRegion", () => {
   });
 
   describe("keys it must not take", () => {
-    it.each(["shiftKey", "ctrlKey", "altKey", "metaKey"] as const)("leaves the hotkey to the browser when %s is held", (modifier) => {
-      const center = new NoticeCenter();
-      render(<NoticeRegion center={center} />);
-      act(() => void center.notify({ tone: "error", title: "Export failed" }));
+    it.each(["shiftKey", "ctrlKey", "altKey", "metaKey"] as const)(
+      "leaves the hotkey to the browser when %s is held",
+      (modifier) => {
+        const center = new NoticeCenter();
+        render(<NoticeRegion center={center} />);
+        act(() => void center.notify({ tone: "error", title: "Export failed" }));
 
-      const isLeftToTheBrowser = fireEvent.keyDown(document.body, { key: "F8", [modifier]: true });
+        const isLeftToTheBrowser = fireEvent.keyDown(document.body, { key: "F8", [modifier]: true });
 
-      expect(document.activeElement).toBe(document.body);
-      expect(isLeftToTheBrowser).toBe(true);
-    });
+        expect(document.activeElement).toBe(document.body);
+        expect(isLeftToTheBrowser).toBe(true);
+      },
+    );
 
     it("does not answer to the hotkey while a modal dialog is open, as nothing outside it can take the focus", async () => {
       const center = new NoticeCenter();

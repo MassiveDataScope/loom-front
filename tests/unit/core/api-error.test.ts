@@ -4,7 +4,12 @@ import { ApiError } from "../../../src/core/api-error";
 describe("ApiError other constructors", () => {
   it("describes network failures as retryable errors without a status", () => {
     const cause = new TypeError("fetch failed");
-    expect(ApiError.fromNetworkFailure(cause)).toMatchObject({ status: 0, code: "network_error", isRetryable: true, cause });
+    expect(ApiError.fromNetworkFailure(cause)).toMatchObject({
+      status: 0,
+      code: "network_error",
+      isRetryable: true,
+      cause,
+    });
   });
 
   it("describes client failures as non-retryable errors without a status", () => {
@@ -22,7 +27,9 @@ describe("ApiError other constructors", () => {
 
     const wrapped = ApiError.from(new Error("boom"), "query_failed");
     expect(wrapped).toMatchObject({ status: 0, code: "query_failed", message: "boom", isRetryable: false });
-    expect(ApiError.from("text", "query_failed")).toMatchObject({ code: "query_failed", message: "Unexpected failure" });
+    expect(ApiError.from("text", "query_failed")).toMatchObject({
+      code: "query_failed",
+      message: "Unexpected failure",
+    });
   });
 });
-

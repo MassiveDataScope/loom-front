@@ -19,8 +19,13 @@ declare global {
 /** Narrow types on purpose: 100,000 × 200 int64 columns would be ~160 MiB, over the default budget. */
 function syntheticBatch(batchIndex: number): RecordBatch {
   const columns: Record<string, BigInt64Array | Int8Array | (string | null)[]> = {
-    id: BigInt64Array.from({ length: BATCH_ROWS }, (_, row) => 9007199254740993n + BigInt(batchIndex * BATCH_ROWS + row)),
-    note: Array.from({ length: BATCH_ROWS }, (_, row) => (row % 7 === 0 ? null : row % 11 === 0 ? "long ".repeat(80) : `row ${row}`)),
+    id: BigInt64Array.from(
+      { length: BATCH_ROWS },
+      (_, row) => 9007199254740993n + BigInt(batchIndex * BATCH_ROWS + row),
+    ),
+    note: Array.from({ length: BATCH_ROWS }, (_, row) =>
+      row % 7 === 0 ? null : row % 11 === 0 ? "long ".repeat(80) : `row ${row}`,
+    ),
   };
   for (let column = 2; column < COLUMNS; column++) {
     columns[`c${column}`] = Int8Array.from({ length: BATCH_ROWS }, (_, row) => (row + column) % 127);

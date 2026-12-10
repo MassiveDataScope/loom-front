@@ -54,7 +54,12 @@ class SessionFixture {
   private createSession(): ProbeSession {
     const controller = new FakeQueryController();
     const resource = { id: this.sessions.length + 1, alive: true };
-    const session = { controller, listeners: controller.listeners, resource, dispose: vi.fn(() => void (resource.alive = false)) };
+    const session = {
+      controller,
+      listeners: controller.listeners,
+      resource,
+      dispose: vi.fn(() => void (resource.alive = false)),
+    };
     this.sessions.push(session);
     return session;
   }
@@ -129,7 +134,12 @@ describe("useQuerySession view.isCompletedFor", () => {
     return Probe;
   }
 
-  const COMPLETED: QueryExecution = { kind: "completed", generation: 1, queryId: "q-1", status: { state: "completed", rows: 1, isTruncated: false } };
+  const COMPLETED: QueryExecution = {
+    kind: "completed",
+    generation: 1,
+    queryId: "q-1",
+    status: { state: "completed", rows: 1, isTruncated: false },
+  };
 
   it("is true only for the completed state matching the given generation", () => {
     const Probe = settledProbe(COMPLETED);

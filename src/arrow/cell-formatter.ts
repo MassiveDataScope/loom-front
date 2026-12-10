@@ -178,7 +178,8 @@ export class CellFormatter {
       case Type.FixedSizeList: {
         const items = vector.get(index) as Vector;
         const parts = new BoundedParts(budget);
-        for (let item = 0; item < items.length && !parts.isFull; item++) parts.add(this.nestedJson(items, item, budget));
+        for (let item = 0; item < items.length && !parts.isFull; item++)
+          parts.add(this.nestedJson(items, item, budget));
         return { kind: "nested", text: `[${parts.joined()}]` };
       }
       case Type.Struct: {
@@ -307,13 +308,22 @@ export class CellFormatter {
 
   private buildFormats(locale: string | undefined, timeZone: string | undefined): LocaleFormats | undefined {
     if (locale === undefined) {
-      if (timeZone !== undefined) this.buildOrThrow("time zone", timeZone, () => new Intl.DateTimeFormat(undefined, { timeZone }));
+      if (timeZone !== undefined)
+        this.buildOrThrow("time zone", timeZone, () => new Intl.DateTimeFormat(undefined, { timeZone }));
       return undefined;
     }
     const zone = timeZone ?? "UTC";
     const dateTime = { ...DATE_OPTIONS, ...TIME_OPTIONS };
-    const day = this.buildOrThrow("locale", locale, () => new Intl.DateTimeFormat(locale, { ...DATE_OPTIONS, timeZone: "UTC" }));
-    const instant = this.buildOrThrow("time zone", zone, () => new Intl.DateTimeFormat(locale, { ...dateTime, timeZone: zone }));
+    const day = this.buildOrThrow(
+      "locale",
+      locale,
+      () => new Intl.DateTimeFormat(locale, { ...DATE_OPTIONS, timeZone: "UTC" }),
+    );
+    const instant = this.buildOrThrow(
+      "time zone",
+      zone,
+      () => new Intl.DateTimeFormat(locale, { ...dateTime, timeZone: zone }),
+    );
     const wallClock = zone === "UTC" ? instant : new Intl.DateTimeFormat(locale, { ...dateTime, timeZone: "UTC" });
     return { locale, number: new Intl.NumberFormat(locale, NUMBER_OPTIONS), day, instant, wallClock };
   }

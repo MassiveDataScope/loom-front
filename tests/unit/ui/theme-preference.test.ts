@@ -89,8 +89,12 @@ describe("ThemePreference.bootstrapSnippet", () => {
   });
 
   it("is constant for a given key, so a CSP hash can allow it", () => {
-    expect(new ThemePreference(local(), "a").bootstrapSnippet()).toBe(new ThemePreference(local(), "a").bootstrapSnippet());
-    expect(new ThemePreference(local(), "a").bootstrapSnippet()).not.toBe(new ThemePreference(local(), "b").bootstrapSnippet());
+    expect(new ThemePreference(local(), "a").bootstrapSnippet()).toBe(
+      new ThemePreference(local(), "a").bootstrapSnippet(),
+    );
+    expect(new ThemePreference(local(), "a").bootstrapSnippet()).not.toBe(
+      new ThemePreference(local(), "b").bootstrapSnippet(),
+    );
   });
 
   it("escapes a hostile key: it can neither close the script nor inject code", () => {

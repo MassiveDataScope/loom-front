@@ -19,5 +19,6 @@ export const DEFAULT_NOTICE_LABELS: NoticeLabels = {
   region: "Notifications",
   close: "Close",
   tones: { info: "Info", success: "Success", warning: "Warning", error: "Error" },
-  announce: (toneLabel, title, detail) => (detail === undefined ? `${toneLabel}: ${title}` : `${toneLabel}: ${title}. ${detail}`),
+  announce: (toneLabel, title, detail) =>
+    detail === undefined ? `${toneLabel}: ${title}` : `${toneLabel}: ${title}. ${detail}`,
 };

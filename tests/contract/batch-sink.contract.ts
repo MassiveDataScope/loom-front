@@ -50,7 +50,9 @@ export function describeBatchSinkContract(name: string, makeSink: BatchSinkFacto
       sink.open(table.schema);
       separateBatches(BATCHES_UNDER_SMALL_BUDGET).forEach((separate) => sink.push(separate));
       sink.open(table.schema);
-      expect(separateBatches(BATCHES_UNDER_SMALL_BUDGET).map((separate) => sink.push(separate))).not.toContain("over_budget");
+      expect(separateBatches(BATCHES_UNDER_SMALL_BUDGET).map((separate) => sink.push(separate))).not.toContain(
+        "over_budget",
+      );
     });
 
     it("never throws on a reset, even before any open", () => {

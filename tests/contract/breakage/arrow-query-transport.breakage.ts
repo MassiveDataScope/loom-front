@@ -18,7 +18,10 @@ class EndlessStreamTransport extends ScriptedArrowQueryTransport {
     return { ...started, batches: EndlessStreamTransport.withoutEnd(started.batches, options.signal) };
   }
 
-  private static async *withoutEnd(batches: AsyncIterable<RecordBatch>, signal: AbortSignal): AsyncGenerator<RecordBatch> {
+  private static async *withoutEnd(
+    batches: AsyncIterable<RecordBatch>,
+    signal: AbortSignal,
+  ): AsyncGenerator<RecordBatch> {
     yield* batches;
     await new Promise<never>((_, reject) =>
       signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
@@ -91,8 +94,14 @@ describeArrowQueryTransportContract(
   (scenario) => new ScriptedArrowQueryTransport({ ...scenario, batches: [...scenario.batches].reverse() }),
 );
 describeArrowQueryTransportContract("EndlessStreamTransport", (scenario) => new EndlessStreamTransport(scenario));
-describeArrowQueryTransportContract("IgnoresEarlyAbortTransport", (scenario) => new IgnoresEarlyAbortTransport(scenario));
-describeArrowQueryTransportContract("IgnoresStreamAbortTransport", (scenario) => new IgnoresStreamAbortTransport(scenario));
+describeArrowQueryTransportContract(
+  "IgnoresEarlyAbortTransport",
+  (scenario) => new IgnoresEarlyAbortTransport(scenario),
+);
+describeArrowQueryTransportContract(
+  "IgnoresStreamAbortTransport",
+  (scenario) => new IgnoresStreamAbortTransport(scenario),
+);
 describeArrowQueryTransportContract(
   "UnbrokenStreamTransport",
   (scenario) => new ScriptedArrowQueryTransport({ ...scenario, failAfter: undefined }),
@@ -106,7 +115,13 @@ describeArrowQueryTransportContract(
   (scenario) => new ScriptedArrowQueryTransport({ ...scenario, queryId: undefined }, { queryId: scenario.queryId }),
 );
 describeArrowQueryTransportContract("WrongStatusTransport", (scenario) => new WrongStatusTransport(scenario));
-describeArrowQueryTransportContract("IgnoresStatusAbortTransport", (scenario) => new IgnoresStatusAbortTransport(scenario));
+describeArrowQueryTransportContract(
+  "IgnoresStatusAbortTransport",
+  (scenario) => new IgnoresStatusAbortTransport(scenario),
+);
 describeArrowQueryTransportContract("OwnIdCancelTransport", (scenario) => new OwnIdCancelTransport(scenario));
-describeArrowQueryTransportContract("SwallowsCancelRefusalTransport", (scenario) => new SwallowsCancelRefusalTransport(scenario));
+describeArrowQueryTransportContract(
+  "SwallowsCancelRefusalTransport",
+  (scenario) => new SwallowsCancelRefusalTransport(scenario),
+);
 describeArrowQueryTransportContract("HangingCancelTransport", (scenario) => new HangingCancelTransport(scenario));

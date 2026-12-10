@@ -14,7 +14,10 @@ afterEach(() => {
 describe("the README notices example (SC-001)", () => {
   it("is exactly the code this test runs, in fewer than 15 lines", () => {
     const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block = /<!-- readme-notices-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-notices-example:end -->/.exec(readme)?.[1];
+    const block =
+      /<!-- readme-notices-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-notices-example:end -->/.exec(
+        readme,
+      )?.[1];
 
     expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-notices-example.tsx"), "utf8"));
     expect(block?.trimEnd().split("\n").length).toBeLessThan(15);

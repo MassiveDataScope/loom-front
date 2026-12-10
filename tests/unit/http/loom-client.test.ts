@@ -21,7 +21,8 @@ describe("LoomClient", () => {
   it("throws a normalised ApiError for any non-2xx response", async () => {
     const client = new LoomClient<Paths>({
       baseUrl: "http://api.test",
-      fetch: async () => Response.json({ detail: { code: "not_found", message: "Nope", trace_id: "t-9" } }, { status: 404 }),
+      fetch: async () =>
+        Response.json({ detail: { code: "not_found", message: "Nope", trace_id: "t-9" } }, { status: 404 }),
     });
 
     const failure = await client.api.GET("/tables").catch((error: unknown) => error);
@@ -34,7 +35,11 @@ describe("LoomClient", () => {
       baseUrl: "http://api.test",
       fetch: async () => Promise.reject(new TypeError("fetch failed")),
     });
-    await expect(offline.api.GET("/tables")).rejects.toMatchObject({ name: "ApiError", code: "network_error", status: 0 });
+    await expect(offline.api.GET("/tables")).rejects.toMatchObject({
+      name: "ApiError",
+      code: "network_error",
+      status: 0,
+    });
 
     const aborted = new LoomClient<Paths>({
       baseUrl: "http://api.test",

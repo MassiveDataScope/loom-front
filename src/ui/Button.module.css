@@ -12,7 +12,9 @@
   font: inherit;
   font-weight: var(--nt-font-weight-medium);
   cursor: pointer;
-  transition: background-color var(--nt-motion-fast), border-color var(--nt-motion-fast);
+  transition:
+    background-color var(--nt-motion-fast),
+    border-color var(--nt-motion-fast);
 }
 
 .button:hover:not(:disabled) {
@@ -23,7 +25,6 @@
   outline: var(--nt-focus-width) solid var(--nt-color-focus);
   outline-offset: var(--nt-focus-offset);
 }
-
 
 .button[data-variant="primary"] {
   border-color: var(--nt-color-accent);

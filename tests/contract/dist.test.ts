@@ -61,7 +61,9 @@ class BuiltPackage {
   /** Packages an entry loads, through every relative chunk it reaches. */
   externalsOf(entry: string): Set<string> {
     return new Set(
-      [...this.filesReachedFrom(entry)].flatMap((file) => this.specifiersOf(file).filter((specifier) => !specifier.startsWith("."))),
+      [...this.filesReachedFrom(entry)].flatMap((file) =>
+        this.specifiersOf(file).filter((specifier) => !specifier.startsWith(".")),
+      ),
     );
   }
 
@@ -69,7 +71,16 @@ class BuiltPackage {
   exportedNamesOf(entry: string): string[] {
     const source = readFileSync(join(this.root, entry), "utf8");
     return [...source.matchAll(/export\s*\{([^}]*)\}/g)].flatMap((match) =>
-      (match[1] ?? "").split(",").map((part) => part.trim().split(/\s+as\s+/).pop() ?? "").filter(Boolean),
+      (match[1] ?? "")
+        .split(",")
+        .map(
+          (part) =>
+            part
+              .trim()
+              .split(/\s+as\s+/)
+              .pop() ?? "",
+        )
+        .filter(Boolean),
     );
   }
 
@@ -98,8 +109,13 @@ describe("the built package", () => {
       const entryFiles = [...built.filesReachedFrom(entry)];
       expect(entryFiles.length, entry).toBeGreaterThan(0);
       expect([...built.externalsOf(entry)], entry).not.toContain("vitest");
-      expect(entryFiles.filter((file) => testingFiles.has(file)), entry).toEqual([]);
-      const marked = entryFiles.filter((file) => TESTING_MARKERS.some((marker) => readFileSync(file, "utf8").includes(marker)));
+      expect(
+        entryFiles.filter((file) => testingFiles.has(file)),
+        entry,
+      ).toEqual([]);
+      const marked = entryFiles.filter((file) =>
+        TESTING_MARKERS.some((marker) => readFileSync(file, "utf8").includes(marker)),
+      );
       expect(marked, entry).toEqual([]);
     }
   });
@@ -118,11 +134,18 @@ describe("the built package", () => {
   });
 
   it("packs only dist/, the licence, the readme and package.json", () => {
-    const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: ROOT, encoding: "utf8" });
+    const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
     const [pack] = JSON.parse(output) as { files: { path: string }[] }[];
     const paths = (pack?.files ?? []).map((file) => file.path);
-    expect(paths).toEqual(expect.arrayContaining(["LICENSE", "README.md", "package.json", "dist/tokens.css", "dist/styles.css"]));
-    expect(paths.filter((path) => !path.startsWith("dist/") && !["LICENSE", "README.md", "package.json"].includes(path))).toEqual([]);
+    expect(paths).toEqual(
+      expect.arrayContaining(["LICENSE", "README.md", "package.json", "dist/tokens.css", "dist/styles.css"]),
+    );
+    expect(
+      paths.filter((path) => !path.startsWith("dist/") && !["LICENSE", "README.md", "package.json"].includes(path)),
+    ).toEqual([]);
   });
 });
 
@@ -177,7 +200,11 @@ describe("the published types", () => {
   it.each([
     ["NodeNext", { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext }],
     ["Bundler", { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler }],
-  ] as const)("reach a %s consumer whole, never as any", (_, resolution) => {
-    expect(diagnosticsFor({ ...BASE, ...resolution })).toEqual(["Type 'string' is not assignable to type 'number'."]);
-  }, 60_000);
+  ] as const)(
+    "reach a %s consumer whole, never as any",
+    (_, resolution) => {
+      expect(diagnosticsFor({ ...BASE, ...resolution })).toEqual(["Type 'string' is not assignable to type 'number'."]);
+    },
+    60_000,
+  );
 });

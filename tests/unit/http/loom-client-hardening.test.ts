@@ -21,11 +21,14 @@ describe("LoomClient hardening (security review)", () => {
       expect(sent()).toEqual([]);
     });
 
-    it.each(["q-1", "a.b", "..x", "a/../b", "%2e%2e", ".%2E"])("encodes and sends %j inside its own segment", async (id) => {
-      const { client, sent } = new RecordingClient({}, noContent);
-      await client.api.DELETE("/queries/{id}", { params: { path: { id } } });
-      expect(new URL(sent()[0]?.url ?? "").pathname).toBe(`/api/v1/queries/${encodeURIComponent(id)}`);
-    });
+    it.each(["q-1", "a.b", "..x", "a/../b", "%2e%2e", ".%2E"])(
+      "encodes and sends %j inside its own segment",
+      async (id) => {
+        const { client, sent } = new RecordingClient({}, noContent);
+        await client.api.DELETE("/queries/{id}", { params: { path: { id } } });
+        expect(new URL(sent()[0]?.url ?? "").pathname).toBe(`/api/v1/queries/${encodeURIComponent(id)}`);
+      },
+    );
   });
 
   describe("an untyped path parameter cannot smuggle a route either (final review F1)", () => {

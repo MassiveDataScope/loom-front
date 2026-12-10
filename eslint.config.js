@@ -40,16 +40,32 @@ const LAYERS = {
 /** The `no-restricted-imports` patterns that refuse everything `LAYERS[name]` does not allow. */
 function patternsFor(name) {
   const { packages = [], typePackages = [], layers = [], typeLayers = [] } = LAYERS[name];
-  const refusedLayers = Object.keys(LAYERS).filter((other) => other !== name && !layers.includes(other) && !typeLayers.includes(other));
+  const refusedLayers = Object.keys(LAYERS).filter(
+    (other) => other !== name && !layers.includes(other) && !typeLayers.includes(other),
+  );
   const allowedPackages = [...packages, ...typePackages].join(", ") || "no package";
   return [
     { regex: packageOutside(...packages, ...typePackages), message: `${name} may import only ${allowedPackages}.` },
     ...(typePackages.length > 0
-      ? [{ regex: pkg(...typePackages), allowTypeImports: true, message: `${name} may only import types from ${typePackages.join(", ")}.` }]
+      ? [
+          {
+            regex: pkg(...typePackages),
+            allowTypeImports: true,
+            message: `${name} may only import types from ${typePackages.join(", ")}.`,
+          },
+        ]
       : []),
-    ...(refusedLayers.length > 0 ? [{ regex: layer(...refusedLayers), message: `${name} may not import ${refusedLayers.join(", ")}.` }] : []),
+    ...(refusedLayers.length > 0
+      ? [{ regex: layer(...refusedLayers), message: `${name} may not import ${refusedLayers.join(", ")}.` }]
+      : []),
     ...(typeLayers.length > 0
-      ? [{ regex: layer(...typeLayers), allowTypeImports: true, message: `${name} may only import types from ${typeLayers.join(", ")}.` }]
+      ? [
+          {
+            regex: layer(...typeLayers),
+            allowTypeImports: true,
+            message: `${name} may only import types from ${typeLayers.join(", ")}.`,
+          },
+        ]
       : []),
   ];
 }
@@ -83,7 +99,11 @@ const HTML_SINK_PROPERTIES = [
     property,
     message: "No HTML from data: React escapes text, keep it that way (strict CSP).",
   })),
-  ...["write", "writeln"].map((property) => ({ object: "document", property, message: "No HTML from data (strict CSP)." })),
+  ...["write", "writeln"].map((property) => ({
+    object: "document",
+    property,
+    message: "No HTML from data (strict CSP).",
+  })),
 ];
 const COOKIE_PROPERTY = {
   object: "document",

@@ -14,7 +14,9 @@ afterEach(() => {
 describe("the README example (SC-006)", () => {
   it("is exactly the code this test runs", () => {
     const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block = /<!-- readme-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-example:end -->/.exec(readme)?.[1];
+    const block = /<!-- readme-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-example:end -->/.exec(
+      readme,
+    )?.[1];
     expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-example.tsx"), "utf8"));
   });
 

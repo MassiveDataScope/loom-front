@@ -1,6 +1,11 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ALLOWED_LOOSE_FUNCTIONS, LOOSE_FUNCTION_MOTIVES, LooseFunctionRule, ModuleFunctionScanner } from "./loose-functions";
+import {
+  ALLOWED_LOOSE_FUNCTIONS,
+  LOOSE_FUNCTION_MOTIVES,
+  LooseFunctionRule,
+  ModuleFunctionScanner,
+} from "./loose-functions";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const scanner = new ModuleFunctionScanner(ROOT);
@@ -26,7 +31,10 @@ describe("module-level functions (constitution III)", () => {
   });
 
   it("flags a new loose function in a non-framework layer, naming file and function", () => {
-    const found = scanner.functionsIn("src/arrow/x.ts", "export function totalOf(values: number[]) { return values.length; }");
+    const found = scanner.functionsIn(
+      "src/arrow/x.ts",
+      "export function totalOf(values: number[]) { return values.length; }",
+    );
     expect(rule.violationsIn(found)).toEqual([{ file: "src/arrow/x.ts", name: "totalOf" }]);
   });
 
