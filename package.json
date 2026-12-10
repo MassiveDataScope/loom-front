@@ -3,6 +3,20 @@
   "version": "0.1.0",
   "description": "Agnostic front base for systems built with loom: typed loom.rest client, Arrow IPC streaming, React bindings and UI pieces",
   "license": "Apache-2.0",
+  "keywords": [
+    "loom",
+    "apache-arrow",
+    "arrow-ipc",
+    "openapi",
+    "rest-client",
+    "react",
+    "data-grid",
+    "accessibility"
+  ],
+  "homepage": "https://github.com/MassiveDataScope/loom-front#readme",
+  "bugs": {
+    "url": "https://github.com/MassiveDataScope/loom-front/issues"
+  },
   "type": "module",
   "repository": {
     "type": "git",
@@ -51,7 +65,8 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p tsconfig.build.json --noEmit",
