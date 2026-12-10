@@ -1,7 +1,5 @@
 name: ci
 
-# `gate` is the single required check: it fails when any job it waits for did not succeed.
-
 on:
   pull_request:
   push:
@@ -33,7 +31,6 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      # Production dependencies only: a high or critical advisory blocks the change (constitution V, FR-028).
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
