@@ -1,0 +1,11 @@
+dist/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+CHANGELOG.md
+.specify/
+specs/
+.codegraph/
+.claude/
+.agents/
