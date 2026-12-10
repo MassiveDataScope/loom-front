@@ -1,7 +1,7 @@
 import { tableFromArrays, type RecordBatch, type Schema } from "apache-arrow";
 import { describe, expect, it } from "vitest";
-import type { ArrowQueryTransport, QueryStatus, StartedQuery } from "../arrow/index.js";
-import type { ExpectedRequest, TransportScenario } from "./arrow-doubles.js";
+import type { ArrowQueryTransport, QueryStatus, StartedQuery } from "../../arrow/index.js";
+import type { ExpectedRequest, TransportScenario } from "../arrow-doubles.js";
 
 /**
  * Builds a transport that serves `scenario`: a double plays it; a product's transport answers it from a fake server

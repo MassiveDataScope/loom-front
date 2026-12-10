@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CsrfTokenSource } from "../core/index.js";
+import type { CsrfTokenSource } from "../../core/index.js";
 
 /** Builds a source whose BFF set `token`, or set nothing when it is null. */
 export type CsrfSourceFactory = (token: string | null) => CsrfTokenSource;

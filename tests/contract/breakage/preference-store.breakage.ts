@@ -1,4 +1,5 @@
-import { MemoryPreferenceStore, describePreferenceStoreContract } from "../../../src/testing";
+import { MemoryPreferenceStore } from "../../../src/testing";
+import { describePreferenceStoreContract } from "../../../src/testing/vitest";
 
 /** Loads an empty string for a key it never saved. */
 class EmptyStringPreferenceStore extends MemoryPreferenceStore {

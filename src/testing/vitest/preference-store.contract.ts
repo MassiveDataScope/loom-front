@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PreferenceStore } from "../ui/index.js";
+import type { PreferenceStore } from "../../ui/index.js";
 
 /** Builds an empty store: a new one for each case. */
 export type PreferenceStoreFactory = () => PreferenceStore;

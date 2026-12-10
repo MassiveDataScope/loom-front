@@ -1,6 +1,7 @@
 import { tableFromArrays, type RecordBatch } from "apache-arrow";
 import type { QueryStartOptions, QueryStatus, StartedQuery, TransportCallOptions } from "../../../src/arrow";
-import { ScriptedArrowQueryTransport, describeArrowQueryTransportContract } from "../../../src/testing";
+import { ScriptedArrowQueryTransport } from "../../../src/testing";
+import { describeArrowQueryTransportContract } from "../../../src/testing/vitest";
 
 /** Answers a schema other than the result's. */
 class WrongSchemaTransport extends ScriptedArrowQueryTransport {

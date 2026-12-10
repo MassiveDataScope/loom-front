@@ -32,8 +32,9 @@ const LAYERS = {
   react: { packages: ["react"], typePackages: ["apache-arrow"], layers: ["core"], typeLayers: ["arrow"] },
   ui: { packages: ["react"], typeLayers: ["core"] },
   grid: { packages: ["react", "@tanstack/react-virtual"], layers: ["ui"], typeLayers: ["core", "arrow"] },
-  // Loaded only by tests: doubles and contract batteries a consumer runs against its own adapters.
-  testing: { packages: ["vitest", "apache-arrow"], typeLayers: ["core", "arrow", "ui"] },
+  // Loaded only by tests: doubles that run anywhere, and the batteries a consumer runs under Vitest.
+  testing: { packages: ["apache-arrow"], typeLayers: ["core", "arrow", "ui"] },
+  "testing/vitest": { packages: ["vitest", "apache-arrow"], typeLayers: ["core", "arrow", "ui", "testing"] },
 };
 
 /** The `no-restricted-imports` patterns that refuse everything `LAYERS[name]` does not allow. */

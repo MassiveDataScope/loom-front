@@ -50,7 +50,8 @@ Each layer is a subpath export. Code that only speaks JSON installs neither Arro
 | `react` | `useQuerySession` | `react` ^19 |
 | `ui` | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference` | `react` ^19 |
 | `grid` | `ResultsGrid`, a virtualized table over a `ResultBuffer` | `react` ^19, `@tanstack/react-virtual` ^3.14 |
-| `testing` | In-memory doubles and contract suites for the ports a consumer implements (see [Testing your adapters](#testing-your-adapters)) | `vitest` ^4, `apache-arrow` ^18.1 |
+| `testing` | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters)) | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport` |
+| `testing/vitest` | Contract suites for those ports, run from Vitest | `vitest` ^4, `apache-arrow` ^18.1 |
 | `tokens.css`, `styles.css` | Neutral design tokens and the component styles | — |
 
 The library ships no product vocabulary. `Icon` draws the SVG path it receives in `path`; each product keeps its
@@ -251,9 +252,9 @@ Formatting counts and sizes ("1,234 rows", "2.5 MB") is left to the product.
 
 ## Testing your adapters
 
-Each port a consumer implements has a contract suite in `@massivedatascope/loom-front/testing`: the same rules
-the library's own adapters and doubles pass, packaged as a function you call from a Vitest test with a factory for
-your adapter.
+Each port a consumer implements has a contract suite in `@massivedatascope/loom-front/testing/vitest`: the same
+rules the library's own adapters and doubles pass, packaged as a function you call from a Vitest test with a factory
+for your adapter. The in-memory doubles live in `@massivedatascope/loom-front/testing`, which does not need Vitest.
 
 | Port | Contract suite | In-memory double |
 |---|---|---|
@@ -267,7 +268,7 @@ A custom `PreferenceStore` over `sessionStorage`, checked by its contract suite:
 <!-- readme-testing-example:start -->
 ```ts
 import { beforeEach } from "vitest";
-import { describePreferenceStoreContract } from "@massivedatascope/loom-front/testing";
+import { describePreferenceStoreContract } from "@massivedatascope/loom-front/testing/vitest";
 import { SessionStoragePreferenceStore } from "./session-storage-preference-store";
 
 beforeEach(() => sessionStorage.clear());
@@ -297,9 +298,9 @@ product's own status and, through its options, holds starts (`holdStarts`, relea
 streams (`holdStreams`). Each open stream is kept in `transport.streams`, and the test drives it with
 `streams[i].emit(batch)`, `fail(error)` and `end()` to stage whatever race it needs.
 
-The `testing` entry point imports `vitest`, so only tests load it: no production entry point imports it. In an npm
-workspaces monorepo where loom-front is hoisted to the root and `vitest` is installed in the application package,
-`testing.js` cannot resolve `vitest`. Fix it by letting Vitest process the library:
+The `testing/vitest` entry point imports `vitest`, so only tests load it: no production entry point imports it. In an
+npm workspaces monorepo where loom-front is hoisted to the root and `vitest` is installed in the application package,
+`testing/vitest.js` cannot resolve `vitest`. Fix it by letting Vitest process the library:
 
 ```ts
 // The application's vite.config.ts (or vitest.config.ts)

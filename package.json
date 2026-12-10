@@ -60,6 +60,10 @@
       "types": "./dist/types/testing/index.d.ts",
       "import": "./dist/testing.js"
     },
+    "./testing/vitest": {
+      "types": "./dist/types/testing/vitest/index.d.ts",
+      "import": "./dist/testing/vitest.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./tokens.css": "./dist/tokens.css",
     "./package.json": "./package.json"

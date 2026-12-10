@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TokenSource } from "../core/index.js";
+import type { TokenSource } from "../../core/index.js";
 
 /** Builds a source that holds `token`, or holds none when it is null. */
 export type TokenSourceFactory = (token: string | null) => TokenSource;

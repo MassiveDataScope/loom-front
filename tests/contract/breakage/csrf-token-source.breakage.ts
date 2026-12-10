@@ -1,5 +1,5 @@
 import type { CsrfTokenSource } from "../../../src/core";
-import { describeCsrfTokenSourceContract } from "../../../src/testing";
+import { describeCsrfTokenSourceContract } from "../../../src/testing/vitest";
 
 /** Answers some other token than the one the BFF set. */
 class WrongCsrfTokenSource implements CsrfTokenSource {

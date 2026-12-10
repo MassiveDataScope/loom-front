@@ -24,17 +24,21 @@ const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
   "react.js": ["react"],
   "ui.js": ["react", ...JSX],
   "grid.js": ["react", ...JSX, "@tanstack/react-virtual"],
-  "testing.js": ["vitest", "apache-arrow"],
+  "testing.js": ["apache-arrow"],
+  "testing/vitest.js": ["vitest", "apache-arrow"],
 };
 
+/** The entries only tests load: the doubles, and the batteries that run under Vitest. */
+const TESTING_ENTRIES = ["testing.js", "testing/vitest.js"];
+
 /**
- * Text only the testing entry carries (the batteries' suite titles, the doubles' error names): minification keeps
+ * Text only the testing entries carry (the batteries' suite titles, the doubles' error names): minification keeps
  * string literals, so testing code copied into a production entry still shows them.
  */
 const TESTING_MARKERS = [" honours the ", "ScriptedRefusalError", "ScriptedStreamError", "no start is held"] as const;
 
-/** The production entries: none of them may reach a chunk of the testing entry (FR-009). */
-const PRODUCTION_ENTRIES = Object.keys(ALLOWED_EXTERNALS).filter((entry) => entry !== "testing.js");
+/** The production entries: none of them may reach a chunk of a testing entry (FR-009). */
+const PRODUCTION_ENTRIES = Object.keys(ALLOWED_EXTERNALS).filter((entry) => !TESTING_ENTRIES.includes(entry));
 
 /** The built `dist/`: which files and packages each entry loads, and what it exports. */
 class BuiltPackage {
@@ -85,10 +89,10 @@ describe("the built package", () => {
     expect([...built.externalsOf(entry)].filter((name) => !allowed.includes(name))).toEqual([]);
   });
 
-  it("keeps the testing entry out of every production entry (FR-009)", () => {
+  it("keeps the testing entries out of every production entry (FR-009)", () => {
     // Shared files and string literals, not names: the build minifies the names of what it bundles, never its text.
-    const testingFiles = built.filesReachedFrom("testing.js");
-    const testingSource = readFileSync(join(DIST, "testing.js"), "utf8");
+    const testingFiles = new Set(TESTING_ENTRIES.flatMap((entry) => [...built.filesReachedFrom(entry)]));
+    const testingSource = [...testingFiles].map((file) => readFileSync(file, "utf8")).join("\n");
     for (const marker of TESTING_MARKERS) expect(testingSource, marker).toContain(marker);
     for (const entry of PRODUCTION_ENTRIES) {
       const entryFiles = [...built.filesReachedFrom(entry)];
@@ -109,7 +113,7 @@ describe("the built package", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets.length).toBe(17);
+    expect(targets.length).toBe(19);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 
@@ -131,7 +135,8 @@ import { ResultBuffer } from "${PACKAGE.name}/arrow";
 import { useQuerySession } from "${PACKAGE.name}/react";
 import { Column, ColumnType, ErrorNotice, ThemePreference } from "${PACKAGE.name}/ui";
 import { ResultsGrid, type GridColumn } from "${PACKAGE.name}/grid";
-import { MemoryCsrfTokenSource, describeCsrfTokenSourceContract } from "${PACKAGE.name}/testing";
+import { MemoryCsrfTokenSource } from "${PACKAGE.name}/testing";
+import { describeCsrfTokenSourceContract } from "${PACKAGE.name}/testing/vitest";
 
 const header: GridColumn = { index: 0, column: new Column("id", ColumnType.parse("int64")) };
 const status: number = ApiError.fromClientFailure("over_budget", "message").status;

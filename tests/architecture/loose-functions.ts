@@ -44,19 +44,19 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "bounds a number between two others",
   },
   {
-    file: "src/testing/arrow-query-transport.contract.ts",
+    file: "src/testing/vitest/arrow-query-transport.contract.ts",
     name: "describeArrowQueryTransportContract",
     motive: "framework",
     why: "registers a Vitest contract battery a consumer runs against its own ArrowQueryTransport",
   },
   {
-    file: "src/testing/csrf-token-source.contract.ts",
+    file: "src/testing/vitest/csrf-token-source.contract.ts",
     name: "describeCsrfTokenSourceContract",
     motive: "framework",
     why: "registers a Vitest contract battery any CsrfTokenSource runs",
   },
   {
-    file: "src/testing/preference-store.contract.ts",
+    file: "src/testing/vitest/preference-store.contract.ts",
     name: "describePreferenceStoreContract",
     motive: "framework",
     why: "registers a Vitest contract battery any PreferenceStore runs",
@@ -135,7 +135,7 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "registers a Vitest contract battery the BatchSink double and ResultBuffer run",
   },
   {
-    file: "src/testing/token-source.contract.ts",
+    file: "src/testing/vitest/token-source.contract.ts",
     name: "describeTokenSourceContract",
     motive: "framework",
     why: "registers a Vitest contract battery any TokenSource runs",

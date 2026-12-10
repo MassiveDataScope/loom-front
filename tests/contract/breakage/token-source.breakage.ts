@@ -1,5 +1,5 @@
 import type { TokenSource } from "../../../src/core";
-import { describeTokenSourceContract } from "../../../src/testing";
+import { describeTokenSourceContract } from "../../../src/testing/vitest";
 
 /** Answers some other token than the one it holds. */
 class WrongTokenSource implements TokenSource {
