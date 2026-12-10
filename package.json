@@ -81,7 +81,8 @@
     "build": "vite build && tsc -p tsconfig.build.json",
     "playground": "vite --config playground/vite.config.ts",
     "test:e2e": "playwright test",
-    "test:dist": "vitest run --config vitest.dist.config.ts"
+    "test:dist": "vitest run --config vitest.dist.config.ts",
+    "prepare": "husky"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"
@@ -108,6 +109,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.63.0",
     "@tanstack/react-virtual": "^3.14.13",
@@ -121,12 +124,17 @@
     "eslint": "^10.11.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.12.0",
+    "husky": "^9.1.7",
     "jsdom": "^30.1.0",
+    "lint-staged": "^17.6.3",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.71.0",
     "vite": "^7.3.6",
     "vitest": "^4.1.11"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js}": "eslint --max-warnings=0 --no-warn-ignored --fix"
   }
 }

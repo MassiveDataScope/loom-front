@@ -24,6 +24,18 @@ npm run test:e2e                                # the playground in Playwright w
 
 `npm run playground` serves the playground locally.
 
+### Git hooks
+
+`npm ci` installs the hooks with [husky](https://typicode.github.io/husky/):
+
+| Hook | Runs | Why |
+|---|---|---|
+| `pre-commit` | ESLint, with `--fix`, on the staged files only ([lint-staged](https://github.com/lint-staged/lint-staged)) | catches lint errors in seconds |
+| `commit-msg` | [commitlint](https://commitlint.js.org/) with the Conventional Commits rules | release-please reads every message |
+| `pre-push` | `npm run typecheck && npm test` | what CI runs first, before it reaches CI |
+
+CI checks the commit messages of every pull request again, so `--no-verify` only delays the failure.
+
 ## Code rules
 
 - **Tests first**, with expected values written by hand.

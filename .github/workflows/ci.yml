@@ -68,6 +68,29 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  commits:
+    name: commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Hooks can be skipped with --no-verify; release-please reads every commit that reaches master.
+      - if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: npx --no -- commitlint --from "$BASE" --to "$HEAD" --verbose
+
   security:
     permissions:
       contents: read
@@ -82,7 +105,7 @@ jobs:
   gate:
     name: gate
     if: ${{ always() }}
-    needs: [check, e2e, security]
+    needs: [check, commits, e2e, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
