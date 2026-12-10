@@ -1,8 +1,8 @@
 name: release
 
-# Run by hand until the first release: release-please then opens one release PR (version + CHANGELOG).
-# Merging it creates the vX.Y.Z tag and the GitHub release, and only then is the package staged on npm.
-# Once releases start, add `push: branches: [master]` so the release PR stays up to date by itself.
+# Every push to master runs release-please, which keeps one release PR (version + CHANGELOG) up to date.
+# Merging that PR is itself a push to master: the run then creates the vX.Y.Z tag and the GitHub release, and only
+# then is the package staged on npm. workflow_dispatch reruns it by hand.
 #
 # The package goes to npmjs.com with trusted publishing (OIDC): no npm token is stored anywhere. The trusted
 # publisher may only stage: a version goes live when a maintainer approves it with 2FA (`npm stage approve` or the
@@ -13,6 +13,8 @@ name: release
 # claimed once by hand with an empty 0.0.0 placeholder, deprecated afterwards. Every real release comes from here.
 
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
 
 permissions: {}
