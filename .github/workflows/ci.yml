@@ -98,8 +98,9 @@ jobs:
       pull-requests: write # dependency review comment
       actions: read # CodeQL
     uses: MassiveDataScope/loom-actions/.github/workflows/repo-security.yml@162f79c6b75e77b9f090df823db968cbb93fa817 # v1.13.3
+    # No codeql-languages: GitHub's CodeQL default setup analyses this public repository, and it rejects a second,
+    # workflow-run CodeQL upload. The CodeQL permissions above stay because GitHub checks them for the called jobs.
     with:
-      codeql-languages: "javascript-typescript"
       dependency-review: true
 
   gate:
