@@ -51,7 +51,9 @@ with its file, its reason and one line that justifies it.
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(ui): …`,
 `fix(arrow): …`). [release-please](https://github.com/googleapis/release-please) reads them to choose the next
-version and write the changelog, and the `release` workflow publishes to npm with trusted publishing.
+version and write the changelog. A maintainer runs the `release` workflow by hand: the first run opens the release
+pull request, and the run after merging it tags the version and stages it on npm with trusted publishing. A
+maintainer then approves it with 2FA before it goes live.
 
 ## Reporting a vulnerability
 
