@@ -3,7 +3,9 @@ coverage/
 playwright-report/
 test-results/
 package-lock.json
+# release-please writes these in its own format.
 CHANGELOG.md
+.release-please-manifest.json
 .specify/
 specs/
 .codegraph/
