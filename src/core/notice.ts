@@ -8,8 +8,11 @@ export const MIN_NOTICE_DURATION_MS = 5000;
 export interface NoticeAction {
   /** Text of the control; the product passes it translated. */
   readonly label: string;
-  /** Called when the person chooses the action. The notice closes afterwards, and stays open when this throws. */
-  onSelect(): void;
+  /**
+   * Called when the person chooses the action. The notice closes afterwards, and stays open when this throws. When it
+   * returns a promise, the notice closes once the promise resolves, and stays open when it rejects.
+   */
+  onSelect(): void | Promise<void>;
 }
 
 /** What a product says to raise a notice. Every text is the product's own. */

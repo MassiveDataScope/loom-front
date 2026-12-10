@@ -129,7 +129,7 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
 
   useEffect(() => {
     const focusLatest = (event: globalThis.KeyboardEvent) => {
-      const isHotkeyAlone = event.key === hotkey && !event.ctrlKey && !event.altKey && !event.metaKey;
+      const isHotkeyAlone = event.key === hotkey && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
       const latest = list.current?.lastElementChild;
       // Under a modal dialog the notices are inert: taking the key would leave the person nowhere.
       if (!isHotkeyAlone || isModalOpen || !(latest instanceof HTMLElement)) return;
@@ -324,7 +324,12 @@ function NoticeItem({ notice, labels, onRemovedWithFocus, onDismiss }: NoticeIte
 
   const { action } = notice;
   const selectAction = () => {
-    action?.onSelect();
+    const outcome = action?.onSelect();
+    if (outcome instanceof Promise) {
+      // A rejection is reported like a thrown error, and the notice stays open for another try.
+      outcome.then(onDismiss, (error: unknown) => globalThis.reportError(error));
+      return;
+    }
     onDismiss();
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {

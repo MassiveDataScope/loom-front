@@ -312,6 +312,38 @@ describe("NoticeRegion", () => {
     expect(center.getSnapshot().visible).toHaveLength(1);
   });
 
+  it("closes the notice only once an asynchronous action has finished", async () => {
+    const center = new NoticeCenter();
+    let finish = () => {};
+    const onSelect = () => new Promise<void>((resolve) => (finish = resolve));
+    render(<NoticeRegion center={center} />);
+    act(() => void center.notify({ tone: "error", title: "Export failed", action: { label: "Retry", onSelect } }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(center.getSnapshot().visible).toHaveLength(1);
+    await act(async () => finish());
+
+    expect(screen.queryByRole("listitem")).toBeNull();
+    expect(center.getSnapshot().visible).toEqual([]);
+  });
+
+  it("reports an asynchronous action that fails and leaves the notice open", async () => {
+    const center = new NoticeCenter();
+    const failure = new Error("action failed");
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    render(<NoticeRegion center={center} />);
+    const onSelect = () => Promise.reject(failure);
+    act(() => void center.notify({ tone: "error", title: "Export failed", action: { label: "Retry", onSelect } }));
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry" })));
+    vi.unstubAllGlobals();
+
+    expect(reportError).toHaveBeenCalledWith(failure);
+    expect(screen.getByRole("listitem")).toBeTruthy();
+    expect(center.getSnapshot().visible).toHaveLength(1);
+  });
+
   it("announces each notice once, however often the region is drawn again", () => {
     const center = new NoticeCenter();
     const view = render(<NoticeRegion center={center} />);
@@ -1252,7 +1284,7 @@ describe("NoticeRegion", () => {
   });
 
   describe("keys it must not take", () => {
-    it.each(["ctrlKey", "altKey", "metaKey"] as const)("leaves the hotkey to the browser when %s is held", (modifier) => {
+    it.each(["shiftKey", "ctrlKey", "altKey", "metaKey"] as const)("leaves the hotkey to the browser when %s is held", (modifier) => {
       const center = new NoticeCenter();
       render(<NoticeRegion center={center} />);
       act(() => void center.notify({ tone: "error", title: "Export failed" }));
