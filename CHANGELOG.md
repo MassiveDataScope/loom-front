@@ -1,0 +1,28 @@
+# Changelog
+
+## 0.1.0 (2026-12-10)
+
+
+### Features
+
+* **arrow,react:** arrow query streaming, result buffer and session hook ([222c47f](https://github.com/MassiveDataScope/loom-front/commit/222c47f3e770645ede13460775ad21156cbf7a6f))
+* **arrow,react:** carry the product's whole query status when completed ([960cd78](https://github.com/MassiveDataScope/loom-front/commit/960cd78e8d395db31b7e6123ef3061bb72acbd43))
+* **arrow:** show cell values in the reader's locale ([bdbacae](https://github.com/MassiveDataScope/loom-front/commit/bdbacaee2b5ef5b9026a5b8ec811d5a1b4972854))
+* core, http, arrow, react, ui and grid layers for 0.1.0 ([71fcf08](https://github.com/MassiveDataScope/loom-front/commit/71fcf087c628a89f37f5bdb2ede7ea7c7fefd9e3))
+* **core,http:** loom error, typed client and secure credentials ([ac1968d](https://github.com/MassiveDataScope/loom-front/commit/ac1968d688043a9b31f6b150584af6a52819e5c4))
+* **core,ui:** add a notice center and its accessible region ([2906f62](https://github.com/MassiveDataScope/loom-front/commit/2906f62d8e012b5257a607b1c0efe958165c000c))
+* **core,ui:** expire notices, pause them, and give them a hotkey ([1b21be7](https://github.com/MassiveDataScope/loom-front/commit/1b21be762d2f51cb9b180901e046c6700985cb1e))
+* **core:** cap the notices on show and queue the rest ([5b3fe48](https://github.com/MassiveDataScope/loom-front/commit/5b3fe48c3ed6b793a837c57ac64e17dfe1b15104))
+* testing contract, notices, locale formatting and npm publishing ([3a10649](https://github.com/MassiveDataScope/loom-front/commit/3a106496a6f9581d68d656fa8363e2c125ae4bcf))
+* **testing:** publish port doubles and contract batteries ([fa0a7fd](https://github.com/MassiveDataScope/loom-front/commit/fa0a7fd7805793f8bc39f6d263d3101f42cd3afe))
+* **ui,grid:** accessible components, theme preference and results grid ([cbbaabf](https://github.com/MassiveDataScope/loom-front/commit/cbbaabf8b68a2d152dbab07b527708163963216e))
+* **ui:** fit notices to phones ([279bb72](https://github.com/MassiveDataScope/loom-front/commit/279bb725b705f16d511e1d13eb01b74bacd8c748))
+
+
+### Bug Fixes
+
+* apply the external security, architecture and simplify reviews ([e345091](https://github.com/MassiveDataScope/loom-front/commit/e34509105bb94490e8a67ab537ad423f338c5815))
+* **http:** close the final security review findings before 0.1.0 ([9331108](https://github.com/MassiveDataScope/loom-front/commit/93311084d93f7df17e44fcc9c6844e0a57df425a))
+* **testing:** close the external review of the contract layer ([9f642db](https://github.com/MassiveDataScope/loom-front/commit/9f642db5ecae019361f0f0b2f16fd8a48cea3b47))
+* **ui:** close a notice only after its async action resolves, ignore Shift+hotkey ([04f898d](https://github.com/MassiveDataScope/loom-front/commit/04f898d845f5a7441d8e3a840a8c61fcb69c1674))
+* **ui:** close the external review of the notices ([d0358f6](https://github.com/MassiveDataScope/loom-front/commit/d0358f68e07579043ffa444046b841fa37aa39c2))
