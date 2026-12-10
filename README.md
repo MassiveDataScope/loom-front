@@ -1,71 +1,67 @@
 # loom-front
 
-Base de front agnóstica para sistemas hechos con [loom](https://github.com/MassiveDataScope/loom-py):
-es al front lo que `loom-kernel` es al back.
+[![npm](https://img.shields.io/npm/v/@massivedatascope/loom-front)](https://www.npmjs.com/package/@massivedatascope/loom-front)
+[![CI](https://github.com/MassiveDataScope/loom-front/actions/workflows/ci.yml/badge.svg)](https://github.com/MassiveDataScope/loom-front/actions/workflows/ci.yml)
+[![License](https://img.shields.io/npm/l/@massivedatascope/loom-front)](https://github.com/MassiveDataScope/loom-front/blob/master/LICENSE)
 
-Consume el contrato HTTP de `loom.rest` en dos formatos, JSON y Arrow IPC, y ofrece piezas por capas para que
-cada producto, o cada cliente, monte su propio front. No importa nada de ningún producto.
+Framework-agnostic front-end building blocks for systems built with [loom](https://github.com/MassiveDataScope/loom-py).
+It is to the front end what `loom-kernel` is to the back end.
 
-## Instalación
+loom-front consumes the `loom.rest` HTTP contract in two formats, JSON and Arrow IPC, and provides layered pieces
+from which each product, or each client, assembles its own front end. It never imports anything from a product.
 
-El paquete se publica en GitHub Packages. En el proyecto consumidor, un `.npmrc`:
+## Table of contents
 
-```ini
-@massivedatascope:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
-```
+- [Install](#install)
+- [Entry points](#entry-points)
+- [Usage](#usage)
+- [Styles, theme and branding](#styles-theme-and-branding)
+- [Notices](#notices)
+- [Locale-aware values](#locale-aware-values)
+- [Testing your adapters](#testing-your-adapters)
+- [Security](#security)
+- [Contributing](#contributing)
+- [License](#license)
 
-`NODE_AUTH_TOKEN` es un token con el permiso `read:packages` (en CI, el `GITHUB_TOKEN` del workflow basta si el
-repositorio tiene acceso al paquete). Después:
+## Install
 
 ```sh
 npm install @massivedatascope/loom-front
 ```
 
-Solo ESM. Los tipos se resuelven con `moduleResolution` `Bundler`, `Node16` o `NodeNext`.
+Every release is published from CI with [npm provenance](https://docs.npmjs.com/generating-provenance-statements);
+`npm audit signatures` verifies it.
 
-## Capas
+Requirements:
 
-Cada capa es un subpath. Las dependencias de cada una son peers opcionales: quien solo usa JSON no instala
-Arrow ni React.
+- Node.js 24 or later.
+- ESM only. Types resolve with `moduleResolution` set to `Bundler`, `Node16` or `NodeNext`.
+- Peer dependencies are optional and vary by entry point: install only those of the entry points you use (see below).
 
-| Subpath | Qué da | Necesita |
+## Entry points
+
+Each layer is a subpath export. Code that only speaks JSON installs neither Arrow nor React.
+
+| Subpath | Provides | Requires |
 |---|---|---|
-| `core` | `ApiError` (el único error que ven las pantallas), `Violation`, los puertos `TokenSource` y `CsrfTokenSource`, `CLIENT_ERROR_CODES`; `NoticeCenter` y `Notice`, la cola de avisos (ver «Avisos») | nada |
-| `http` | `LoomClient<Paths>` sobre `openapi-fetch`, con credenciales seguras (ver Seguridad); `CookieCsrfTokenSource` | `openapi-fetch` (incluida) |
-| `arrow` | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, el puerto `ArrowQueryTransport` y `ArrowQueryController` | `apache-arrow` |
-| `react` | `useQuerySession` | `react` |
-| `ui` | Componentes accesibles (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference` | `react` |
-| `grid` | `ResultsGrid`, tabla virtualizada sobre un `ResultBuffer` | `react`, `@tanstack/react-virtual` |
-| `testing` | Dobles en memoria y baterías de contrato de los puertos que implementa el consumidor (ver «Probar tus adaptadores») | `vitest`, `apache-arrow` |
-| `tokens.css`, `styles.css` | Tokens de diseño neutros y los estilos de los componentes | — |
+| `core` | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices)) | nothing |
+| `http` | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource` | `openapi-fetch` (installed as a dependency) |
+| `arrow` | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController` | `apache-arrow` ^18.1 |
+| `react` | `useQuerySession` | `react` ^19 |
+| `ui` | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference` | `react` ^19 |
+| `grid` | `ResultsGrid`, a virtualized table over a `ResultBuffer` | `react` ^19, `@tanstack/react-virtual` ^3.14 |
+| `testing` | In-memory doubles and contract suites for the ports a consumer implements (see [Testing your adapters](#testing-your-adapters)) | `vitest` ^4, `apache-arrow` ^18.1 |
+| `tokens.css`, `styles.css` | Neutral design tokens and the component styles | — |
 
-La librería no trae vocabulario de ningún producto. `Icon` dibuja el trazado SVG que recibe en `path`; los
-iconos de cada producto y sus componentes propios viven en el producto.
+The library ships no product vocabulary. `Icon` draws the SVG path it receives in `path`; each product keeps its
+own icons and components.
 
-### El estado de una consulta Arrow es del producto
+## Usage
 
-`QueryStatus` es el mínimo que entiende la librería: `state`, `rows`, `isTruncated` y `error`. El puerto
-`ArrowQueryTransport<TStatus>`, `ArrowQueryController<TStatus>` y `useQuerySession<Resource, TStatus>` aceptan
-un estado propio que lo amplía, y la ejecución completada lo devuelve entero en `status`:
+### A loom API and its validation error
 
-```ts
-interface MyQueryStatus extends QueryStatus {
-  readonly bytes: number;
-}
-
-class MyQueryTransport implements ArrowQueryTransport<MyQueryStatus> {
-  // start, status (resuelve un MyQueryStatus) y cancel
-}
-
-// En la pantalla, con la ejecución completada:
-if (execution.kind === "completed") show(execution.status.rows, execution.status.bytes);
-```
-
-## Ejemplo: una API loom y su error de validación
-
-`paths` lo genera `openapi-typescript` a partir del contrato que publica la API. Cualquier respuesta que no sea
-2xx llega como `ApiError`, con el mensaje, las violaciones por campo y el `trace_id` del cuerpo de error de loom.
+`paths` is generated by `openapi-typescript` from the contract the API publishes. Any non-2xx response arrives as
+an `ApiError` carrying the message, the per-field violations and the `trace_id` of loom's error body.
 
 <!-- readme-example:start -->
 ```tsx
@@ -99,39 +95,58 @@ export function CreateTable() {
 ```
 <!-- readme-example:end -->
 
-Este bloque es el mismo fichero que ejecuta `tests/docs/readme-example.test.tsx` contra una API simulada que
-responde un 422 de loom: si el ejemplo deja de funcionar, falla el test.
+This block is the very file that `tests/docs/readme-example.test.tsx` runs against a mocked API answering with a
+loom 422, so the example cannot silently go stale.
 
-## Estilos, tema y marca
+### Arrow query status belongs to the product
 
-Importa los dos CSS en este orden y, después, los tokens del producto, que sobrescriben los nombres neutros:
+`QueryStatus` is the minimum the library understands: `state`, `rows`, `isTruncated` and `error`. The
+`ArrowQueryTransport<TStatus>` port, `ArrowQueryController<TStatus>` and `useQuerySession<Resource, TStatus>` accept
+a product status that extends it, and a completed execution returns it whole in `status`:
+
+```ts
+interface MyQueryStatus extends QueryStatus {
+  readonly bytes: number;
+}
+
+class MyQueryTransport implements ArrowQueryTransport<MyQueryStatus> {
+  // start, status (resolves to a MyQueryStatus) and cancel
+}
+
+// In the screen, once the execution has completed:
+if (execution.kind === "completed") show(execution.status.rows, execution.status.bytes);
+```
+
+## Styles, theme and branding
+
+Import both style sheets in this order, then the product's tokens, which override the neutral names:
 
 ```ts
 import "@massivedatascope/loom-front/tokens.css";
 import "@massivedatascope/loom-front/styles.css";
-import "./brand/tokens.css"; // opcional: los valores de marca sobre los mismos nombres --nt-*
+import "./brand/tokens.css"; // optional: brand values for the same --nt-* names
 ```
 
-Los nombres de los tokens (`--nt-color-*`, `--nt-space-*`…) son el contrato. Los valores por defecto son
-neutros: grises puros, fuentes del sistema y un acento cuyo tono respetan los tests de contraste.
+The token names (`--nt-color-*`, `--nt-space-*`…) are the contract. The default values are neutral: pure greys,
+system fonts and an accent whose hue passes the contrast tests.
 
-El tema (claro, oscuro o el del sistema) lo guarda `ThemePreference` tras el puerto `PreferenceStore`:
+`ThemePreference` stores the theme (light, dark or the system's) behind the `PreferenceStore` port:
 
 ```ts
 import { LocalStoragePreferenceStore, ThemePreference } from "@massivedatascope/loom-front/ui";
 
-export const theme = new ThemePreference(new LocalStoragePreferenceStore(), "mi-producto.theme");
+export const theme = new ThemePreference(new LocalStoragePreferenceStore(), "my-product.theme");
 theme.apply(theme.load());
 ```
 
-Para que el tema elegido no parpadee al cargar, `theme.bootstrapSnippet()` devuelve el código de un `<script>`
-en línea para el `<head>`. Es constante para una clave dada, así que bajo una CSP estricta se permite por su
-hash (`script-src 'sha256-…'`) o con un `nonce`, nunca con `unsafe-inline`.
+To keep the chosen theme from flashing on load, `theme.bootstrapSnippet()` returns the code of an inline `<script>`
+for the `<head>`. It is constant for a given key, so under a strict Content Security Policy it is allowed by its
+hash (`script-src 'sha256-…'`) or with a `nonce`, never with `unsafe-inline`.
 
-## Avisos
+## Notices
 
-Un aviso le dice a la persona que algo ha terminado o ha fallado, sin quitarle el foco. El producto decide qué
-hechos avisa y con qué texto: la librería no trae ningún texto de aviso ni lanza avisos por su cuenta.
+A notice tells the user that something has finished or failed, without taking focus away. The product decides
+which events to announce and with what text: the library ships no notice text and never raises notices on its own.
 
 <!-- readme-notices-example:start -->
 ```tsx
@@ -151,36 +166,37 @@ export function App() {
 ```
 <!-- readme-notices-example:end -->
 
-Este bloque es `tests/docs/readme-notices-example.tsx`, que `tests/docs/readme-notices-example.test.tsx` monta y
-comprueba.
+This block is `tests/docs/readme-notices-example.tsx`, which `tests/docs/readme-notices-example.test.tsx` mounts
+and checks.
 
-- **El centro** (`NoticeCenter`) es el dueño de la cola. No necesita React: se crea una vez en la composición del
-  producto y cualquier código llama a `notify`, `dismiss` o `clear`. `notify` con un `id` que ya está en la cola
-  actualiza ese aviso en su sitio.
-- **Una zona por centro.** `NoticeRegion` se monta una vez, antes del primer aviso. Una segunda zona sobre el
-  mismo centro no dibuja nada, y toma el relevo si la primera se desmonta.
-- **Tonos y caducidad.** `info` y `success` se van solos a los 6 s (`defaultDurationMs` o `durationMs`, nunca
-  menos de 5 s). `warning`, `error` y cualquier aviso con acción se quedan hasta que alguien los cierra. Solo
-  `error` interrumpe al lector de pantalla.
-- **Tiempo para leer.** El tiempo no corre con el puntero o el foco en la zona, con la pestaña oculta, con un
-  diálogo modal abierto ni sin zona montada. Un aviso que llega con un diálogo modal abierto espera y se muestra al
-  cerrarlo.
-- **Límite.** Se ven como mucho `maxVisible` avisos (3 por defecto). Los demás esperan y entran en orden.
-- **Teclado.** `F8` solo, sin Ctrl, Alt ni Meta y sin un diálogo modal abierto, lleva el foco al aviso más reciente
-  (prop `hotkey` para cambiarlo). `Escape` cierra el que tiene el foco y no llega a los atajos de la página. Al
-  cerrarse, el foco pasa al siguiente aviso o vuelve a donde estaba.
-- **Móvil.** La zona se separa de los bordes lo que pida la zona segura del dispositivo (la muesca, la barra de
-  inicio), y nunca menos de lo habitual. Para que el navegador dé esas medidas, la página anfitriona tiene que
-  declarar `viewport-fit=cover`: `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`.
-  Sin ello valen 0 y la zona queda como en escritorio. Donde el puntero es un dedo (`pointer: coarse`), el botón de
-  cerrar y la acción miden al menos 44 px (`--nt-size-touch`).
-- **Acción.** `action: { label, onSelect }` añade un botón. Al activarlo se llama a `onSelect` y el aviso se
-  cierra; si `onSelect` lanza, el aviso sigue abierto.
+- **The center.** `NoticeCenter` owns the queue. It does not need React: create it once where the product is
+  composed, and any code can call `notify`, `dismiss` or `clear`. Calling `notify` with an `id` already in the
+  queue updates that notice in place.
+- **One region per center.** Mount `NoticeRegion` once, before the first notice. A second region on the same
+  center renders nothing, and takes over if the first one unmounts.
+- **Tones and expiry.** `info` and `success` notices dismiss themselves after 6 s (`defaultDurationMs` or
+  `durationMs`, never less than 5 s). `warning`, `error` and any notice with an action stay until someone closes
+  them. Only `error` interrupts the screen reader.
+- **Time to read.** The timer pauses while the pointer or focus is in the region, while the tab is hidden, while a
+  modal dialog is open, and while no region is mounted. A notice that arrives while a modal dialog is open waits
+  and appears once the dialog closes.
+- **Limit.** At most `maxVisible` notices are shown (3 by default). The rest wait and appear in order.
+- **Keyboard.** `F8` on its own, without Ctrl, Alt or Meta and with no modal dialog open, moves focus to the most
+  recent notice (change it with the `hotkey` prop). `Escape` closes the focused notice and does not reach the
+  page's shortcuts. When a notice closes, focus moves to the next notice or returns to where it was.
+- **Mobile.** The region keeps clear of the device's safe area (the notch, the home indicator), and never sits
+  closer to the edges than usual. For the browser to report those insets, the host page must declare
+  `viewport-fit=cover`:
+  `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`. Without it the insets
+  are 0 and the region behaves as on desktop. Where the pointer is a finger (`pointer: coarse`), the close button
+  and the action are at least 44 px (`--nt-size-touch`).
+- **Action.** `action: { label, onSelect }` adds a button. Activating it calls `onSelect` and closes the notice;
+  if `onSelect` throws, the notice stays open.
 
-Las etiquetas de la zona vienen en inglés (`DEFAULT_NOTICE_LABELS`) y se sustituyen con la prop `labels`:
-`region` («Notifications»), `close` («Close»), `tones` (el nombre de cada tono) y `announce`, la función que
-compone lo que oye el lector de pantalla («tono: título. detalle» por defecto), porque el orden y la puntuación
-cambian con el idioma:
+The region's labels default to English (`DEFAULT_NOTICE_LABELS`) and are replaced with the `labels` prop:
+`region` ("Notifications"), `close` ("Close"), `tones` (the name of each tone) and `announce`, the function that
+composes what the screen reader hears ("tone: title. detail" by default), because word order and punctuation
+change from language to language:
 
 ```tsx
 <NoticeRegion
@@ -195,11 +211,11 @@ cambian con el idioma:
 />
 ```
 
-## Idioma de los valores
+## Locale-aware values
 
-Sin más, la rejilla muestra cada valor con su texto exacto. Para que los números y las fechas sigan el idioma de la
-persona, el producto crea el `CellFormatter` con su `locale` (etiqueta BCP 47) y, si quiere, un `timeZone` (zona IANA)
-y se lo da al `ResultBuffer`:
+By default the grid shows each value as its exact text. For numbers and dates to follow the reader's language, the
+product creates the `CellFormatter` with its `locale` (a BCP 47 tag) and, optionally, a `timeZone` (an IANA zone),
+and hands it to the `ResultBuffer`:
 
 <!-- readme-locale-example:start -->
 ```ts
@@ -212,41 +228,41 @@ export const buffer = new ResultBuffer({ formatter: new CellFormatter({ locale, 
 ```
 <!-- readme-locale-example:end -->
 
-Este bloque es `tests/docs/readme-locale-example.ts`, que `tests/docs/readme-locale-example.test.ts` ejecuta y
-comprueba.
+This block is `tests/docs/readme-locale-example.ts`, which `tests/docs/readme-locale-example.test.ts` runs and
+checks.
 
-- **Qué cambia.** Solo lo que se ve de los números, las fechas y las marcas de tiempo. El texto, los booleanos, el
-  binario, las listas y las estructuras (y lo que llevan dentro), la hora del día, la duración y el intervalo salen
-  como siempre.
-- **Números sin agrupar.** `1234567` sale `1234567` en todos los idiomas: una rejilla de resultados enseña
-  identificadores y años, no cantidades. Ningún número pierde dígitos. Un decimal enseña la escala de su tipo
-  (`10,50`). Un número que `Intl` no puede dar sin redondearlo (más de 100 decimales) sale con su texto exacto.
-- **Fechas** en la forma media del idioma (`1 jul 2026`; con hora, `1 jul 2026, 12:00:00`). Una fecha de día nunca
-  cambia de día. Una marca de tiempo con zona en su tipo es un instante y se muestra en `timeZone`; sin `timeZone`,
-  en UTC. Una marca sin zona y una fecha en milisegundos se muestran tal como están guardadas. El resultado no
-  depende de la zona del equipo.
-- **La copia y el detalle son exactos.** `fullText()` devuelve siempre el texto sin idioma (`1234.5`, el ISO en
-  UTC), se recorte o no la celda.
-- **Errores.** Un `locale` o un `timeZone` no válidos lanzan `RangeError` al construir, y el mensaje dice cuál.
-- **Coste.** Los formateadores de `Intl` se construyen una vez (los decimales, una vez por escala), no por celda.
+- **What changes.** Only how numbers, dates and timestamps look. Text, booleans, binary, lists and structs (and
+  whatever they contain), time of day, durations and intervals are shown as before.
+- **Numbers are not grouped.** `1234567` reads `1234567` in every language: a results grid shows identifiers and
+  years, not amounts. No number loses digits. A decimal shows its type's scale (`10,50` in `es-ES`). A number that `Intl`
+  cannot render without rounding (more than 100 fraction digits) is shown as its exact text.
+- **Dates** use the language's medium style (in `es-ES`, `1 jul 2026`; with a time, `1 jul 2026, 12:00:00`). A calendar date
+  never shifts to another day. A timestamp whose type carries a time zone is an instant and is shown in `timeZone`,
+  or in UTC when there is no `timeZone`. A timestamp without a zone and a date in milliseconds are shown as stored.
+  The output never depends on the machine's time zone.
+- **Copy and detail are exact.** `fullText()` always returns the locale-independent text (`1234.5`, ISO 8601 in
+  UTC), whether or not the cell is truncated.
+- **Errors.** An invalid `locale` or `timeZone` throws a `RangeError` on construction, and the message names
+  which one.
+- **Cost.** The `Intl` formatters are built once (decimals, once per scale), not per cell.
 
-Esto no traduce los textos: eso sigue con etiquetas, como en el resto de la librería. Los recuentos y los tamaños
-(«1.234 filas», «2,5 MB») son del producto.
+This does not translate any text: text still arrives through injected labels, as everywhere else in the library.
+Formatting counts and sizes ("1,234 rows", "2.5 MB") is left to the product.
 
-## Probar tus adaptadores
+## Testing your adapters
 
-Cada puerto que implementa el consumidor tiene en `@massivedatascope/loom-front/testing` una batería de
-contrato: las mismas reglas que pasan los adaptadores y los dobles de la librería, en una función que se llama
-desde un test de Vitest con una factoría de tu adaptador.
+Each port a consumer implements has a contract suite in `@massivedatascope/loom-front/testing`: the same rules
+the library's own adapters and doubles pass, packaged as a function you call from a Vitest test with a factory for
+your adapter.
 
-| Puerto | Batería | Doble en memoria |
+| Port | Contract suite | In-memory double |
 |---|---|---|
-| `TokenSource` (modo bearer) | `describeTokenSourceContract(name, (token) => source)` | `MemoryTokenSource` |
+| `TokenSource` (bearer mode) | `describeTokenSourceContract(name, (token) => source)` | `MemoryTokenSource` |
 | `CsrfTokenSource` | `describeCsrfTokenSourceContract(name, (token) => source)` | `MemoryCsrfTokenSource` |
 | `PreferenceStore` | `describePreferenceStoreContract(name, () => store)` | `MemoryPreferenceStore` |
 | `ArrowQueryTransport` | `describeArrowQueryTransportContract(name, (scenario) => transport)` | `ScriptedArrowQueryTransport` |
 
-Un `PreferenceStore` propio sobre `sessionStorage`, probado con su batería:
+A custom `PreferenceStore` over `sessionStorage`, checked by its contract suite:
 
 <!-- readme-testing-example:start -->
 ```ts
@@ -260,142 +276,124 @@ describePreferenceStoreContract("SessionStoragePreferenceStore", () => new Sessi
 ```
 <!-- readme-testing-example:end -->
 
-Este bloque es `tests/docs/readme-testing-example.test.ts`, que se ejecuta con el resto de los tests.
+This block is `tests/docs/readme-testing-example.test.ts`, which runs with the rest of the tests.
 
-La batería del transporte Arrow pasa a tu factoría un `TransportScenario`:
+The Arrow transport suite passes a `TransportScenario` to your factory:
 
-- la petición esperada (`request`: el SQL y `maxRows`) y el id que da el servidor (`queryId`);
-- el esquema, los lotes y el estado final;
-- si toca, tras cuántos lotes se rompe el flujo (`failAfter`).
+- the expected request (`request`: the SQL and `maxRows`) and the id the server assigns (`queryId`);
+- the schema, the batches and the final status;
+- optionally, after how many batches the stream breaks (`failAfter`).
 
-La factoría monta tu transporte contra un servidor falso que sirve ese escenario por tus rutas. El servidor
-responde **solo** a esa petición y a ese id, y rechaza cualquier otro: así la batería comprueba que tu
-transporte envía el SQL, el límite y el id que recibe, también en `cancel`, que debe rechazar si el servidor lo
-rechaza (quien lo llama ignora ese fallo, pero el transporte no se lo traga). Comprueba también el esquema, el
-orden de los lotes, la cancelación por `AbortSignal` (en `start`, durante el flujo y en `status`), el flujo roto
-y el estado una vez leído el flujo.
-Cada caso tiene un tiempo máximo de 2 s: un flujo que no termina falla en vez de colgar la ejecución.
+The factory wires your transport to a fake server that serves that scenario on your routes. The server responds
+**only** to that request and that id and rejects anything else, so the suite checks that your transport sends the SQL,
+the limit and the id it receives, including in `cancel`, which must reject when the server rejects it (its caller
+ignores that failure, but the transport must not swallow it). The suite also checks the schema, the batch order,
+cancellation through an `AbortSignal` (in `start`, mid-stream and in `status`), a broken stream and the status
+once the stream has been read. Each case times out after 2 s, so a stream that never ends fails instead of
+hanging the run.
 
-Los dobles sirven también para probar tus pantallas sin red. `ScriptedArrowQueryTransport<TStatus>` acepta el
-estado propio del producto y, con sus opciones, retiene los arranques (`holdStarts`, que suelta
-`releaseStart()`) y los flujos (`holdStreams`). Cada flujo abierto queda en `transport.streams`, y el test lo
-alimenta con `streams[i].emit(batch)`, `fail(error)` y `end()` para ordenar las carreras que quiera probar.
+The doubles also let you test your screens without a network. `ScriptedArrowQueryTransport<TStatus>` accepts the
+product's own status and, through its options, holds starts (`holdStarts`, released by `releaseStart()`) and
+streams (`holdStreams`). Each open stream is kept in `transport.streams`, and the test drives it with
+`streams[i].emit(batch)`, `fail(error)` and `end()` to stage whatever race it needs.
 
-La entrada `testing` importa `vitest`, así que solo la cargan los tests: ninguna entrada de producción la
-importa. En un monorepo con workspaces de npm, si loom-front queda instalado en la raíz y `vitest` en el
-paquete de la aplicación, `testing.js` no encuentra `vitest`. Se resuelve haciendo que Vitest procese la
-librería:
+The `testing` entry point imports `vitest`, so only tests load it: no production entry point imports it. In an npm
+workspaces monorepo where loom-front is hoisted to the root and `vitest` is installed in the application package,
+`testing.js` cannot resolve `vitest`. Fix it by letting Vitest process the library:
 
 ```ts
-// vite.config.ts (o vitest.config.ts) de la aplicación
+// The application's vite.config.ts (or vitest.config.ts)
 export default defineConfig({
   test: { server: { deps: { inline: ["@massivedatascope/loom-front"] } } },
 });
 ```
 
-## Regla de la casa: cada lógica tiene un dueño
+## Security
 
-La lógica vive en el objeto que tiene los datos. Una función de nivel de módulo solo se admite por uno de estos
-motivos, y un test de arquitectura (`tests/architecture/loose-functions.test.ts`) lo vigila:
+To report a vulnerability, see [SECURITY.md](https://github.com/MassiveDataScope/loom-front/blob/master/SECURITY.md).
+What follows summarizes the security design.
 
-- **pura** sobre datos primitivos o ajenos;
-- **framework**: un componente (`UpperCamelCase`) o un hook (`use…`) en `react/`, `ui/` o `grid/`, o un
-  callback que exige una librería;
-- **composición**: monta varios objetos y no pertenece a ninguno.
+### BFF mode (recommended)
 
-Una función suelta nueva se registra en `ALLOWED_LOOSE_FUNCTIONS` (`tests/architecture/loose-functions.ts`),
-con su fichero, su motivo y una línea que lo justifique. Las fronteras entre capas las declara `LAYERS` en
-`eslint.config.js`: una capa solo importa lo que tiene declarado.
-
-## Seguridad
-
-Resumen de las decisiones; el detalle está en la arquitectura (§4.5).
-
-### Modo BFF (recomendado)
-
-- El navegador nunca tiene access ni refresh tokens: solo la cookie de sesión del BFF, con `__Host-`,
-  `HttpOnly`, `Secure` y `SameSite=Lax` o `Strict`. El BFF hace OAuth como cliente confidencial.
-- `LoomClient` se configura sin `tokenSource`, con `credentials: "same-origin"` (el valor por defecto).
-- Anti-CSRF por doble envío firmado: el BFF emite `__Host-loom-csrf`, legible por JS y ligado a la sesión con
-  HMAC; `CookieCsrfTokenSource` la lee y `LoomClient` la envía en `X-CSRF-Token`, solo en POST, PUT, PATCH y
-  DELETE y solo al mismo origen.
+- The browser never holds access or refresh tokens, only the BFF's session cookie, with the `__Host-` prefix,
+  `HttpOnly`, `Secure` and `SameSite=Lax` or `Strict`. The BFF runs OAuth as a confidential client.
+- Configure `LoomClient` without a `tokenSource`, with `credentials: "same-origin"` (the default).
+- CSRF protection uses the signed double-submit cookie pattern: the BFF issues `__Host-loom-csrf`, readable by
+  JavaScript and bound to the session with an HMAC; `CookieCsrfTokenSource` reads it and `LoomClient` sends it in
+  `X-CSRF-Token`, only on POST, PUT, PATCH and DELETE, and only to the same origin.
 
 ```ts
 const client = new LoomClient<paths>({ baseUrl: "/api/v1", csrf: { source: new CookieCsrfTokenSource() } });
 ```
 
-### Modo bearer (sin BFF)
+### Bearer mode (no BFF)
 
-- Authorization Code con PKCE S256 (RFC 9700), nunca el flujo implícito. Lo implementa el consumidor en su
-  `TokenSource`, con la librería OIDC de su proveedor: loom-front no implementa OAuth ni guarda tokens.
-- El token vive solo en memoria: nunca en `localStorage`, `sessionStorage`, IndexedDB, una cookie legible por
-  JS ni la URL. `TokenSource.loadToken()` se consulta en cada petición.
-- Sin token anti-CSRF: el navegador no añade `Authorization` por sí solo.
+- Authorization Code with PKCE S256 (RFC 9700), never the implicit flow. The consumer implements it in its
+  `TokenSource`, with its identity provider's OIDC library: loom-front neither implements OAuth nor stores tokens.
+- The token lives in memory only: never in `localStorage`, `sessionStorage`, IndexedDB, a JavaScript-readable
+  cookie or the URL. `TokenSource.loadToken()` is called on every request.
+- No CSRF token: the browser never adds `Authorization` on its own.
 
-### Qué garantiza `LoomClient`
+### What `LoomClient` guarantees
 
-- El token y el token CSRF solo viajan al origen de `baseUrl`, comparado con el algoritmo WHATWG sobre la URL
-  ya resuelta, nunca con patrones de texto (la lección del CVE-2025-66035 de Angular).
-- Una petición con credencial o con token CSRF nunca sigue una redirección, la ponga `LoomClient` o el
-  llamante.
-- Un parámetro de ruta que no es un primitivo (o un array de primitivos), o que acabaría en `.` o `..` (también
-  codificado como `%2e`), se rechaza (`invalid_path_parameter`): convertiría la petición en otra ruta.
-- Un `baseUrl` con query, fragmento o credenciales en la URL se rechaza al construir el cliente.
-- Un token que no es un token de cabecera bien formado no se envía (`credentials_unavailable`).
-- Los errores no contienen secretos: `ApiError` no copia cabeceras de la petición, y un fallo de la
-  `TokenSource` o de la `CsrfTokenSource` sale sin su causa.
-- El cuerpo de un error se lee como mucho hasta 64 KiB; `Retry-After` se acepta solo con su gramática y hasta
-  un día.
-- `http:` se acepta para redes internas de confianza (una VPC); en cualquier otra, el token debe viajar por
-  `https:` (RFC 6750 §5.3). En modo BFF sobre `http:` no hay cookie `__Host-` (exige `Secure`), así que las
-  peticiones que cambian estado fallan cerradas: no se arregla quitando el prefijo.
+- The token and the CSRF token travel only to the origin of `baseUrl`, compared with the WHATWG URL algorithm on
+  the resolved URL, never with text patterns (the lesson of Angular's CVE-2025-66035).
+- A request carrying a credential or a CSRF token never follows a redirect, whether `LoomClient` or the caller
+  configured it.
+- A path parameter that is not a primitive (or an array of primitives), or that would end up as `.` or `..`
+  (including the encoded `%2e`), is rejected with `invalid_path_parameter`: it would turn the request into a
+  different route.
+- A `baseUrl` with a query, a fragment or embedded credentials is rejected when the client is constructed.
+- A token that is not a well-formed header token is not sent (`credentials_unavailable`).
+- Errors carry no secrets: `ApiError` does not copy request headers, and a `TokenSource` or `CsrfTokenSource`
+  failure is reported without its cause.
+- An error body is read up to 64 KiB at most; `Retry-After` is accepted only when it matches its grammar, and up
+  to one day.
+- `http:` is accepted for trusted internal networks (a VPC); anywhere else the token must travel over `https:`
+  (RFC 6750 §5.3). In BFF mode over `http:` there is no `__Host-` cookie (it requires `Secure`), so state-changing
+  requests fail closed: dropping the prefix is not the fix.
 
-Límites que conviene conocer:
+Limits worth knowing:
 
-- La frontera es el origen, no la ruta base: cualquier ruta del origen de `baseUrl` recibe el token. La API debe
-  tener un origen propio, no compartir host con otros servicios tras un balanceador por rutas.
-- Las garantías valen mientras la petición use el `fetch` y el `pathSerializer` del cliente; pasar cualquiera de
-  los dos por petición (opción de openapi-fetch) se las salta.
-- `ApiError.fields` solo filtra claves de prototipo en el primer nivel: si se fusiona en profundidad, que sea con
-  una función que ignore `__proto__`.
-- `openapi-fetch` está fijado a una versión exacta porque las guardas dependen de su comportamiento: cada
-  subida se revisa como un cambio de seguridad.
+- The boundary is the origin, not the base path: every path on the origin of `baseUrl` receives the token. Give
+  the API its own origin instead of sharing a host with other services behind a path-based load balancer.
+- The guarantees hold while requests use the client's `fetch` and `pathSerializer`; overriding either per request
+  (an `openapi-fetch` option) bypasses them.
+- `ApiError.fields` filters prototype keys at the first level only: if you deep-merge it, use a function that
+  ignores `__proto__`.
+- `openapi-fetch` is pinned to an exact version because the guards depend on its behavior: every upgrade is
+  reviewed as a security change.
 
-El lint prohíbe `eval`, `new Function`, `dangerouslySetInnerHTML`, `innerHTML` y demás sumideros de HTML,
-IndexedDB y Cache Storage, el almacenamiento del navegador fuera de `ui/preference-store.ts` y `document.cookie`
-fuera de `http/cookie-csrf-token-source.ts`. Es una barandilla, no una frontera: una revisión sigue haciendo
-falta.
+The linter forbids `eval`, `new Function`, `dangerouslySetInnerHTML`, `innerHTML` and the other HTML sinks,
+IndexedDB and Cache Storage, browser storage outside `ui/preference-store.ts`, and `document.cookie` outside
+`http/cookie-csrf-token-source.ts`. It is a guardrail, not a boundary: code review is still required.
 
-### Lo que debe hacer el servidor
+### What the server must do
 
-- Cabeceras: CSP sin `unsafe-inline` ni `unsafe-eval`, `Strict-Transport-Security`, `X-Content-Type-Options:
-  nosniff`, `Referrer-Policy` y `frame-ancestors`.
-- BFF: comparar la cookie y la cabecera CSRF (HMAC ligado a la sesión) y rechazar con
-  `Sec-Fetch-Site: cross-site` los métodos que cambian estado.
-- Tokens de vida corta y revocados al cerrar sesión.
+- Headers: a CSP without `unsafe-inline` or `unsafe-eval`, `Strict-Transport-Security`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `frame-ancestors`.
+- BFF: compare the CSRF cookie with the CSRF header (an HMAC bound to the session), and reject state-changing
+  methods that arrive with `Sec-Fetch-Site: cross-site`.
+- Short-lived tokens, revoked on sign-out.
 
-### Trazabilidad
+### Traceability
 
-| Medida | ISO/IEC 27001:2022 A. | OWASP / IETF |
+| Control | ISO/IEC 27001:2022 Annex A | OWASP / IETF |
 |---|---|---|
-| BFF o PKCE, nada de flujo implícito | 8.5 | RFC 9700; OAuth 2.0 for Browser-Based Apps |
-| Token solo en memoria, solo a su origen, nunca en la URL, sin redirecciones | 8.5, 8.24 | ASVS (tokens, front web); cheat sheet de sesión |
-| Rechazo de parámetros de ruta no primitivos o `.`/`..`, de `baseUrl` con query o credenciales, y de tokens mal formados | 8.9, 8.26, 8.28 | ASVS (validación de entrada); OWASP Top 10 A01, A05 |
-| CSRF: doble envío firmado en modo BFF; nada en bearer | 8.26, 8.28 | Cheat sheet de CSRF (doble envío firmado, Fetch Metadata) |
-| Errores sin secretos; cuerpos de error acotados | 8.28 | ASVS (manejo de errores, recursos) |
-| Sin HTML ni JS dinámico; compatible con CSP | 8.26, 8.28 | ASVS (front web); cheat sheet de CSP |
-| Auditoría de dependencias, lockfile, acciones fijadas por SHA | 8.25, 8.28 | ASVS (configuración y dependencias) |
-| Revisión de seguridad antes de publicar | 8.25, 8.29 | — |
+| BFF or PKCE, never the implicit flow | 8.5 | RFC 9700; OAuth 2.0 for Browser-Based Apps |
+| Token in memory only, sent only to its origin, never in the URL, no redirects | 8.5, 8.24 | ASVS (tokens, web front end); Session Management Cheat Sheet |
+| Rejection of non-primitive or `.`/`..` path parameters, of a `baseUrl` with a query or credentials, and of malformed tokens | 8.9, 8.26, 8.28 | ASVS (input validation); OWASP Top 10 A01, A05 |
+| CSRF: signed double-submit cookie in BFF mode; none needed in bearer mode | 8.26, 8.28 | CSRF Prevention Cheat Sheet (signed double-submit, Fetch Metadata) |
+| Errors without secrets; bounded error bodies | 8.28 | ASVS (error handling, resources) |
+| No dynamic HTML or JavaScript; CSP-compatible | 8.26, 8.28 | ASVS (web front end); Content Security Policy Cheat Sheet |
+| Dependency audit, lockfile, actions pinned by SHA | 8.25, 8.28 | ASVS (configuration and dependencies) |
+| Security review before release | 8.25, 8.29 | — |
 
-## Desarrollo
+## Contributing
 
-```sh
-npm ci
-npm run lint && npm run typecheck && npm test   # unit, contrato y arquitectura
-npm run build && npm run test:dist              # el paquete tal como se distribuye
-npm run test:e2e                                # playground con Playwright y axe: escritorio, y los avisos en dos móviles
-```
+Contributions are welcome. [CONTRIBUTING.md](https://github.com/MassiveDataScope/loom-front/blob/master/CONTRIBUTING.md)
+explains how to set up the project, run the checks and follow the code rules.
 
-Los e2e usan Chromium y WebKit: `npx playwright install chromium webkit` la primera vez.
+## License
 
-Consumidores: periplo (sistema de UI) y beecrawl.
+[Apache-2.0](https://github.com/MassiveDataScope/loom-front/blob/master/LICENSE)
