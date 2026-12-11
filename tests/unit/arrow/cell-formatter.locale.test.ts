@@ -507,15 +507,15 @@ describe("CellFormatter locale cost", () => {
     const afterConstruction = numbers.mock.calls.length;
 
     formatter.format(scaleTwo, 0);
-    expect(numbers.mock.calls.length).toBe(afterConstruction + 1);
+    expect(numbers.mock.calls).toHaveLength(afterConstruction + 1);
     formatter.format(scaleFour, 0);
-    expect(numbers.mock.calls.length).toBe(afterConstruction + 2);
+    expect(numbers.mock.calls).toHaveLength(afterConstruction + 2);
 
     for (let index = 1; index < rows; index++) {
       formatter.format(scaleTwo, index);
       formatter.format(scaleFour, index);
     }
-    expect(numbers.mock.calls.length).toBe(afterConstruction + 2);
+    expect(numbers.mock.calls).toHaveLength(afterConstruction + 2);
   });
 
   it.each([
@@ -529,6 +529,6 @@ describe("CellFormatter locale cost", () => {
 
     formatter.format(vector, 0);
 
-    expect(numbers.mock.calls.length).toBe(afterConstruction);
+    expect(numbers.mock.calls).toHaveLength(afterConstruction);
   });
 });

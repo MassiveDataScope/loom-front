@@ -32,7 +32,15 @@ export interface DialogProps {
  * inert background for free. Esc and a click on the scrim both close it; the element that had
  * focus before it opened gets it back, so opening and closing this never costs a place in the page.
  */
-export function Dialog({ open, titleId, anchor = "center", size, className, children, onClose }: DialogProps) {
+export function Dialog({
+  open,
+  titleId,
+  anchor = "center",
+  size,
+  className,
+  children,
+  onClose,
+}: Readonly<DialogProps>) {
   const ref = useRef<HTMLDialogElement>(null);
   const onCloseRef = useRef(onClose);
   useLayoutEffect(() => {
