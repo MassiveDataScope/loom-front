@@ -353,9 +353,9 @@ const client = new LoomClient<paths>({ baseUrl: "/api/v1", csrf: { source: new C
   the resolved URL, never with text patterns (the lesson of Angular's CVE-2025-66035).
 - A request carrying a credential or a CSRF token never follows a redirect, whether `LoomClient` or the caller
   configured it.
-- A path parameter that is not a primitive (or an array of primitives), or that would end up as `.` or `..`
-  (including the encoded `%2e`), is rejected with `invalid_path_parameter`: it would turn the request into a
-  different route.
+- A path parameter that is not a primitive (or an array of primitives), that is empty or holds an empty item,
+  or that would end up as `.` or `..` (including the encoded `%2e`), is rejected with `invalid_path_parameter`:
+  it would turn the request into a different route.
 - A `baseUrl` with a query, a fragment or embedded credentials is rejected when the client is constructed.
 - A token that is not a well-formed header token is not sent (`credentials_unavailable`).
 - Errors carry no secrets: `ApiError` does not copy request headers, and a `TokenSource` or `CsrfTokenSource`
