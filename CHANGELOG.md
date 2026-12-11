@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/MassiveDataScope/loom-front/compare/v0.1.0...v0.1.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **http:** refuse an empty path parameter ([f5c1bb6](https://github.com/MassiveDataScope/loom-front/commit/f5c1bb6e27e180fc2610380ed3c08b67cb6ad405))
+* **http:** refuse an empty path parameter ([1ec8a67](https://github.com/MassiveDataScope/loom-front/commit/1ec8a67ba383d8c7e53dfaf6c11716dd63884e41))
+
 ## 0.1.0 (2026-12-10)
 
 
