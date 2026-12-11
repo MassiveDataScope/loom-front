@@ -92,7 +92,7 @@
   },
   "peerDependencies": {
     "@tanstack/react-virtual": "^3.14.13",
-    "apache-arrow": "^18.1.0",
+    "apache-arrow": "^21.2.0",
     "react": "^19.0.0",
     "vitest": "^4.0.0"
   },
@@ -126,7 +126,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "@vitest/coverage-v8": "~4.1.11",
-    "apache-arrow": "^18.1.0",
+    "apache-arrow": "^21.2.0",
     "eslint": "^10.11.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fast-check": "4.11.0",
