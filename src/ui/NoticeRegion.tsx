@@ -203,9 +203,11 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
   }, [center]);
 
   const handlePointerOver = (event: PointerEvent<HTMLElement>) => {
-    center.pause("pointer", holder);
     const place = Array.from(list.current?.children ?? []).findIndex((item) => item.contains(event.target as Node));
-    hoveredId.current = drawnIds.current[place] ?? null;
+    const noticeId = drawnIds.current[place];
+    if (noticeId === undefined) return;
+    center.pause("pointer", holder);
+    hoveredId.current = noticeId;
   };
   const handlePointerLeave = () => {
     hoveredId.current = null;
