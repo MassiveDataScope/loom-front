@@ -18,11 +18,41 @@ Every pull request must pass the same checks as CI:
 
 ```sh
 npm run format:check && npm run lint && npm run typecheck && npm test   # unit, contract and architecture tests
-npm run build && npm run test:dist              # the package exactly as it is published
+npm run build && npm run test:dist              # the package exactly as it is published, publint and attw included
 npm run test:e2e                                # the playground in Playwright with axe: desktop, plus notices on two mobile viewports
 ```
 
 `npm run playground` serves the playground locally.
+
+### What CI adds
+
+| Gate                            | Fails when                                                                                      | Reproduce locally                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `pr-title`                      | the title is not a Conventional Commit with a known scope, or has `!` without the `major` label | `printf 'feat(ui): x\n' \| npx --no -- commitlint`          |
+| `commits`                       | a commit message of the pull request breaks the same rules                                      | `npx --no -- commitlint --from origin/master`               |
+| `check (24)`, `check (current)` | lint, types, tests or `dist` fail on the oldest supported Node or on the latest one             | `npm test` on each version                                  |
+| coverage                        | statements, branches, functions or lines drop below the thresholds in `vitest.config.ts`        | `npm run test:coverage`                                     |
+| package                         | publint (strict) or Are the Types Wrong find a problem in the packed tarball                    | `npm run build && npm run check:package`                    |
+| `sonar`                         | the SonarCloud quality gate fails on the new code                                               | the pull request's SonarCloud comment                       |
+| `zizmor`                        | a workflow has a medium or higher finding                                                       | `uvx zizmor@1.33.1 --min-severity medium .github/workflows` |
+
+Codecov reports coverage on each pull request but never fails it. [OpenSSF Scorecard](https://scorecard.dev) runs
+weekly and on every push to `master`.
+
+### Deliberate exceptions
+
+- **Are the Types Wrong** excludes `styles.css` and `tokens.css`: style sheets have no types by design. It uses the
+  `esm-only` profile because the package does not support `require`.
+- **commitlint** turns `subject-case` off: Dependabot writes `Bump …` with a capital and its messages cannot be
+  changed.
+- **SonarCloud** ignores `typescript:S2187` in contract and documentation tests, whose cases the imported batteries
+  register, and `typescript:S1607` in the end-to-end tests, which skip a test on purpose by device.
+- **Workflows** install with `npm ci --ignore-scripts`, so no dependency runs code at install time; hooks are only
+  for contributors. The release jobs keep no `setup-node` cache, because a poisoned cache would run where the
+  publish credential is minted.
+- **CodeQL** runs through GitHub's default setup; a second, workflow-run analysis would be rejected.
+- **Dependabot** pull requests merge themselves on patch and minor updates once every check passes, except
+  `openapi-fetch`, which is pinned and reviewed by hand as a security change.
 
 ### Git hooks
 
@@ -65,7 +95,9 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 `fix(arrow): …`). [release-please](https://github.com/googleapis/release-please) reads them to choose the next
 version and write the changelog. Each push to `master` runs release-please, and releasable commits create or update
 a release pull request. Merging it tags the version and stages it on npm with trusted publishing, and a maintainer
-approves it with 2FA before it goes live.
+approves it with 2FA before it goes live. Each GitHub release also carries the tarball and its signed provenance
+(`<tarball>.sigstore.json`): `gh attestation verify <tarball> --repo MassiveDataScope/loom-front --bundle <tarball>.sigstore.json`
+checks it.
 
 ## Reporting a vulnerability
 

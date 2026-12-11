@@ -17,20 +17,24 @@ defaults:
 
 jobs:
   check:
-    name: check
+    name: check (${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["24", "current"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run format:check
       - run: npm run lint
@@ -38,7 +42,43 @@ jobs:
       - run: npm run test:coverage
       - run: npm run build
       - run: npm run test:dist
-      - run: npm publish --dry-run
+      - run: npm pack --dry-run --ignore-scripts
+      - if: ${{ matrix.node == '24' }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: ./coverage/lcov.info
+          disable_search: true
+          flags: unit
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+      - if: ${{ matrix.node == '24' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
+
+  sonar:
+    name: sonar
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          path: coverage
+      - if: ${{ github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   e2e:
     name: e2e
@@ -54,8 +94,7 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-      - run: npm ci
-      # --no keeps npx on the locked Playwright: the browser build must match it.
+      - run: npm ci --ignore-scripts
       - run: npx --no playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - name: Store the Playwright report
@@ -85,12 +124,28 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci --ignore-scripts
-      # Hooks can be skipped with --no-verify; release-please reads every commit that reaches master.
       - if: ${{ github.event_name == 'pull_request' }}
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: npx --no -- commitlint --from "$BASE" --to "$HEAD" --verbose
+
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          min-severity: medium
+          advanced-security: false
+          annotations: true
 
   security:
     permissions:
@@ -99,15 +154,13 @@ jobs:
       pull-requests: write # dependency review comment
       actions: read # CodeQL
     uses: MassiveDataScope/loom-actions/.github/workflows/repo-security.yml@162f79c6b75e77b9f090df823db968cbb93fa817 # v1.13.3
-    # No codeql-languages: GitHub's CodeQL default setup analyses this public repository, and it rejects a second,
-    # workflow-run CodeQL upload. The CodeQL permissions above stay because GitHub checks them for the called jobs.
     with:
       dependency-review: true
 
   gate:
     name: gate
     if: ${{ always() }}
-    needs: [check, commits, e2e, security]
+    needs: [check, commits, e2e, security, sonar, zizmor]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
