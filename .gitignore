@@ -17,3 +17,4 @@ test-results/
 
 # npm pack output
 *.tgz
+.pack/
