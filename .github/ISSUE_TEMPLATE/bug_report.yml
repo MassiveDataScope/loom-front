@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in loom-front does not work as documented.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version of @massivedatascope/loom-front, from `npm ls @massivedatascope/loom-front`.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: entry
+    attributes:
+      label: Entry point
+      options: [core, http, arrow, react, ui, grid, testing, testing/vitest, styles]
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The smallest code that shows the problem.
+      render: tsx
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, Node.js and bundler versions.
