@@ -4,6 +4,7 @@
 [![CI](https://github.com/MassiveDataScope/loom-front/actions/workflows/ci.yml/badge.svg)](https://github.com/MassiveDataScope/loom-front/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/MassiveDataScope/loom-front/graph/badge.svg)](https://codecov.io/gh/MassiveDataScope/loom-front)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/MassiveDataScope/loom-front/badge)](https://scorecard.dev/viewer/?uri=github.com/MassiveDataScope/loom-front)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18000/badge)](https://www.bestpractices.dev/projects/18000)
 [![License](https://img.shields.io/npm/l/@massivedatascope/loom-front)](https://github.com/MassiveDataScope/loom-front/blob/master/LICENSE)
 
 Framework-agnostic front-end building blocks for systems built with [loom](https://github.com/MassiveDataScope/loom-py).
