@@ -13,7 +13,6 @@ for (const theme of ["light", "dark"] as const) {
     await expect(notices).toHaveCount(4);
     await page.keyboard.press("F8");
     await expect(notices.last()).toBeFocused();
-    // A notice fades in: measured halfway, its text has less contrast than it ends up with.
     await expect(notices.last()).toHaveCSS("opacity", "1");
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -30,7 +29,6 @@ test("keeps the close button at its desktop size where the pointer is fine", asy
   await page.goto("/");
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
 
-  // Mid-entry the notice is still sliding in, and its subpixel offset skews the measured box: wait until it settles.
   const notice = page.getByRole("region", REGION).getByRole("listitem");
   await expect(notice).toHaveCSS("opacity", "1");
   const close = await notice.getByRole("button", { name: "Close" }).boundingBox();
@@ -232,13 +230,14 @@ test("lets the other notices expire after the one under the pointer is closed, t
   await page.clock.pauseAt(10_000);
   await page.getByRole("button", { name: "Notify info", exact: true }).click();
   await page.getByRole("button", { name: "Notify success", exact: true }).click();
-  const notices = page.getByRole("region", REGION).getByRole("listitem");
+  const region = page.getByRole("region", REGION);
+  const notices = region.getByRole("listitem");
 
   await notices.first().getByRole("button", { name: "Close" }).click();
   await expect(notices).toHaveCount(1);
   await expect(notices).toBeFocused();
-  // The focus went to the notice that stays and holds its time: it leaves without the pointer moving, which would lift the hold by itself.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect.poll(() => region.evaluate((section) => section.matches(":hover"))).toBe(false);
   await page.clock.runFor(6200);
 
   await expect(notices).toHaveCount(0);
