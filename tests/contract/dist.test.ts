@@ -208,3 +208,9 @@ describe("the published types", () => {
     60_000,
   );
 });
+
+describe("the packed tarball", () => {
+  it("passes publint, strict, and Are the Types Wrong for an ESM-only package", () => {
+    expect(() => execFileSync("npm", ["run", "--silent", "check:package"], { cwd: ROOT, stdio: "pipe" })).not.toThrow();
+  }, 120_000);
+});
