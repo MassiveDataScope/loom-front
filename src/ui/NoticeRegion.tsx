@@ -330,7 +330,7 @@ interface NoticeItemProps {
   onDismiss(): void;
 }
 
-function NoticeItem({ notice, labels, onRemovedWithFocus, onDismiss }: NoticeItemProps) {
+function NoticeItem({ notice, labels, onRemovedWithFocus, onDismiss }: Readonly<NoticeItemProps>) {
   const item = useRef<HTMLLIElement>(null);
   const titleId = useId();
   const noticeId = notice.id;

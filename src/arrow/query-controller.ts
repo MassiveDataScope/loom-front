@@ -240,7 +240,8 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
 
   private setState(next: QueryExecution<TStatus>): void {
     this.state = next;
-    for (const listener of [...this.listeners]) listener();
+    const listenersNow = [...this.listeners];
+    for (const listener of listenersNow) listener();
   }
 
   private isCurrent(run: Run): boolean {

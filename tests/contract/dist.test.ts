@@ -129,7 +129,7 @@ describe("the built package", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets.length).toBe(19);
+    expect(targets).toHaveLength(19);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 

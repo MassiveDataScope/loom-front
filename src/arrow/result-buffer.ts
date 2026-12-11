@@ -145,7 +145,8 @@ export class ResultBuffer implements BatchSink {
 
   private columnVector(batchIndex: number, column: number): Vector | undefined {
     const vectors = (this.columnVectors[batchIndex] ??= []);
-    return (vectors[column] ??= this.batches[batchIndex]?.getChildAt(column) ?? undefined);
+    vectors[column] ??= this.batches[batchIndex]?.getChildAt(column) ?? undefined;
+    return vectors[column];
   }
 
   private release(): void {
@@ -160,7 +161,8 @@ export class ResultBuffer implements BatchSink {
 
   private publish(completeness: Completeness): void {
     this.snapshot = { revision: this.snapshot.revision + 1, rowCount: this.rowCount, completeness };
-    for (const listener of [...this.listeners]) listener();
+    const listenersNow = [...this.listeners];
+    for (const listener of listenersNow) listener();
   }
 
   private batchIndexOf(row: number): number {
