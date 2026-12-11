@@ -31,6 +31,22 @@ describe("LoomClient hardening (security review)", () => {
     );
   });
 
+  describe("an empty path parameter cannot drop its segment and reach the parent route", () => {
+    it.each([
+      ["an empty string", ""],
+      ["an empty array", [] as unknown as string],
+      ["an array with an empty item", [""] as unknown as string],
+      ["an array with a hole", new Array<string>(1) as unknown as string],
+      ["an array with an empty item among others", ["a", ""] as unknown as string],
+    ])("refuses %s and sends nothing", async (_title, id) => {
+      const { client, sent } = new RecordingClient({ csrf: { source: csrfSource } }, noContent);
+      const failure = await failureOf(client.api.DELETE("/queries/{id}", { params: { path: { id } } }));
+      expect(failure.code).toBe("invalid_path_parameter");
+      expect(failure.message).toBe("A path parameter may not be empty");
+      expect(sent()).toEqual([]);
+    });
+  });
+
   describe("an untyped path parameter cannot smuggle a route either (final review F1)", () => {
     it.each([{ "%2e%2e/%2e%2e/admin/users/7?": "" }, { "..\\..\\admin": "" }, { a: 1 }])(
       "refuses the object %j and sends nothing",

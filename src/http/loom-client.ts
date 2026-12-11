@@ -49,8 +49,8 @@ const SEGMENT_SEPARATOR = /[\\/]/;
  * - A request carrying a credential or a CSRF token never follows a redirect, whoever set the header.
  * - The CSRF token only goes on state-changing methods, and only when `csrf` is configured.
  * - A credential that is not a well-formed header token is never sent.
- * - A path parameter that is not a primitive (or an array of them), or that would become a dot segment, is
- *   refused: it would turn the request into one for another route.
+ * - A path parameter that is not a primitive (or an array of them), that is empty or holds an empty item, or
+ *   that would become a dot segment, is refused: it would turn the request into one for another route.
  *
  * The boundary is the origin, not the base path: every path on `baseUrl`'s origin receives the credential, so
  * the API should have an origin of its own. The guarantees hold while a request keeps the client's `fetch` and
@@ -113,11 +113,19 @@ export class LoomClient<Paths extends object> {
         "A path parameter must be a string, a number or a boolean",
       );
     }
+    if (Object.values(params).some((value) => LoomClient.#hasEmptyValue(value))) {
+      throw ApiError.fromClientFailure("invalid_path_parameter", "A path parameter may not be empty");
+    }
     const serialized = defaultPathSerializer(pathname, params);
     if (serialized.split(SEGMENT_SEPARATOR).some((segment) => DOT_SEGMENT.test(segment.replace(ENCODED_DOT, ".")))) {
       throw ApiError.fromClientFailure("invalid_path_parameter", "A path parameter may not be . or ..");
     }
     return serialized;
+  }
+
+  static #hasEmptyValue(value: unknown): boolean {
+    if (!Array.isArray(value)) return value === "";
+    return value.length === 0 || Array.from(value).some((item) => item === "" || item === undefined);
   }
 
   /** A primitive or an array of primitives; an absent value is left to openapi-fetch, as before. */
