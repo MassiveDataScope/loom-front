@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/MassiveDataScope/loom-front/compare/v0.1.1...v0.1.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ui:** hold the notices only while the pointer is on one of them ([#17](https://github.com/MassiveDataScope/loom-front/issues/17)) ([8611523](https://github.com/MassiveDataScope/loom-front/commit/861152374ae5ba289223785cf16032faf8262596))
+
 ## [0.1.1](https://github.com/MassiveDataScope/loom-front/compare/v0.1.0...v0.1.1) (2026-12-11)
 
 

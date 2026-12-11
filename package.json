@@ -1,6 +1,6 @@
 {
   "name": "@massivedatascope/loom-front",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Agnostic front base for systems built with loom: typed loom.rest client, Arrow IPC streaming, React bindings and UI pieces",
   "license": "Apache-2.0",
   "keywords": [
