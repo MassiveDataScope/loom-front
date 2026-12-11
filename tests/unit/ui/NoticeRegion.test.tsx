@@ -405,7 +405,7 @@ describe("NoticeRegion", () => {
       expect(screen.getByRole("status").textContent).toBe("");
     });
 
-    it("keeps a notice while the pointer is on the region, and gives it the time it had left afterwards", () => {
+    it("keeps a notice while the pointer is on a notice, and gives it the time it had left afterwards", () => {
       const time = new ManualTime();
       const center = new NoticeCenter(time);
       render(<NoticeRegion center={center} />);
@@ -1262,6 +1262,48 @@ describe("NoticeRegion", () => {
       view.unmount();
 
       expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  describe("what the pointer is on inside the region", () => {
+    it("holds the time when the pointer is on a part inside a notice", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      render(<NoticeRegion center={center} />);
+      act(() => void center.notify({ tone: "info", title: "Saved" }));
+
+      fireEvent.pointerOver(within(screen.getByRole("listitem")).getByRole("button", { name: "Close" }));
+
+      expect(time.pendingDelays).toEqual([]);
+    });
+
+    it("lets time run when the pointer is over the list but on no notice", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      render(<NoticeRegion center={center} />);
+      act(() => void center.notify({ tone: "info", title: "Saved" }));
+
+      fireEvent.pointerOver(screen.getByRole("list"));
+
+      expect(time.pendingDelays).toEqual([6000]);
+    });
+
+    it("lets time run when the browser reports the list under the pointer after the notice there is closed", () => {
+      const time = new ManualTime();
+      const center = new NoticeCenter(time);
+      render(<NoticeRegion center={center} />);
+      act(() => {
+        center.notify({ tone: "info", title: "First" });
+        center.notify({ tone: "info", title: "Second" });
+      });
+      const [first] = screen.getAllByRole("listitem");
+      if (!first) throw new Error("no notice shown");
+      fireEvent.pointerEnter(first);
+      fireEvent.click(within(first).getByRole("button", { name: "Close" }));
+
+      fireEvent.pointerOver(screen.getByRole("list"));
+
+      expect(time.pendingDelays).toEqual([6000]);
     });
   });
 
