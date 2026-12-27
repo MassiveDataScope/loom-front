@@ -12,6 +12,11 @@ export interface SessionGuard {
   /** Identifies the credential in use without revealing it. */
   readonly epoch: number;
   /**
+   * Whether the credential the browser would send is still this session's, told without asking the server; `renew`
+   * settles it when it is not. Left out where the session's credential cannot change under it.
+   */
+  isCredentialCurrent?(): boolean;
+  /**
    * Renews at most once per `epoch`: a caller refused with an older one is answered `true` at once.
    *
    * @returns `false` when the session has ended.

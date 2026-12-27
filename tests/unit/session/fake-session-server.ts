@@ -33,9 +33,24 @@ export class FakeSessionServer {
     return account;
   }
 
-  signOut(): void {
+  /** The CSRF value of the session in force, as its script-readable cookie holds it. */
+  get csrfToken(): string | null {
+    return this.account && `csrf-${this.account.id}`;
+  }
+
+  /** A cookie sign-out: refused at the door unless the header names the session of the cookie. */
+  signOut(csrfToken: string | null): void {
     this.reach();
+    if (csrfToken !== this.csrfToken) throw ApiError.fromLoomBody(403, { detail: { code: "csrf_rejected" } });
     this.end();
+  }
+
+  /** A bearer sign-out: ends the session of whoever the token is, and no other. */
+  revoke(token: string | null): void {
+    this.reach();
+    const owner = token === null ? undefined : this.tokens.get(token);
+    if (owner && owner.id === this.account?.id) this.account = null;
+    for (const [issued, account] of this.tokens) if (account.id === owner?.id) this.tokens.delete(issued);
   }
 
   reach(): void {

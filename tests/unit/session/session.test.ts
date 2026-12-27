@@ -295,6 +295,8 @@ describe("Session", () => {
 
   it("keeps quiet when what another tab told it to read cannot be read", async () => {
     const { session, gateway, tabs } = await openSession();
+    // Another cookie, so that there is something to read: the requests of this tab are held back by it meanwhile.
+    gateway.signIn(BOB);
     gateway.setReachable(false);
     tabs.join().announce({ kind: "started" });
     await settled();
@@ -328,7 +330,8 @@ describe("Session", () => {
       expect(signal.reason).toMatchObject({ code: "session_ended" });
       expect(session.signal.aborted).toBe(false);
       expect(session.epoch).toBeGreaterThan(epoch);
-      expect(tabs.announced).toEqual([{ kind: "started" }]);
+      // The start, and the news of the other person for the tabs that have not heard.
+      expect(tabs.announced).toEqual([{ kind: "started" }, { kind: "started" }]);
       expect(gateway.forgets).toBe(0);
     });
 
@@ -497,7 +500,8 @@ describe("Session", () => {
       expect(signal.aborted).toBe(true);
       expect(session.signal.aborted).toBe(false);
       expect(session.epoch).toBe(epoch + 1);
-      expect(tabs.announced).toEqual([{ kind: "started" }]);
+      // The start, and the news of the other person.
+      expect(tabs.announced).toEqual([{ kind: "started" }, { kind: "started" }]);
       expect(gateway.forgets).toBe(0);
     });
 
@@ -544,6 +548,8 @@ describe("Session", () => {
     async function threeTabs() {
       const first = new MemorySessionTabs();
       const server = new SlowGateway({ account: ADA });
+      // One double serves all three, so it cannot hold a credential per tab: each reads what it is told of.
+      Object.assign(server, { compareCredential: undefined });
       const all = [first, first.join(), first.join()].map((tabs) => ({
         tabs,
         session: new Session({ gateway: server, tabs }),
@@ -588,6 +594,203 @@ describe("Session", () => {
       expect(server.signOuts).toBe(reason === "signed_out" ? 1 : 0);
       expect(server.renewals).toBe(reason === "expired" ? 1 : 0);
       expect(server.forgets).toBe(reason === "expired" ? 3 : 2);
+    });
+  });
+
+  describe("telling the other tabs of another person", () => {
+    /** Several tabs of one browser, all open with Ada, and what each has announced since. */
+    async function tabsOpen(count: number) {
+      const gateway = new ExpiringGateway({ account: ADA });
+      // As in `three tabs`: one double cannot hold a credential per tab.
+      Object.assign(gateway, { compareCredential: undefined });
+      const first = new MemorySessionTabs();
+      const tabs = [first, ...Array.from({ length: count - 1 }, () => first.join())];
+      const sessions = tabs.map((tab) => new Session({ gateway, tabs: tab }));
+      for (const session of sessions) await session.start();
+      await settled();
+      for (const tab of tabs) tab.announced.length = 0;
+      const accounts = () => sessions.map((session) => session.getSnapshot().account?.id);
+      const announced = () => tabs.map((tab) => tab.announced.map((change) => change.kind).join());
+      return { gateway, tabs, sessions, accounts, announced };
+    }
+
+    class ExpiringGateway extends MemorySessionGateway {
+      /** How many of the next reads find the credential expired. */
+      expiredReads = 0;
+
+      override async loadAccount(signal: AbortSignal): Promise<SessionAccount | null> {
+        const account = await super.loadAccount(signal);
+        return this.expiredReads-- > 0 ? null : account;
+      }
+    }
+
+    it.each(["refreshAccount", "start"] as const)("says started once %s has opened them", async (operation) => {
+      const { gateway, sessions, accounts, announced } = await tabsOpen(2);
+      gateway.signIn(BOB);
+      await sessions[0]![operation]();
+      await settled();
+      expect(accounts()).toEqual(["u-2", "u-2"]);
+      expect(announced()).toEqual(["started", ""]);
+    });
+
+    it("says nothing when the same account is read again", async () => {
+      const { sessions, announced } = await tabsOpen(2);
+      await sessions[0]!.refreshAccount();
+      await settled();
+      expect(announced()).toEqual(["", ""]);
+    });
+
+    it("settles with three tabs, also when two find out at once", async () => {
+      const { gateway, sessions, accounts, announced } = await tabsOpen(3);
+      gateway.signIn(BOB);
+      await Promise.all([sessions[0]!.refreshAccount(), sessions[1]!.refreshAccount()]);
+      await settled();
+      const afterwards = announced();
+      const { loads } = gateway;
+      await settled();
+      expect(accounts()).toEqual(["u-2", "u-2", "u-2"]);
+      // The second hears of it before its own read is done, so it has nothing of its own to tell.
+      expect(afterwards).toEqual(["started", "", ""]);
+      expect(announced()).toEqual(afterwards);
+      expect(gateway.loads).toBe(loads);
+    });
+
+    it("says it after a renewal of its own found them", async () => {
+      const { gateway, sessions, accounts, announced } = await tabsOpen(3);
+      gateway.signIn(BOB);
+      await sessions[0]!.renew(sessions[0]!.epoch);
+      await settled();
+      expect(accounts()).toEqual(["u-2", "u-2", "u-2"]);
+      expect(announced()).toEqual(["started", "", ""]);
+    });
+
+    it("does not say it back when another tab's news led to the renewal that found them", async () => {
+      const { gateway, tabs, accounts, announced } = await tabsOpen(2);
+      gateway.signIn(BOB);
+      gateway.expiredReads = 1;
+      tabs[1]!.announce({ kind: "started" });
+      await settled();
+      await settled();
+      expect(accounts()[0]).toBe("u-2");
+      expect(announced()[0]).toBe("");
+    });
+  });
+
+  describe("a credential that is another session's", () => {
+    it("is opened as the account is, before anyone is told", async () => {
+      const { session, gateway } = sessionOver();
+      const opened: string[] = [];
+      vi.spyOn(gateway, "openCredential").mockImplementation((id) => void opened.push(id));
+      session.subscribe(() => opened.push(session.getSnapshot().state));
+      await session.start();
+      expect(opened).toEqual(["u-1", "open"]);
+    });
+
+    it("signs out this tab without telling the others, whose it is", async () => {
+      const { session, gateway, tabs } = await openSession();
+      gateway.signIn(BOB);
+      await session.signOut();
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", signOutState: "unconfirmed" });
+      expect(tabs.announced).toEqual([{ kind: "started" }]);
+      expect(gateway.signedIn).toEqual(BOB);
+    });
+  });
+
+  describe("following news of a session started elsewhere", () => {
+    async function told(prepare: (gateway: SlowGateway) => void) {
+      const open = await openSession();
+      prepare(open.gateway);
+      const { loads } = open.gateway;
+      open.tabs.join().announce({ kind: "started" });
+      await settled();
+      return { ...open, reads: open.gateway.loads - loads };
+    }
+
+    it("reads nothing while the credential is still its own", async () => {
+      const { reads } = await told(() => undefined);
+      expect(reads).toBe(0);
+    });
+
+    it("reads once the credential is another's", async () => {
+      const { reads, session } = await told((gateway) => gateway.signIn(BOB));
+      expect(reads).toBe(1);
+      expect(session.getSnapshot().account).toEqual(BOB);
+    });
+
+    it("ends here, telling nobody, when it cannot read and has nothing to compare", async () => {
+      const { session, tabs } = await told((gateway) => {
+        vi.spyOn(gateway, "compareCredential").mockReturnValue("unknown");
+        gateway.setReachable(false);
+      });
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", account: null, endReason: "expired" });
+      expect(session.signal.aborted).toBe(true);
+      expect(tabs.announced).toEqual([{ kind: "started" }]);
+    });
+
+    it("stays open when it cannot read and the credential is its own to keep", async () => {
+      const { session } = await told((gateway) => {
+        Object.assign(gateway, { compareCredential: undefined });
+        gateway.setReachable(false);
+      });
+      expect(session.getSnapshot()).toMatchObject({ state: "open", account: ADA });
+    });
+
+    it.each(["pending", "unconfirmed", "confirmed"] as const)(
+      "does not reopen a tab whose own sign-out is %s",
+      async (signOutState) => {
+        const { session, gateway, tabs } = await openSession();
+        const held = new Held<void>();
+        if (signOutState === "pending") vi.spyOn(gateway, "signOut").mockReturnValue(held.promise);
+        if (signOutState === "unconfirmed") gateway.setReachable(false);
+        void session.signOut();
+        await settled();
+        gateway.setReachable(true);
+        gateway.signIn(BOB);
+        const { loads } = gateway;
+        tabs.join().announce({ kind: "started" });
+        await settled();
+        held.resolve();
+        await settled();
+        expect(session.getSnapshot()).toMatchObject({ state: "ended", endReason: "signed_out" });
+        expect(gateway.loads).toBe(loads);
+        await session.start();
+        expect(session.getSnapshot()).toMatchObject({ state: "open", account: BOB });
+      },
+    );
+  });
+
+  describe("whether its credential is still its own", () => {
+    it("says so from the gateway's comparison, without asking the server", async () => {
+      const { session, gateway } = await openSession();
+      const { loads } = gateway;
+      const compare = vi.spyOn(gateway, "compareCredential");
+      for (const [comparison, isCurrent] of [
+        ["same", true],
+        ["unknown", true],
+        ["missing", false],
+        ["other", false],
+      ] as const) {
+        compare.mockReturnValue(comparison);
+        expect(session.isCredentialCurrent()).toBe(isCurrent);
+      }
+      Object.assign(gateway, { compareCredential: undefined });
+      expect(session.isCredentialCurrent()).toBe(true);
+      expect(gateway.loads).toBe(loads);
+    });
+
+    it.each([
+      [true, "open"],
+      [undefined, "checking"],
+    ] as const)("reads the account without waiting for other tabs: %s", async (loadsWithoutTurn, state) => {
+      const { session, gateway, tabs } = sessionOver();
+      Object.assign(gateway, { loadsWithoutTurn });
+      const held = new Held<void>();
+      void tabs.join().takeTurn(() => held.promise);
+      const starting = session.start();
+      await settled();
+      expect(session.getSnapshot().state).toBe(state);
+      held.resolve();
+      await starting;
     });
   });
 });

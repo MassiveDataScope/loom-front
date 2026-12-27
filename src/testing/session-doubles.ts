@@ -1,12 +1,21 @@
 import type { SessionAccount } from "../core/index.js";
-import type { RenewalOutcome, SessionChange, SessionGateway, SessionTabs } from "../session/index.js";
+import type {
+  CredentialComparison,
+  RenewalOutcome,
+  SessionChange,
+  SessionGateway,
+  SessionTabs,
+} from "../session/index.js";
 
 export interface MemorySessionGatewayOptions {
   /** Who is signed in from the start: nobody unless given. */
   readonly account?: SessionAccount | null;
 }
 
-/** In-memory `SessionGateway`, which is also the server it talks to: a test signs people in and out of it. */
+/**
+ * In-memory `SessionGateway`, which is also the server it talks to: a test signs people in and out of it. It holds
+ * one credential, as one tab does: sessions that share an instance share it too.
+ */
 export class MemorySessionGateway implements SessionGateway {
   /** How many times each operation was asked for. */
   loads = 0;
@@ -14,9 +23,25 @@ export class MemorySessionGateway implements SessionGateway {
   signOuts = 0;
   protected account: SessionAccount | null;
   private isReachable = true;
+  private openedId: string | null = null;
 
   constructor({ account = null }: MemorySessionGatewayOptions = {}) {
     this.account = account;
+  }
+
+  /** Who the server holds to be signed in now. */
+  get signedIn(): SessionAccount | null {
+    return this.account;
+  }
+
+  openCredential(accountId: string): void {
+    this.openedId = accountId;
+  }
+
+  /** The double plays a browser cookie: a server-side end leaves it, another person's sign-in replaces it. */
+  compareCredential(): CredentialComparison {
+    if (this.openedId === null) return "unknown";
+    return this.account && this.account.id !== this.openedId ? "other" : "same";
   }
 
   /** Someone signs in, another person included, or the account of who is signed in changes. */
@@ -50,6 +75,10 @@ export class MemorySessionGateway implements SessionGateway {
   async signOut(): Promise<void> {
     this.signOuts++;
     this.reach();
+    // As a server does: the session of another is not ended with this one's proof.
+    if (this.account && this.openedId !== null && this.account.id !== this.openedId) {
+      throw new Error("Another session's sign-out was refused");
+    }
     this.account = null;
   }
 

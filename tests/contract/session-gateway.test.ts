@@ -8,6 +8,7 @@ describeSessionGatewayContract("MemorySessionGateway", ({ account }) => {
   return {
     gateway,
     signInAs: (other) => gateway.signIn(other),
+    signedIn: () => gateway.signedIn,
     endSession: () => gateway.expire(),
     setReachable: (isReachable) => gateway.setReachable(isReachable),
   };
@@ -15,13 +16,14 @@ describeSessionGatewayContract("MemorySessionGateway", ({ account }) => {
 
 describeSessionGatewayContract("CookieSessionGateway", ({ account }) => {
   const server = new FakeSessionServer(account);
-  const gateway = new CookieSessionGateway({
-    loadAccount: async () => server.accountFor(),
-    signOut: async () => server.signOut(),
-  });
+  const gateway = new CookieSessionGateway(
+    { loadAccount: async () => server.accountFor(), signOut: async (csrfToken) => server.signOut(csrfToken) },
+    { loadCsrfToken: () => server.csrfToken },
+  );
   return {
     gateway,
     signInAs: (other) => void (server.account = other),
+    signedIn: () => server.account,
     endSession: () => server.end(),
     setReachable: (is) => void (server.isReachable = is),
   };
@@ -32,11 +34,12 @@ describeSessionGatewayContract("TokenSessionGateway", ({ account }) => {
   const gateway: TokenSessionGateway = new TokenSessionGateway({
     requestToken: async () => server.issueToken(),
     loadAccount: async (token) => server.accountFor(token),
-    signOut: async () => server.signOut(),
+    signOut: async (token) => server.revoke(token),
   });
   return {
     gateway,
     signInAs: (other) => void (server.account = other),
+    signedIn: () => server.account,
     endSession: () => server.end(),
     setReachable: (is) => void (server.isReachable = is),
   };

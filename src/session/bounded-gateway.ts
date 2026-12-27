@@ -9,14 +9,15 @@ import type { SessionTabs } from "./session-tabs.js";
  */
 export class BoundedGateway {
   constructor(
-    private readonly gateway: SessionGateway,
+    readonly gateway: SessionGateway,
     private readonly tabs: SessionTabs,
     private readonly limitMs: number,
   ) {}
 
   /** @param cancel - Ends the wait early, with its reason. */
   loadAccount(cancel?: AbortSignal): Promise<SessionAccount | null> {
-    return this.inTurn((signal) => this.gateway.loadAccount(signal), cancel);
+    const load = (signal: AbortSignal) => this.gateway.loadAccount(signal);
+    return this.gateway.loadsWithoutTurn ? this.withinLimit(load, cancel) : this.inTurn(load, cancel);
   }
 
   /** @param accountId - Read once the turn comes: who is open may have changed while waiting for it. */
@@ -27,10 +28,6 @@ export class BoundedGateway {
   /** Without a turn: signing out never waits for another tab. */
   signOut(): Promise<void> {
     return this.withinLimit(() => this.gateway.signOut());
-  }
-
-  forgetCredential(): void {
-    this.gateway.forgetCredential?.();
   }
 
   private inTurn<T>(call: (signal: AbortSignal) => Promise<T>, cancel?: AbortSignal): Promise<T> {

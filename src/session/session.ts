@@ -90,11 +90,17 @@ export class Session implements SessionGuard {
     if (this.store.snapshot.account) await this.load();
   }
 
-  renew(refusedEpoch: number): Promise<boolean> {
+  isCredentialCurrent(): boolean {
+    const comparison = this.server.gateway.compareCredential?.();
+    return comparison !== "missing" && comparison !== "other";
+  }
+
+  /** @param isHearsay - Whether another tab's news led here, for what is told back. */
+  renew(refusedEpoch: number, isHearsay = false): Promise<boolean> {
     if (this.store.snapshot.state === "ended") return Promise.resolve(false);
     if (refusedEpoch < this.currentEpoch) return Promise.resolve(true);
     if (this.renewal) return this.renewal;
-    const renewal = this.askToRenew(this.controller);
+    const renewal = this.askToRenew(this.controller, isHearsay);
     this.renewal = renewal;
     this.store.publish({ state: "renewing" });
     return renewal;
@@ -113,7 +119,9 @@ export class Session implements SessionGuard {
     if (this.signingOut) return this.signingOut;
     const { state, endReason, signOutState } = this.store.snapshot;
     if (state === "ended" && signOutState === "confirmed") return Promise.resolve();
-    const isNews = state !== "ended" || endReason !== "signed_out";
+    // Another session's cookie: ending this one says nothing about theirs.
+    const isNews =
+      (state !== "ended" || endReason !== "signed_out") && this.server.gateway.compareCredential?.() !== "other";
     this.close("signed_out", "pending");
     if (isNews) this.announceEnd("signed_out");
     this.signingOut = this.confirmSignOut();
@@ -122,19 +130,20 @@ export class Session implements SessionGuard {
     return signingOut;
   }
 
-  private load(): Promise<void> {
-    return this.latest.read((overtaken) => this.read(overtaken));
+  /** @param isHearsay - Whether another tab's news asked for it: what it finds is then not told back. */
+  private load(isHearsay = false): Promise<void> {
+    return this.latest.read((overtaken) => this.read(overtaken, isHearsay));
   }
 
   /** Applies who is signed in, unless overtaken: then the newer reading, if it is one, answers. */
-  private async read(overtaken: AbortSignal): Promise<void> {
+  private async read(overtaken: AbortSignal, isHearsay: boolean): Promise<void> {
     await this.signingOut;
     let account: SessionAccount | null = null;
     try {
       if (!overtaken.aborted) account = await this.server.loadAccount(overtaken);
       // While open, a stale credential may be all that is wrong: renewing settles it.
       if (!account && this.store.snapshot.account && !overtaken.aborted) {
-        if (await this.renew(this.currentEpoch)) account = await this.server.loadAccount(overtaken);
+        if (await this.renew(this.currentEpoch, isHearsay)) account = await this.server.loadAccount(overtaken);
       }
     } catch (error) {
       if (overtaken.aborted) return this.latest.answer;
@@ -142,12 +151,13 @@ export class Session implements SessionGuard {
       throw GatewayCall.failureOf(error);
     }
     if (overtaken.aborted) return this.latest.answer;
-    this.apply(account);
+    this.apply(account, isHearsay);
   }
 
-  private apply(account: SessionAccount | null): void {
-    // Taken first: ending the session of another person forgets what was owed.
-    const announces = this.isStartUnannounced;
+  private apply(account: SessionAccount | null, isHearsay: boolean): void {
+    const held = this.store.snapshot.account;
+    // A start is told, and so is another person found here. Taken first: ending theirs forgets what was owed.
+    const announces = this.isStartUnannounced || (!isHearsay && held !== null && held.id !== account?.id);
     this.isStartUnannounced = false;
     if (!account) {
       if (this.store.snapshot.state !== "ended") this.expire();
@@ -169,13 +179,14 @@ export class Session implements SessionGuard {
       if (this.controller.signal.aborted) this.controller = new AbortController();
       this.currentEpoch++;
     }
+    this.server.gateway.openCredential?.(account.id);
     this.hasBeenOpen = true;
     const state = this.renewal ? "renewing" : "open";
     this.store.publish({ state, account, endReason: "none", signOutState: "none" });
     return true;
   }
 
-  private async askToRenew(session: AbortController): Promise<boolean> {
+  private async askToRenew(session: AbortController, isHearsay: boolean): Promise<boolean> {
     let outcome: RenewalOutcome;
     try {
       outcome = await this.server.renew(session.signal, () => this.store.snapshot.account?.id ?? null);
@@ -187,7 +198,7 @@ export class Session implements SessionGuard {
     }
     if (session.signal.aborted) return false;
     if (outcome === "ended") this.expire();
-    if (outcome === "replaced") this.replace();
+    if (outcome === "replaced") this.replace(isHearsay);
     if (outcome !== "renewed") return false;
     this.currentEpoch++;
     this.settleRenewal();
@@ -195,16 +206,19 @@ export class Session implements SessionGuard {
   }
 
   /**
-   * The credential is now another person's: this tab's session ends and theirs is read. The other tabs are told
-   * nothing, as theirs is legitimately open, and the gateway keeps what it needs to load it.
+   * The credential is now another person's: this tab's session ends and theirs is read. Nobody is told it ended, as
+   * theirs is legitimately open; once it is open here the others are told it started, unless one of them led here,
+   * since a tab that was never told of a sign-in at the provider would go on showing the previous person.
    */
-  private replace(): void {
+  private replace(isHearsay: boolean): void {
     this.latest.supersede();
     const { signal } = this.latest;
     this.close("expired");
     this.store.announce();
     // A listener may have signed out on being told.
-    if (!signal.aborted) void this.load().catch(() => undefined);
+    if (signal.aborted) return;
+    this.isStartUnannounced = !isHearsay;
+    void this.load(isHearsay).catch(() => undefined);
   }
 
   private settleRenewal(): void {
@@ -214,12 +228,7 @@ export class Session implements SessionGuard {
 
   /** The server says the session is over. A page that never had one has nothing to tell the other tabs. */
   private expire(): void {
-    this.latest.supersede();
-    this.server.forgetCredential();
-    const reason = this.hasBeenOpen ? "expired" : "none";
-    this.close(reason);
-    if (reason === "expired") this.announceEnd(reason);
-    this.store.announce();
+    this.endHere(this.hasBeenOpen ? "expired" : "none", this.hasBeenOpen);
   }
 
   /** Ends the session in use; the listeners are told by the caller, once the other tabs have been. */
@@ -245,16 +254,28 @@ export class Session implements SessionGuard {
     if (this.store.snapshot.signOutState === "pending") this.store.publish({ signOutState: outcome });
   }
 
-  /** What another tab says is followed, never announced back. */
+  /** What another tab says is followed, never announced back, so that tabs cannot echo each other. */
   private follow(change: SessionChange): void {
-    if (change.kind === "started") {
-      void this.load().catch(() => undefined);
-      return;
-    }
+    if (change.kind === "ended") return this.endHere(change.reason, false);
+    const { account, signOutState } = this.store.snapshot;
+    // Only an explicit `start` reopens a session the person signed out of here.
+    if (signOutState !== "none") return;
+    const comparison = this.server.gateway.compareCredential?.();
+    // The same cookie: nothing to read.
+    if (account && comparison === "same") return;
+    void this.load(true).catch(() => {
+      // With nothing to compare, it cannot be told whose the next answer would be: better out than showing theirs.
+      if (comparison === "unknown" && this.store.snapshot.account) this.endHere("expired", false);
+    });
+  }
+
+  /** Ends the session without asking the server; `isNews` also tells the other tabs. */
+  private endHere(reason: EndReason, isNews: boolean): void {
     this.latest.supersede();
-    this.server.forgetCredential();
+    this.server.gateway.forgetCredential?.();
     if (this.store.snapshot.state === "ended") return;
-    this.close(change.reason);
+    this.close(reason);
+    if (isNews) this.announceEnd(reason as AnnouncedEndReason);
     this.store.announce();
   }
 }

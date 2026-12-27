@@ -123,26 +123,66 @@ for (const mode of ["cookie", "token"] as const) {
       await tabs.expectNoSecrets();
     });
 
-    test("sends nothing of one person as another who signed in behind the first tab", async () => {
-      // At the identity provider, from the second tab, without the product there hearing of it.
-      await tabs.second.evaluate(
+    /** At the identity provider, from the second tab, without the product there hearing of it. */
+    const signInAsBobQuietly = () =>
+      tabs.second.evaluate(
         (password) => fetch("/api/login", { method: "POST", body: JSON.stringify({ password }) }),
         OTHER_PASSWORD,
       );
+
+    test("sends nothing of one person as another who signed in behind the first tab", async () => {
+      await signInAsBobQuietly();
       server.expireCredential();
 
       await tabs.first.getByRole("button", { name: "Order" }).click();
 
       await expect(tabs.first.locator("#requests")).toHaveText("0 ok, 1 failed session_ended");
       await expect(tabs.first.locator("#session")).toHaveText("open Bob");
-      // Received once and never repeated. In token mode it carried Ada's expired token; in cookie mode the browser
-      // already held Bob's cookie, expired too.
-      expect(server.commands).toEqual([{ by: mode === "token" ? "Ada" : "Bob", isApplied: false }]);
+      // Never repeated. Token mode sends Ada's expired token once; cookie mode sees the cookie is not hers first.
+      expect(server.orders).toEqual(mode === "token" ? [{ method: "POST", by: "Ada", isApplied: false }] : []);
       expect((await tabs.heard(tabs.second)).join()).not.toContain("ended");
       await expect(tabs.second.locator("#session")).toContainText("open");
       await tabs.second.reload();
       await expect(tabs.second.locator("#session")).toHaveText("open Bob");
       await expect(tabs.first.locator("#session")).toHaveText("open Bob");
+      await tabs.expectNoSecrets();
+    });
+
+    for (const [name, method] of [
+      ["Order", "POST"],
+      ["Read", "GET"],
+    ] as const) {
+      test(`sends no ${method} under a live cookie of another person, unheard of`, async () => {
+        await signInAsBobQuietly();
+
+        await tabs.first.getByRole("button", { name }).click();
+
+        if (mode === "token") {
+          // The token is the tab's own: it goes on as Ada until it has to renew.
+          await expect(tabs.first.locator("#requests")).toHaveText("1 ok, 0 failed");
+          expect(server.orders).toEqual([{ method, by: "Ada", isApplied: true }]);
+          await expect(tabs.first.locator("#session")).toHaveText("open Ada");
+        } else {
+          await expect(tabs.first.locator("#requests")).toHaveText("0 ok, 1 failed session_ended");
+          await expect(tabs.first.locator("#session")).toHaveText("open Bob");
+          expect(server.orders).toEqual([]);
+        }
+        await tabs.expectNoSecrets();
+      });
+    }
+
+    test("signing out a tab that has not heard of another person signs that person out nowhere", async () => {
+      await signInAsBobQuietly();
+      await tabs.first.getByRole("button", { name: "Sign out" }).click();
+
+      if (mode === "cookie") {
+        await expect(tabs.first.locator("#session")).toHaveText("ended signed_out unconfirmed");
+        expect((await tabs.heard(tabs.second)).join()).not.toContain("ended");
+        await tabs.second.reload();
+        await expect(tabs.second.locator("#session")).toHaveText("open Bob");
+      } else {
+        await expect(tabs.first.locator("#session")).toHaveText("ended signed_out confirmed");
+      }
       await tabs.expectNoSecrets();
     });
   });

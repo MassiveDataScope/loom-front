@@ -54,6 +54,14 @@ const SEGMENT_SEPARATOR = /[\\/]/;
  * - A 401 renews the session once and repeats the request at most once. `GET` and `HEAD` are always repeated;
  *   any other method only when the server said it refused the credential (`error="invalid_token"`). A request
  *   whose caller set `Authorization` is neither renewed nor repeated. A demand to confirm identity is passed on.
+ *   A command whose refusal does not say so gets that 401 back even if the renewal fails, so that nothing invites
+ *   sending it again.
+ * - A 403 `csrf_rejected`, which the server answers without applying anything, is treated as that 401, whatever
+ *   the method, within the same single repeat. A second one is passed on and the session is kept.
+ * - Where the session can tell that the browser's credential is no longer its own, nothing is sent until it has
+ *   been renewed, and an answer that arrived meanwhile is discarded: a read is sent again, a command fails with
+ *   `unconfirmed`.
+ * - A command never follows a redirect.
  * - Once the session ends, nothing is sent and what was in flight fails with `ApiError` `session_ended`.
  *
  * Security (architecture §4.5):
@@ -187,7 +195,9 @@ export class LoomClient<Paths extends object> {
         if (csrfToken) headers.set(this.#csrf.headerName, this.#wellFormed(csrfToken, HEADER_TOKEN));
       }
     }
-    const redirect = this.#carriesCredential(headers) ? "error" : request.redirect;
+    // Under a session a followed command could be refused at the next address, renewed and applied again.
+    const isSessionCommand = signal !== undefined && this.#isStateChanging(request.method);
+    const redirect = isSessionCommand || this.#carriesCredential(headers) ? "error" : request.redirect;
     return new Request(request, { headers, redirect, credentials: this.#credentials, ...(signal && { signal }) });
   }
 

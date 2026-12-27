@@ -1,5 +1,10 @@
 export { ReturnPath } from "./return-path.js";
-export { RENEWAL_OUTCOMES, type RenewalOutcome, type SessionGateway } from "./session-gateway.js";
+export {
+  RENEWAL_OUTCOMES,
+  type CredentialComparison,
+  type RenewalOutcome,
+  type SessionGateway,
+} from "./session-gateway.js";
 export {
   ANNOUNCED_END_REASONS,
   type AnnouncedEndReason,

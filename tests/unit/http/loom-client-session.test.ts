@@ -16,6 +16,9 @@ class FakeGuard implements SessionGuard {
   readonly reported: number[] = [];
   private controller = new AbortController();
   answer: () => Promise<boolean> = async () => true;
+  /** Whether the browser's credential is still the session's; renewing makes it so unless told otherwise. */
+  isCurrent = true;
+  isRepinned = true;
   /** What a refusal after renewing does: end, as a `Session` does. */
   onReport: () => void = () => this.end();
 
@@ -35,9 +38,14 @@ class FakeGuard implements SessionGuard {
   async renew(refusedEpoch: number): Promise<boolean> {
     this.refused.push(refusedEpoch);
     const isAlive = await this.answer();
+    if (isAlive && this.isRepinned) this.isCurrent = true;
     if (isAlive) this.epoch++;
     else this.end();
     return isAlive;
+  }
+
+  isCredentialCurrent(): boolean {
+    return this.isCurrent;
   }
 
   reportRenewedRefusal(refusedEpoch: number): void {
@@ -348,7 +356,7 @@ describe("LoomClient with a session", () => {
   });
 
   it.each([
-    ["a 403", () => refusal(undefined, 403, "csrf_rejected")],
+    ["a 403", () => refusal(undefined, 403, "forbidden")],
     ["a 503", () => refusal(undefined, 503)],
     ["a network failure", () => Promise.reject(new TypeError("offline"))],
   ])("never touches the session on %s", async (_title, answer) => {
@@ -474,6 +482,247 @@ describe("LoomClient with a session", () => {
       expect(failure).toMatchObject({ code: "session_ended" });
       expect(sent).toHaveLength(1);
       await vi.waitFor(() => expect(session.getSnapshot().account).toEqual(BOB));
+    });
+  });
+
+  describe("a 403 csrf_rejected, which the server did not apply", () => {
+    const rejected = () => refusal(undefined, 403, "csrf_rejected");
+
+    it.each(["GET", "POST", "PUT", "DELETE"] as const)("renews and repeats a %s once", async (method) => {
+      const { guard, client, sent } = clientWith([rejected()]);
+      const request = client.api[method] as (path: "/tables", init?: object) => Promise<unknown>;
+      await request("/tables", method === "GET" ? {} : { body: { name: "x" } });
+      expect(guard.refused).toEqual([1]);
+      expect(sent()).toHaveLength(2);
+    });
+
+    it("reads the CSRF token again for the repeat", async () => {
+      const tokens = ["old", "new"];
+      const { client, sent } = clientWith([rejected()], {
+        csrf: { source: { loadCsrfToken: () => tokens.shift() ?? null } },
+      });
+      await client.api.POST("/tables", { body: { name: "x" } });
+      expect(sent().map((request) => request.headers.get("x-csrf-token"))).toEqual(["old", "new"]);
+    });
+
+    it("passes a second one on and keeps the session", async () => {
+      const { guard, client, sent } = clientWith([rejected(), rejected()]);
+      const failure = await failureOf(client.api.POST("/tables", { body: { name: "x" } }));
+      expect(failure).toMatchObject({ status: 403, code: "csrf_rejected" });
+      expect(sent()).toHaveLength(2);
+      expect(guard.refused).toEqual([1]);
+      expect(guard.reported).toEqual([]);
+      expect(guard.signal.aborted).toBe(false);
+    });
+
+    it("shares the one repeat with the 401", async () => {
+      const { guard, client, sent } = clientWith([refusal(INVALID_TOKEN), rejected()]);
+      const failure = await failureOf(client.api.POST("/tables", { body: { name: "x" } }));
+      expect(failure).toMatchObject({ code: "csrf_rejected" });
+      expect(sent()).toHaveLength(2);
+      expect(guard.refused).toEqual([1]);
+    });
+
+    it("sends nothing more when the session turns out to be over", async () => {
+      const { guard, client, sent } = clientWith([rejected()]);
+      guard.answer = async () => false;
+      expect(await failureOf(client.api.POST("/tables", { body: { name: "x" } }))).toMatchObject({
+        code: "session_ended",
+      });
+      expect(sent()).toHaveLength(1);
+    });
+  });
+
+  describe("a cookie session whose cookie changed behind it", () => {
+    const ADA = { id: "u-1", name: "Ada", roles: [] };
+    const BOB = { id: "u-2", name: "Bob", roles: [] };
+
+    /** A server that applies a command only when its header names the session of the cookie the browser holds. */
+    async function cookieSession(onSend: (browser: { cookie: string; person: typeof ADA }) => void = () => {}) {
+      const browser = { cookie: "csrf-ada", person: ADA };
+      const applied: string[] = [];
+      const gateway = new CookieSessionGateway(
+        { loadAccount: async () => browser.person, signOut: async () => undefined },
+        { loadCsrfToken: () => browser.cookie },
+      );
+      const session = new Session({ gateway });
+      await session.start();
+      const sent: Request[] = [];
+      const client = new LoomClient<Paths>({
+        baseUrl: "http://api.test",
+        session,
+        csrf: { source: gateway },
+        fetch: async (request) => {
+          sent.push(request);
+          onSend(browser);
+          if (request.headers.get("x-csrf-token") !== browser.cookie) return refusal(undefined, 403, "csrf_rejected");
+          applied.push(browser.person.name);
+          return Response.json({});
+        },
+      });
+      return { browser, applied, sent, session, client };
+    }
+
+    it("never applies as another person a command of the one on screen", async () => {
+      const { browser, applied, sent, session, client } = await cookieSession();
+      Object.assign(browser, { cookie: "csrf-bob", person: BOB });
+      const failure = await failureOf(client.api.POST("/tables", { body: { name: "x" } }));
+      expect(failure).toMatchObject({ code: "session_ended" });
+      expect(applied).toEqual([]);
+      expect(sent).toEqual([]);
+      await vi.waitFor(() => expect(session.getSnapshot().account).toEqual(BOB));
+    });
+
+    it("sends no read either under another person's cookie", async () => {
+      const { browser, sent, client } = await cookieSession();
+      Object.assign(browser, { cookie: "csrf-bob", person: BOB });
+      expect(await failureOf(client.api.GET("/tables"))).toMatchObject({ code: "session_ended" });
+      expect(sent).toEqual([]);
+    });
+
+    it("has the server refuse, once, a command whose cookie changed on the way", async () => {
+      const { applied, sent, client } = await cookieSession((browser) =>
+        Object.assign(browser, { cookie: "csrf-bob", person: BOB }),
+      );
+      const failure = await failureOf(client.api.POST("/tables", { body: { name: "x" } }));
+      expect(failure).toMatchObject({ code: "session_ended" });
+      expect(applied).toEqual([]);
+      expect(sent).toHaveLength(1);
+    });
+
+    it("applies it once, with the new value, after the same person signed in again", async () => {
+      const { browser, applied, sent, client } = await cookieSession();
+      browser.cookie = "csrf-ada-2";
+      await client.api.POST("/tables", { body: { name: "x" } });
+      expect(applied).toEqual(["Ada"]);
+      expect(sent.map((request) => request.headers.get("x-csrf-token"))).toEqual(["csrf-ada-2"]);
+    });
+  });
+
+  describe("a browser credential that is no longer the session's", () => {
+    const offline = () => Promise.reject(ApiError.fromNetworkFailure(new TypeError("offline")));
+    const command = (client: LoomClient<Paths>) => client.api.POST("/tables", { body: { name: "x" } });
+
+    /** A server during whose answer the cookie changes. */
+    function changingCookie(response: () => Response = () => Response.json({ tables: ["theirs"] })) {
+      const all = clientWith([
+        () => {
+          all.guard.isCurrent = false;
+          return response();
+        },
+      ]);
+      return all;
+    }
+
+    it("sends nothing before renewing, and then sends", async () => {
+      const { guard, client, sent } = clientWith();
+      guard.isCurrent = false;
+      await client.api.GET("/tables");
+      expect(guard.refused).toEqual([1]);
+      expect(sent()).toHaveLength(1);
+    });
+
+    it.each(["GET", "POST"] as const)("sends no %s when the session is over", async (method) => {
+      const { guard, client, sent } = clientWith();
+      Object.assign(guard, { isCurrent: false, answer: async () => false });
+      const call = method === "GET" ? client.api.GET("/tables") : command(client);
+      expect(await failureOf(call)).toMatchObject({ code: "session_ended" });
+      expect(sent()).toEqual([]);
+    });
+
+    it("sends nothing while the account cannot be read, and tries again on the next request", async () => {
+      const { guard, client, sent } = clientWith();
+      Object.assign(guard, { isCurrent: false, answer: offline });
+      expect(await failureOf(command(client))).toMatchObject({ code: "network_error" });
+      expect(await failureOf(client.api.GET("/tables"))).toMatchObject({ code: "network_error" });
+      expect(sent()).toEqual([]);
+      expect(guard.refused).toHaveLength(2);
+    });
+
+    it("sends nothing when renewing does not make it current", async () => {
+      const { guard, client, sent } = clientWith();
+      Object.assign(guard, { isCurrent: false, isRepinned: false });
+      expect(await failureOf(client.api.GET("/tables"))).toMatchObject({ code: "network_error" });
+      expect(sent()).toEqual([]);
+    });
+
+    it("discards the answer of a read and reads again", async () => {
+      const { client, sent } = changingCookie();
+      const { data } = await client.api.GET("/tables");
+      expect(data).toEqual({ tables: [] });
+      expect(sent()).toHaveLength(2);
+    });
+
+    it("discards an error answered meanwhile too", async () => {
+      const { client, sent } = changingCookie(() => refusal(undefined, 404));
+      await client.api.GET("/tables");
+      expect(sent()).toHaveLength(2);
+    });
+
+    it("returns nothing of a repeat that was answered under yet another cookie", async () => {
+      const stale = () => {
+        all.guard.isCurrent = false;
+        return Response.json({ tables: ["theirs"] });
+      };
+      const all = clientWith([stale, stale]);
+      expect(await failureOf(all.client.api.GET("/tables"))).toMatchObject({ code: "network_error" });
+      expect(all.sent()).toHaveLength(2);
+    });
+
+    it.each([
+      ["renewed", async () => true],
+      ["not to be had", offline],
+    ])("never repeats an answered command: its outcome is unknown when the account is %s", async (_case, answer) => {
+      const { guard, client, sent } = changingCookie();
+      guard.answer = answer;
+      const failure = await failureOf(command(client));
+      expect(failure).toMatchObject({ code: "unconfirmed", isRetryable: false });
+      expect(sent()).toHaveLength(1);
+      expect(guard.refused).toHaveLength(1);
+    });
+
+    it("says the session ended to a command whose answer arrived under another's", async () => {
+      const { guard, client } = changingCookie();
+      guard.answer = async () => false;
+      expect(await failureOf(command(client))).toMatchObject({ code: "session_ended" });
+    });
+
+    it("checks a request with the caller's own credential too", async () => {
+      const { guard, client, sent } = clientWith();
+      Object.assign(guard, { isCurrent: false, answer: async () => false });
+      const call = client.api.GET("/tables", { headers: { Authorization: "Bearer own" } });
+      expect(await failureOf(call)).toMatchObject({ code: "session_ended" });
+      expect(sent()).toEqual([]);
+    });
+  });
+
+  describe("a command whose refusal does not say the credential was refused", () => {
+    it.each([
+      ["network failure", () => Promise.reject(ApiError.fromNetworkFailure(new TypeError("offline")))],
+      ["503", () => Promise.reject(ApiError.fromLoomBody(503, undefined))],
+    ])("gets that 401 back when renewing meets a %s", async (_case, answer) => {
+      const { guard, client, sent } = clientWith([refusal(undefined)]);
+      guard.answer = answer;
+      const failure = await failureOf(client.api.POST("/tables", { body: { name: "x" } }));
+      expect(failure).toMatchObject({ status: 401, isRetryable: false });
+      expect(sent()).toHaveLength(1);
+    });
+  });
+
+  describe("redirects under a session", () => {
+    it.each(["POST", "PUT", "DELETE", "PATCH"] as const)("never follows one for a %s", async (method) => {
+      const { client, sent } = clientWith([], { csrf: undefined, tokenSource: undefined });
+      const request = client.api[method as "POST"] as (path: "/tables", init?: object) => Promise<unknown>;
+      await request("/tables", { body: { name: "x" } });
+      expect(sent()[0]?.redirect).toBe("error");
+    });
+
+    it("still follows one for a read, and for a command without a session", async () => {
+      const { client, sent } = clientWith([], { tokenSource: undefined });
+      await client.api.GET("/tables");
+      const plain = new RecordingClient({});
+      await plain.client.api.POST("/tables", { body: { name: "x" } });
+      expect([sent()[0]?.redirect, plain.sent()[0]?.redirect]).toEqual(["follow", "follow"]);
     });
   });
 });

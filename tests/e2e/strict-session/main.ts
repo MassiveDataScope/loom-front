@@ -17,6 +17,8 @@ class Product {
   private readonly csrf = { source: new CookieCsrfTokenSource() };
   /** The client without a session: signing in, renewing and signing out go through it. */
   private readonly plain = new LoomClient<Paths>({ baseUrl: "/api", csrf: this.csrf });
+  /** Without a CSRF source: signing out sends the value it is handed, never the live cookie's. */
+  private readonly bare = new LoomClient<Paths>({ baseUrl: "/api" });
   private readonly session: Session;
   private readonly client: LoomClient<Paths>;
 
@@ -40,17 +42,21 @@ class Product {
       this.session = new Session({ gateway, tabs });
       this.client = new LoomClient<Paths>({ baseUrl: "/api", session: this.session, tokenSource: gateway });
     } else {
-      const gateway = new CookieSessionGateway({
-        loadAccount: async (signal) => {
-          const { data } = await this.plain.api.GET("/session", { signal });
-          return data as { id: string; name: string; roles: string[] };
+      const gateway: CookieSessionGateway = new CookieSessionGateway(
+        {
+          loadAccount: async (signal) => {
+            const { data } = await this.plain.api.GET("/session", { signal });
+            return data as { id: string; name: string; roles: string[] };
+          },
+          signOut: async (csrfToken) => {
+            const headers: Record<string, string> = csrfToken ? { "X-CSRF-Token": csrfToken } : {};
+            await this.bare.api.POST("/logout", { body: {}, headers });
+          },
         },
-        signOut: async () => {
-          await this.plain.api.POST("/logout", { body: {} });
-        },
-      });
+        this.csrf.source,
+      );
       this.session = new Session({ gateway, tabs });
-      this.client = new LoomClient<Paths>({ baseUrl: "/api", session: this.session, csrf: this.csrf });
+      this.client = new LoomClient<Paths>({ baseUrl: "/api", session: this.session, csrf: { source: gateway } });
     }
   }
 
@@ -62,6 +68,7 @@ class Product {
     });
     this.element("load").addEventListener("click", () => void this.loadTen());
     this.element("order").addEventListener("click", () => void this.order());
+    this.element("read").addEventListener("click", () => void this.showResults([this.client.api.GET("/orders")]));
     this.element("sign-out").addEventListener("click", () => void this.session.signOut());
     await this.session.start();
   }

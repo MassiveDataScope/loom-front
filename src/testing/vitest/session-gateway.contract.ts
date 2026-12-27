@@ -13,6 +13,8 @@ export interface SessionGatewayHarness {
   readonly gateway: SessionGateway;
   /** Another person signs in where the gateway looks, without this one signing out first. */
   signInAs(account: SessionAccount): void;
+  /** Who the server holds to be signed in there now. */
+  signedIn(): SessionAccount | null;
   /** The server ends the session: it expired, or an administrator closed it. */
   endSession(): void;
   /** Whether the server can be reached. */
@@ -99,6 +101,25 @@ export function describeSessionGatewayContract(name: string, makeHarness: Sessio
       harness.setReachable(true);
       await harness.gateway.signOut();
       await expect(harness.gateway.loadAccount(signal())).resolves.toBeNull();
+    });
+
+    it("signs out nobody else when another account has signed in since", async () => {
+      const harness = open();
+      await harness.gateway.loadAccount(signal());
+      harness.gateway.openCredential?.(account.id);
+      harness.signInAs(other);
+      await harness.gateway.signOut().catch(() => undefined);
+      expect(harness.signedIn()).toEqual(other);
+    });
+
+    it("notices a credential that another account has replaced, if the browser holds it", async () => {
+      const harness = open();
+      const compare = (ifOwn: string) => harness.gateway.compareCredential?.() ?? ifOwn;
+      await harness.gateway.loadAccount(signal());
+      harness.gateway.openCredential?.(account.id);
+      expect(["same", "unknown"]).toContain(compare("same"));
+      harness.signInAs(other);
+      expect(compare("other")).toBe("other");
     });
 
     it("rejects a load and a renewal whose signal has already aborted", async () => {

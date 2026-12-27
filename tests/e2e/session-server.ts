@@ -17,7 +17,6 @@ const PEOPLE = new Map([
   [PASSWORD, ADA],
   [OTHER_PASSWORD, BOB],
 ]);
-const CSRF = "csrf-e2e";
 
 /**
  * The server behind the strict session page, in both modes. Its credentials all say `secret`, so that a test can
@@ -29,8 +28,8 @@ export class SessionServer {
   renewals = 0;
   /** The most renewals under way at once. */
   mostRenewalsAtOnce = 0;
-  /** Whose each command received was, and whether it was applied. */
-  readonly commands: { readonly by: string; readonly isApplied: boolean }[] = [];
+  /** Each read or command of the orders received: whose its credential was, and whether it was answered for. */
+  readonly orders: { readonly method: string; readonly by: string; readonly isApplied: boolean }[] = [];
   private renewing = 0;
   private readonly signedIn = new Map<string, Person>();
   /** Credentials of an earlier generation are expired. */
@@ -40,7 +39,7 @@ export class SessionServer {
   reset(): void {
     this.renewals = 0;
     this.mostRenewalsAtOnce = 0;
-    this.commands.length = 0;
+    this.orders.length = 0;
     this.signedIn.clear();
     this.hasExpired = false;
   }
@@ -67,10 +66,9 @@ export class SessionServer {
   private async answer(request: IncomingMessage, response: ServerResponse, body: string): Promise<void> {
     const route = `${request.method} ${request.url}`;
     if (route === "POST /api/login") return this.signIn(response, body);
-    if (request.method === "POST" && request.url !== "/api/token" && !this.hasCsrf(request)) {
-      // A bearer request needs no CSRF token.
-      if (!request.headers.authorization) return this.refuse(response, 403);
-    }
+    // A bearer request needs no CSRF token.
+    const needsCsrf = request.method === "POST" && request.url !== "/api/token" && !request.headers.authorization;
+    if (needsCsrf && !this.hasCsrf(request)) return this.refuse(response, 403, "csrf_rejected");
     if (route === "POST /api/logout") {
       this.endSession();
       return this.send(response, {});
@@ -78,7 +76,7 @@ export class SessionServer {
     if (route === "POST /api/token") return this.issueToken(request, response);
     if (route === "GET /api/session") return this.readSession(request, response);
     const person = this.personOf(request);
-    if (route === "POST /api/orders") this.recordCommand(request, Boolean(person));
+    if (request.url === "/api/orders") this.recordOrder(request, Boolean(person));
     if (!person) return this.refuse(response, 401);
     this.send(response, { ok: true });
   }
@@ -92,7 +90,7 @@ export class SessionServer {
     response.setHeader("set-cookie", [
       this.sessionCookie(person),
       `provider=secret-provider-${person.id}; HttpOnly; SameSite=Strict; Path=/`,
-      `__Host-loom-csrf=${CSRF}; Secure; SameSite=Strict; Path=/`,
+      `__Host-loom-csrf=${SessionServer.csrfOf(person.id)}; Secure; SameSite=Strict; Path=/`,
     ]);
     this.send(response, {});
   }
@@ -139,15 +137,25 @@ export class SessionServer {
     return id === undefined ? undefined : this.signedIn.get(id);
   }
 
-  private recordCommand(request: IncomingMessage, isApplied: boolean): void {
+  private recordOrder(request: IncomingMessage, isApplied: boolean): void {
     const { authorization = "", cookie = "" } = request.headers;
     const carried = authorization || /session=secret-session-[^;]+/.exec(cookie)?.[0];
     const by = [...PEOPLE.values()].find((person) => carried?.includes(`-${person.id}-`));
-    this.commands.push({ by: by?.name ?? "nobody", isApplied });
+    this.orders.push({ method: request.method ?? "", by: by?.name ?? "nobody", isApplied });
   }
 
+  /** As the server does: the header equals the cookie, and the value is the one of the cookie's session. */
   private hasCsrf(request: IncomingMessage): boolean {
-    return request.headers["x-csrf-token"] === CSRF;
+    const cookie = request.headers.cookie ?? "";
+    const header = request.headers["x-csrf-token"];
+    const session = /(?:^|; )session=secret-session-([\w-]+)-\d+/.exec(cookie)?.[1];
+    const carried = /(?:^|; )__Host-loom-csrf=([^;]+)/.exec(cookie)?.[1];
+    return header === carried && header === SessionServer.csrfOf(session ?? "");
+  }
+
+  /** The value of one person's session, constant until a new one. */
+  private static csrfOf(id: string): string {
+    return `csrf-e2e-${id}`;
   }
 
   private sessionCookie(person: Person): string {
@@ -159,11 +167,11 @@ export class SessionServer {
     response.end(JSON.stringify(body));
   }
 
-  private refuse(response: ServerResponse, status: number): void {
+  private refuse(response: ServerResponse, status: number, code: string = REFUSAL_DETAIL): void {
     response.writeHead(status, {
       "content-type": "application/json",
       "www-authenticate": `Bearer error="invalid_token", error_description="${REFUSAL_DETAIL}"`,
     });
-    response.end(JSON.stringify({ detail: { code: REFUSAL_DETAIL, message: REFUSAL_DETAIL } }));
+    response.end(JSON.stringify({ detail: { code, message: REFUSAL_DETAIL } }));
   }
 }

@@ -1,7 +1,7 @@
 import { MemorySessionGateway, type MemorySessionGatewayOptions } from "../../../src/testing/session-doubles";
 import { describeSessionGatewayContract } from "../../../src/testing/vitest/session-gateway.contract";
 import type { SessionAccount } from "../../../src/core/session-account";
-import type { RenewalOutcome } from "../../../src/session/session-gateway";
+import type { CredentialComparison, RenewalOutcome } from "../../../src/session/session-gateway";
 
 /** Drops the roles. */
 class NoRolesGateway extends MemorySessionGateway {
@@ -110,6 +110,22 @@ class SwallowedSignOutGateway extends MemorySessionGateway {
   }
 }
 
+/** Signs out whoever is signed in, whoever it opened. */
+class SignsOutWhoeverGateway extends MemorySessionGateway {
+  override async signOut(): Promise<void> {
+    this.signOuts++;
+    this.reach();
+    this.account = null;
+  }
+}
+
+/** Never notices that the browser's credential is another's. */
+class NeverNoticesGateway extends MemorySessionGateway {
+  override compareCredential(): CredentialComparison {
+    return "same";
+  }
+}
+
 /** Sends although its signal has aborted. */
 class DeafToAbortGateway extends MemorySessionGateway {
   override loadAccount(): Promise<SessionAccount | null> {
@@ -134,12 +150,15 @@ for (const Variant of [
   KeepsSessionOnSignOutGateway,
   SwallowedSignOutGateway,
   DeafToAbortGateway,
+  SignsOutWhoeverGateway,
+  NeverNoticesGateway,
 ])
   describeSessionGatewayContract(Variant.name, ({ account }) => {
     const gateway = new Variant({ account });
     return {
       gateway,
       signInAs: (other) => gateway.signIn(other),
+      signedIn: () => gateway.signedIn,
       endSession: () => gateway.expire(),
       setReachable: (isReachable) => gateway.setReachable(isReachable),
     };
