@@ -33,6 +33,8 @@ class SlowClock extends MemorySessionClock {
 
   private hold(answer: Promise<SessionTime | null>): Promise<SessionTime | null> {
     if (!this.isHeld) return answer;
+    // A refusal held back is still to be told: it is not an unhandled one.
+    answer.catch(() => undefined);
     return new Promise((resolve, reject) => this.held.push(() => answer.then(resolve, reject)));
   }
 }
@@ -523,6 +525,17 @@ describe("SessionExpiry, once the browser's credential is another person's", () 
     const desk = await Desk.open();
     desk.clock.isHeld = true;
     await desk.pass(55 * MINUTE);
+    desk.gateway.signIn(BOB);
+    desk.clock.release();
+    await desk.settle();
+    expect(desk.session.getSnapshot().account).toEqual(BOB);
+  });
+
+  it("has the session find out also when the question is refused after the change", async () => {
+    const desk = await Desk.open();
+    desk.clock.setReachable(false);
+    desk.clock.isHeld = true;
+    await desk.act();
     desk.gateway.signIn(BOB);
     desk.clock.release();
     await desk.settle();

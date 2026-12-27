@@ -218,12 +218,9 @@ export class ExpiryWatch {
   /** @returns `null` when there is no session, or no longer this one; `undefined` when it cannot be known. */
   private async timeFrom(question: keyof SessionClock): Promise<SessionTime | null | undefined> {
     if (!this.options.isCurrent()) return null;
-    try {
-      const time = await this.withinLimit((signal) => this.options.clock[question](signal));
-      return this.options.isCurrent() ? time : null;
-    } catch {
-      return undefined;
-    }
+    const time = await this.withinLimit((signal) => this.options.clock[question](signal)).catch(() => undefined);
+    // A refusal too may be because the credential changed meanwhile.
+    return this.options.isCurrent() ? time : null;
   }
 
   /** The count is over whatever the session finds out: if it cannot, what is shown must not go on as if nothing. */
