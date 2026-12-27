@@ -58,9 +58,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
   private columnVectors: (Vector | undefined)[][] = [];
   private offsets: number[] = [];
   private currentSchema: Schema | null = null;
-  /** The schema `describedColumns` describes: null once a new result opens, which gets its own. */
-  private describedSchema: Schema | null = null;
-  private describedColumns: readonly DataColumn[] = [];
+  private resultColumns: readonly DataColumn[] = [];
   private rowCount = 0;
   private retained = 0;
   private isDisposed = false;
@@ -83,15 +81,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
   }
 
   get columns(): readonly DataColumn[] {
-    if (this.describedSchema !== this.currentSchema) {
-      this.describedSchema = this.currentSchema;
-      this.describedColumns = (this.currentSchema?.fields ?? []).map(({ name, type, nullable }) => ({
-        name,
-        type: String(type),
-        isNullable: nullable,
-      }));
-    }
-    return this.describedColumns;
+    return this.resultColumns;
   }
 
   get retainedBytes(): number {
@@ -102,7 +92,11 @@ export class ResultBuffer implements BatchSink, TabularSource {
     if (this.isDisposed) return;
     this.release();
     this.currentSchema = schema;
-    this.describedSchema = null;
+    this.resultColumns = schema.fields.map(({ name, type, nullable }) => ({
+      name,
+      type: String(type),
+      isNullable: nullable,
+    }));
     this.publish("open");
   }
 
@@ -190,6 +184,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
     this.columnVectors = [];
     this.offsets = [];
     this.currentSchema = null;
+    this.resultColumns = [];
     this.counted.clear();
     this.rowCount = 0;
     this.retained = 0;

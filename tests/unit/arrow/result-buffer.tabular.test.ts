@@ -40,4 +40,14 @@ describe("ResultBuffer as a tabular source", () => {
     expect(buffer.columns).not.toBe(columns);
     expect(columns).toEqual([{ name: "value", type: "Int32", isNullable: true }]);
   });
+
+  it("has no columns after a reset, even when nobody read those of the last result", () => {
+    const buffer = bufferOf(vectorFromArray([1], new Int32()));
+    const { columns, schema } = buffer;
+    if (!schema) throw new Error("the buffer has no schema");
+    expect(columns).toHaveLength(1);
+    buffer.open(schema);
+    buffer.reset();
+    expect(buffer.columns).toEqual([]);
+  });
 });
