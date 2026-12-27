@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AreaChart, BarChart, Histogram, ScatterChart, type ChartSeries } from "../../../src/charts";
+import { AreaChart, BarChart, Histogram, LineChart, ScatterChart, type ChartSeries } from "../../../src/charts";
 import type { PlotContent, PlotScales, PlotSize } from "../../../src/charts/engine/canvas-plot";
 import { JsonTable, type JsonColumn, type JsonRow } from "../../../src/data";
 import { stubJsdomLayout } from "../../support/jsdom-layout";
@@ -59,6 +59,29 @@ beforeEach(() => {
   stubJsdomLayout();
 });
 afterEach(cleanup);
+
+describe("a chart of one series", () => {
+  const paints = () => latest().shapes!(SIZE).map(({ paint }) => paint);
+  const one = [TWO[0]!];
+
+  it("fills bars and histograms with the first series colour, since ink over so much ground weighs too much", () => {
+    render(<BarChart source={tableOf()} label="Readings" category="place" series={one} />);
+    expect(paints()).toEqual(["var(--nt-color-series-1)"]);
+    cleanup();
+
+    render(<Histogram source={tableOf()} label="Readings" value="n" />);
+    expect(paints()).toEqual(["var(--nt-color-series-1)"]);
+  });
+
+  it("keeps lines and points in ink", () => {
+    render(<LineChart source={tableOf()} label="Readings" x="n" series={one} />);
+    expect(latest().lines(600)[0]!.paint).toBe("var(--nt-color-text)");
+    cleanup();
+
+    render(<ScatterChart source={tableOf()} label="Readings" x="n" y="b" />);
+    expect(paints()).toEqual(["var(--nt-color-text)"]);
+  });
+});
 
 describe("AreaChart", () => {
   it("fills each series down to zero, with zero on its axis", () => {

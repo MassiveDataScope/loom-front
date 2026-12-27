@@ -26,7 +26,7 @@ export function Histogram({ labels: labelOverrides, value, binCount, ...props }:
   const { formatNumber } = labels;
   const rows = useChartSource(props.source);
   const { snapshot, columns } = rows;
-  const [lineStyle] = useSeriesStyles([{ column: value, label: value }]);
+  const [lineStyle] = useSeriesStyles([{ column: value, label: value }], true);
   const style = useByValue({ ...lineStyle!, glyph: { hatch: 0 } });
   // `snapshot` is a dependency although it is not read here: the rows change behind `source`.
   const bins = useMemo(() => {

@@ -33,6 +33,9 @@ export class SeriesPalette {
   private readonly slots = new Map<string, number>();
   private readonly seen = new Set<string>();
 
+  /** @param isFilled - Whether series cover ground, as bars do: a lone one then takes a colour, as ink weighs too much. */
+  constructor(private readonly isFilled = false) {}
+
   /** Which of the patterns a style has, counted from 0: its bars and points take the same place among theirs. */
   static variantOf({ dash }: SeriesStyle): number {
     return Math.max(0, (DASHES as readonly string[]).indexOf(dash));
@@ -43,7 +46,7 @@ export class SeriesPalette {
     for (const { column } of series) this.seen.add(column);
     return series.map(({ column, label, color }) => {
       if (typeof color === "number") return this.styleOf(column, label, this.paintOf(color), color);
-      if (color === undefined && this.seen.size === 1) return { column, label, paint: INK, dash: "" };
+      if (color === undefined && this.seen.size === 1 && !this.isFilled) return { column, label, paint: INK, dash: "" };
       const slot = this.slotOf(column, fixed);
       const paint = color === undefined ? this.paintOf(slot) : `var(${color})`;
       return this.styleOf(column, label, paint, slot);

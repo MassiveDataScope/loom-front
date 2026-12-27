@@ -33,7 +33,7 @@ export function BarChart({
   const references = useByValue(referencesProp);
   const rows = useChartSource(props.source);
   const { snapshot, columns, firstRow } = rows;
-  const lineStyles = useSeriesStyles(series);
+  const lineStyles = useSeriesStyles(series, true);
   const styles = useByValue(
     lineStyles.map((style) => ({ ...style, glyph: { hatch: SeriesPalette.variantOf(style) } })),
   );

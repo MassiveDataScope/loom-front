@@ -16,8 +16,12 @@ export function useChartSource(source: TabularSource): ChartSource {
   return { snapshot, columns: source.columns, firstRow: snapshot.firstRow ?? 0 };
 }
 
-/** The colours and patterns of the series of one chart, each kept for as long as the chart lives. */
-export function useSeriesStyles(series: readonly ChartSeries[]): SeriesStyle[] {
-  const [palette] = useState(() => new SeriesPalette());
+/**
+ * The colours and patterns of the series of one chart, each kept for as long as the chart lives.
+ *
+ * @param isFilled - Whether the series are drawn as bars.
+ */
+export function useSeriesStyles(series: readonly ChartSeries[], isFilled = false): SeriesStyle[] {
+  const [palette] = useState(() => new SeriesPalette(isFilled));
   return palette.styles(series);
 }
