@@ -33,8 +33,8 @@ test("keeps the close button at its desktop size where the pointer is fine", asy
   await expect(notice).toHaveCSS("opacity", "1");
   const close = await notice.getByRole("button", { name: "Close" }).boundingBox();
 
-  expect(close?.width).toBe(28);
-  expect(close?.height).toBe(28);
+  expect(close?.width).toBe(32);
+  expect(close?.height).toBe(32);
 });
 
 test("reaches, acts on and closes notices with the keyboard alone, and the focus always lands somewhere", async ({

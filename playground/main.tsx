@@ -1,6 +1,8 @@
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/ui/tokens.css";
+import "./brands/massivedata.css";
+import "./brands/invented.css";
 import { ApiError, NOTICE_TONES, NoticeCenter, Violation } from "../src/core";
 import {
   Button,
@@ -16,11 +18,13 @@ import {
   ThemePreference,
   type Theme,
 } from "../src/ui";
+import { ChoiceGroup } from "./ChoiceGroup";
 import { GridDemo } from "./GridDemo";
 import { NoticeDemo } from "./NoticeDemo";
 import styles from "./playground.module.css";
 
 const THEME_OPTIONS: readonly Theme[] = ["system", "light", "dark"];
+const BRANDS = ["Neutral", "MassiveData", "Invented"] as const;
 const TABS = [
   { id: "data", label: "Data" },
   { id: "distribution", label: "Distribution" },
@@ -41,27 +45,32 @@ const BUSY = new ApiError({ status: 503, code: "capacity", message: "Two queries
 
 function Playground() {
   const [theme, setTheme] = useState<Theme>(() => themePreference.load());
+  const [brand, setBrand] = useState<(typeof BRANDS)[number]>("Neutral");
   const [tab, setTab] = useState("data");
 
   return (
     <main className={styles.page}>
       <div className={styles.toolbar}>
         <h1 className={styles.heading}>loom-front playground</h1>
-        <div className={styles.row} role="group" aria-label="Theme">
-          {THEME_OPTIONS.map((option) => (
-            <Button
-              key={option}
-              aria-pressed={theme === option}
-              variant={theme === option ? "primary" : "secondary"}
-              onClick={() => {
-                themePreference.apply(option);
-                setTheme(option);
-              }}
-            >
-              {option}
-            </Button>
-          ))}
-        </div>
+        <ChoiceGroup
+          label="Brand"
+          choices={BRANDS}
+          chosen={brand}
+          onChoose={(choice) => {
+            // The attribute each brand's style sheet is scoped to; the library's own look matches none.
+            document.documentElement.dataset.brand = choice.toLowerCase();
+            setBrand(choice);
+          }}
+        />
+        <ChoiceGroup
+          label="Theme"
+          choices={THEME_OPTIONS}
+          chosen={theme}
+          onChoose={(choice) => {
+            themePreference.apply(choice);
+            setTheme(choice);
+          }}
+        />
       </div>
 
       <GridDemo />

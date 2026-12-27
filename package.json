@@ -118,6 +118,7 @@
     "@commitlint/lint": "21.3.0",
     "@commitlint/load": "21.3.0",
     "@eslint/js": "^10.0.1",
+    "@fontsource/dinish-expanded": "^5.2.1",
     "@playwright/test": "^1.63.0",
     "@tanstack/react-virtual": "^3.14.13",
     "@testing-library/react": "^16.3.3",

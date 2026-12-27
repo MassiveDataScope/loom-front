@@ -1,5 +1,6 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--nt-space-4);
   max-inline-size: 60rem;
   margin: 0 auto;
@@ -20,6 +21,7 @@
 
 .heading {
   margin: 0;
+  font-family: var(--nt-font-family-heading);
   font-size: var(--nt-font-size-lg);
 }
 

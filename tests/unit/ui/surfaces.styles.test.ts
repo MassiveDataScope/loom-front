@@ -13,11 +13,87 @@ describe("a disabled button", () => {
   });
 });
 
+describe("a button", () => {
+  const css = CssModule.read("src/ui/Button.module.css");
+
+  it("is a capsule whose outline is strong enough to see (>= 3:1)", () => {
+    expect(css.rule(".button")).toMatch(/border-radius:\s*var\(--nt-radius-full\)/);
+    expect(css.rule(".button")).toMatch(/border:[^;]*var\(--nt-color-border-strong\)/);
+  });
+
+  it("says danger with its outline and its text, never a fill that competes with the main action", () => {
+    const danger = css.rule('.button[data-variant="danger"]');
+    expect(danger).toMatch(/border-color:\s*var\(--nt-color-danger\)/);
+    expect(danger).toMatch(/(^|;|\s)color:\s*var\(--nt-color-danger\)/);
+    expect(danger).not.toMatch(/background/);
+  });
+});
+
+describe("a tone", () => {
+  const bar = CssModule.read("src/ui/StatusBar.module.css");
+  const notices = CssModule.read("src/ui/NoticeRegion.module.css");
+
+  it.each(["success", "warning", "danger"])(
+    "shows %s in a status bar as a small mark, with no box around it",
+    (tone) => {
+      expect(bar.rule(`.bar[data-tone="${tone}"]::before`)).toMatch(
+        new RegExp(`background:\\s*var\\(--nt-color-${tone}\\)`),
+      );
+      expect(bar.rule(".bar")).not.toMatch(/border|background/);
+    },
+  );
+
+  it("prints the status mark, which browsers leave out with the backgrounds", () => {
+    expect(bar.rule(".bar::before")).toMatch(/print-color-adjust:\s*exact/);
+  });
+
+  it.each([
+    ["info", "info"],
+    ["success", "success"],
+    ["warning", "warning"],
+    ["error", "danger"],
+  ])("shows a notice's %s in its icon and the icon's ground", (tone, colour) => {
+    const icon = notices.rule(`.item[data-tone="${tone}"] .tone`);
+    expect(icon).toMatch(new RegExp(`(^|\\s)color:\\s*var\\(--nt-color-${colour}\\)`));
+    expect(icon).toMatch(new RegExp(`background:\\s*var\\(--nt-color-${colour}-surface\\)`));
+  });
+
+  it("draws no side stripe on a notice", () => {
+    expect(notices.text).not.toMatch(/border-inline-start/);
+  });
+});
+
+describe("the surfaces' shared corner", () => {
+  it.each([
+    ["src/ui/Panel.module.css", ".panel"],
+    ["src/ui/Dialog.module.css", ".dialog"],
+    ["src/ui/NoticeRegion.module.css", ".item"],
+    ["src/ui/ErrorNotice.module.css", ".notice"],
+    ["src/grid/ResultsGrid.module.css", ".scroll"],
+    ["src/grid/ResultsGrid.module.css", ".notice"],
+    ["src/grid/ResultsGrid.module.css", ".detail"],
+  ])("rounds %s %s alike", (path, selector) => {
+    expect(CssModule.read(path).rule(selector)).toMatch(/border-radius:\s*var\(--nt-radius-md\)/);
+  });
+});
+
+describe("a title", () => {
+  it.each(["src/ui/Panel.module.css", "src/ui/EmptyState.module.css"])("in %s takes the face of titles", (path) => {
+    expect(CssModule.read(path).rule(".title")).toMatch(/font-family:\s*var\(--nt-font-family-heading\)/);
+  });
+});
+
 describe("a panel", () => {
   const css = CssModule.read("src/ui/Panel.module.css");
 
   it("casts no shadow: only floating things do", () => {
     expect(css.rule(".panel")).not.toMatch(/box-shadow/);
+  });
+
+  it("draws no line under its header, which wraps when its actions do not fit", () => {
+    expect(css.rule(".header")).not.toMatch(/border/);
+    expect(css.rule(".header")).toMatch(/flex-wrap:\s*wrap/);
+    expect(css.rule(".actions")).toMatch(/flex-wrap:\s*wrap/);
   });
 
   it("can hold its content edge to edge, so a framed sheet inside it does not draw a second frame", () => {
@@ -30,6 +106,22 @@ describe("the results grid", () => {
 
   it("shows a column's name as it is spelled, since the analyst types it as is", () => {
     expect(css.rule(".columnName")).not.toMatch(/text-transform/);
+  });
+
+  it("draws its rows plain: no ruling behind the data and no stripe of the type's colour on a column", () => {
+    expect(css.text).not.toMatch(/gradient/);
+    expect(css.text).not.toMatch(/--nt-color-type-(?!boolean\))/);
+  });
+
+  it("tells a missing value from a false by its shape, a dash and not a ring, drawn as a line that forced colours and paper keep", () => {
+    const missing = css.rule('.cell[data-kind="null"]::before');
+    expect(missing).toMatch(
+      /border-block-start:\s*var\(--nt-border-width-strong\) solid var\(--nt-color-text-subtle\)/,
+    );
+    expect(missing).not.toMatch(/border-radius|block-size:\s*var\(--nt-size-glyph\)|background/);
+    expect(css.rule('.cell[data-value="true"]::before,\n.cell[data-value="false"]::before')).toMatch(
+      /border-radius:\s*var\(--nt-radius-full\)/,
+    );
   });
 
   it("can drop its own frame when its container already draws one", () => {

@@ -23,8 +23,7 @@
   gap: var(--nt-space-2);
   padding: var(--nt-space-3);
   border: var(--nt-border-width) solid var(--nt-color-border);
-  border-inline-start: var(--nt-size-progress) solid var(--nt-color-border-strong);
-  border-radius: var(--nt-radius-sm);
+  border-radius: var(--nt-radius-md);
   background: var(--nt-color-surface-raised);
   box-shadow: var(--nt-shadow-overlay);
   color: var(--nt-color-text);
@@ -53,39 +52,31 @@
 
 .tone {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  block-size: calc(1em * var(--nt-font-line-height));
-}
-
-.item[data-tone="info"] {
-  border-inline-start-color: var(--nt-color-accent);
+  justify-content: center;
+  inline-size: var(--nt-space-6);
+  block-size: var(--nt-space-6);
+  border-radius: var(--nt-radius-full);
 }
 
 .item[data-tone="info"] .tone {
-  color: var(--nt-color-accent);
-}
-
-.item[data-tone="success"] {
-  border-inline-start-color: var(--nt-color-success);
+  background: var(--nt-color-info-surface);
+  color: var(--nt-color-info);
 }
 
 .item[data-tone="success"] .tone {
+  background: var(--nt-color-success-surface);
   color: var(--nt-color-success);
 }
 
-.item[data-tone="warning"] {
-  border-inline-start-color: var(--nt-color-warning);
-}
-
 .item[data-tone="warning"] .tone {
+  background: var(--nt-color-warning-surface);
   color: var(--nt-color-warning);
 }
 
-.item[data-tone="error"] {
-  border-inline-start-color: var(--nt-color-danger);
-}
-
 .item[data-tone="error"] .tone {
+  background: var(--nt-color-danger-surface);
   color: var(--nt-color-danger);
 }
 
@@ -96,6 +87,7 @@
   align-items: flex-start;
   gap: var(--nt-space-1);
   min-inline-size: 0;
+  padding-block-start: var(--nt-space-0-5); /* the first line's middle meets the icon's */
   overflow-wrap: anywhere;
 }
 
@@ -113,6 +105,7 @@
 .item .close {
   flex: none;
   inline-size: var(--nt-size-control);
+  margin-block: calc(-1 * var(--nt-space-1)); /* centred on the first line without making the notice taller */
   padding: 0;
   border-color: transparent;
 }
@@ -120,6 +113,7 @@
 @media (pointer: coarse) {
   .item .close {
     inline-size: var(--nt-size-touch);
+    margin-block: calc(-1 * var(--nt-space-2-5));
     min-block-size: var(--nt-size-touch);
   }
 

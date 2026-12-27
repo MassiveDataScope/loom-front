@@ -1,22 +1,32 @@
 .list {
   display: flex;
-  gap: var(--nt-space-1);
-  border-block-end: var(--nt-border-width) solid var(--nt-color-border);
+  flex-wrap: wrap;
+  gap: var(--nt-space-1) var(--nt-space-5);
 }
 
 .tab {
   display: inline-flex;
   align-items: center;
   gap: var(--nt-space-1-5);
+  min-inline-size: var(--nt-size-control);
   min-block-size: var(--nt-size-control);
-  padding: 0 var(--nt-space-3);
+  padding: 0;
   border: 0;
-  border-block-end: var(--nt-focus-width) solid transparent;
   background: none;
   color: var(--nt-color-text-muted);
   font: inherit;
   font-weight: var(--nt-font-weight-medium);
   cursor: pointer;
+  touch-action: manipulation; /* no wait for a double tap */
+}
+
+/* Every tab keeps the dot's room, so choosing one moves none. */
+.tab::before {
+  content: "";
+  flex: none;
+  inline-size: var(--nt-space-2);
+  block-size: var(--nt-space-2);
+  border-radius: var(--nt-radius-full);
 }
 
 .tab:hover {
@@ -24,11 +34,23 @@
 }
 
 .tab[aria-selected="true"] {
-  border-block-end-color: var(--nt-color-accent);
   color: var(--nt-color-text);
+}
+
+.tab[aria-selected="true"]::before {
+  background: var(--nt-color-brand);
 }
 
 .tab:focus-visible {
   outline: var(--nt-focus-width) solid var(--nt-color-focus);
-  outline-offset: calc(-1 * var(--nt-focus-width));
+  outline-offset: var(--nt-focus-offset);
+  border-radius: var(--nt-radius-sm);
+}
+
+/* Forced colours drop backgrounds: the mark keeps the system's highlight. */
+@media (forced-colors: active) {
+  .tab[aria-selected="true"]::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
 }

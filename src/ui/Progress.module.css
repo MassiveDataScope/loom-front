@@ -2,14 +2,15 @@
   position: relative;
   block-size: var(--nt-size-progress);
   overflow: hidden;
-  border-radius: var(--nt-radius-sm);
+  border-radius: var(--nt-radius-full);
   background: var(--nt-color-border);
 }
 
 .indeterminate {
   block-size: 100%;
   inline-size: 40%;
-  background: var(--nt-color-accent);
+  border-radius: var(--nt-radius-full);
+  background: var(--nt-color-brand);
   animation: slide var(--nt-motion-slow) ease-in-out infinite;
 }
 
@@ -27,5 +28,13 @@
     inline-size: 100%;
     animation: none;
     opacity: 0.6;
+  }
+}
+
+/* Forced colours drop backgrounds: the mark keeps the system's highlight. */
+@media (forced-colors: active) {
+  .indeterminate {
+    background: Highlight;
+    forced-color-adjust: none;
   }
 }

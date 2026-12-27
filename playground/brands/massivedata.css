@@ -1,0 +1,34 @@
+/*
+ * MassiveData's theme, as its own product would write it: only values of loom-front's variables, loaded after its
+ * tokens. A product declares them on :root; the attribute is here because the playground switches brands.
+ * The greys carry the hue of the logo's ink. Face: DINish Expanded (SIL Open Font License), for titles only.
+ */
+@import "@fontsource/dinish-expanded/600.css";
+
+:root[data-brand="massivedata"] {
+  --nt-font-family-heading: "DINish Expanded", var(--nt-font-family);
+
+  --nt-color-brand: light-dark(#ff441e, #ff441e);
+
+  --nt-color-canvas: light-dark(#f3f5f4, #0f1213);
+  --nt-color-bg: light-dark(#ffffff, #171b1c);
+  --nt-color-surface: light-dark(#f6f8f7, #1d2223);
+  --nt-color-surface-raised: light-dark(#ffffff, #262c2d);
+  --nt-color-surface-sunken: light-dark(#eff2f1, #121617);
+  --nt-color-surface-hover: light-dark(#eff2f1, #282f30);
+  --nt-color-selection: light-dark(#ffffff, #1d2223);
+  --nt-color-accent-surface: light-dark(#eff2f1, #282f30);
+
+  --nt-color-text: light-dark(#141819, #e6ebea);
+  --nt-color-text-muted: light-dark(#4d5655, #a8b1b0);
+  --nt-color-text-subtle: light-dark(#5f6967, #939d9c);
+  --nt-color-null: light-dark(#5f6967, #939d9c);
+
+  --nt-color-border-subtle: light-dark(#e8ecea, #252b2c);
+  --nt-color-border: light-dark(#dbe0de, #333b3c);
+  --nt-color-border-strong: light-dark(#7c8583, #758080);
+
+  --nt-color-accent: light-dark(#141819, #e6ebea);
+  --nt-color-accent-hover: light-dark(#343b3c, #ffffff);
+  --nt-color-on-accent: light-dark(#ffffff, #141819);
+}

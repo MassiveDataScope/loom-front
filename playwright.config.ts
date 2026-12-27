@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+/** Phones run the notices and what the style promises a finger; the rest is checked on the desktop project. */
+const PHONE_SPECS = /(notices.*|base-style\.mobile)\.spec\.ts/;
+
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
@@ -9,9 +12,8 @@ export default defineConfig({
   use: { baseURL: "http://localhost:5174", viewport: { width: 1280, height: 900 } },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } } },
-    // Phones run the notices only: the rest of the playground is checked on the desktop project.
-    { name: "mobile-chromium", testMatch: /notices.*\.spec\.ts/, use: { ...devices["Pixel 7"] } },
-    { name: "mobile-webkit", testMatch: /notices.*\.spec\.ts/, use: { ...devices["iPhone 14"] } },
+    { name: "mobile-chromium", testMatch: PHONE_SPECS, use: { ...devices["Pixel 7"] } },
+    { name: "mobile-webkit", testMatch: PHONE_SPECS, use: { ...devices["iPhone 14"] } },
   ],
   webServer: {
     command: "npm run playground",

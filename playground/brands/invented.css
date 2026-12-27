@@ -1,0 +1,4 @@
+/* A product that changes one value: every mark of place follows it, the focus included. */
+:root[data-brand="invented"] {
+  --nt-color-brand: light-dark(#4d7c0f, #a3e635);
+}
