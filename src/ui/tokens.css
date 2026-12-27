@@ -146,6 +146,22 @@
   --nt-size-progress: 4px;
   --nt-size-glyph: 0.5625rem; /* 9 — grid NULL dash / boolean dot */
 
+  /* ── Charts ───────────────────────────────────────────────────────────── */
+  /* A series keeps its colour: same hues in the same order in both themes. Past the eighth, the neutral one. */
+  --nt-color-series-1: light-dark(#257de0, #338ced); /* blue    */
+  --nt-color-series-2: light-dark(#008f74, #00a888); /* teal    */
+  --nt-color-series-3: light-dark(#a86f00, #d28e05); /* ochre   */
+  --nt-color-series-4: light-dark(#a70ba7, #d66ddd); /* magenta */
+  --nt-color-series-5: light-dark(#3398b8, #077d9e); /* cyan    */
+  --nt-color-series-6: light-dark(#814df8, #8351e2); /* violet  */
+  --nt-color-series-7: light-dark(#849527, #68792e); /* olive   */
+  --nt-color-series-8: light-dark(#724581, #945f9d); /* plum    */
+  --nt-color-series-other: light-dark(#767676, #8a8a8a);
+  --nt-chart-line-width: 2px;
+  --nt-chart-dot-size: 8px; /* diameter of the dot on the focused or selected point */
+  --nt-chart-grid-color: var(--nt-color-border);
+  --nt-chart-min-height: 10rem; /* 160 */
+
   /* ── Notices ──────────────────────────────────────────────────────────── */
   /* Clear of a phone's notch and home bar. The insets are 0 unless the page's viewport meta says viewport-fit=cover. */
   --nt-notice-inset-block: max(var(--nt-space-4), env(safe-area-inset-bottom, 0px));

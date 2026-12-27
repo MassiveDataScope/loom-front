@@ -20,7 +20,12 @@ export default defineConfig({
         test: {
           name: "node",
           include: ["tests/**/*.test.{ts,tsx}"],
-          exclude: ["tests/unit/{ui,grid,react}/**", "tests/docs/**", "tests/contract/dist.test.ts"],
+          exclude: [
+            "tests/unit/{ui,grid,react}/**",
+            "tests/unit/charts/**/*.test.tsx",
+            "tests/docs/**",
+            "tests/contract/dist.test.ts",
+          ],
         },
       },
       {
@@ -28,7 +33,11 @@ export default defineConfig({
         test: {
           name: "dom",
           environment: "jsdom",
-          include: ["tests/unit/{ui,grid,react}/**/*.test.{ts,tsx}", "tests/docs/**/*.test.{ts,tsx}"],
+          include: [
+            "tests/unit/{ui,grid,react}/**/*.test.{ts,tsx}",
+            "tests/unit/charts/**/*.test.tsx",
+            "tests/docs/**/*.test.{ts,tsx}",
+          ],
         },
       },
     ],

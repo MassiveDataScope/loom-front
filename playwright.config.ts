@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /** Phones run the notices and what the style promises a finger; the rest is checked on the desktop project. */
-const PHONE_SPECS = /(notices.*|base-style\.mobile)\.spec\.ts/;
+const PHONE_SPECS = /(notices.*|base-style\.mobile|charts\.mobile)\.spec\.ts/;
 
 export default defineConfig({
   testDir: "tests/e2e",

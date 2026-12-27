@@ -1,0 +1,144 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { ChartPanel } from "../support/chart-panel";
+import { StrictSite } from "../support/strict-site";
+
+/** The first series colour in the light theme. */
+const BLUE = "37,125,224";
+const RED = "255,0,0";
+
+test("is explored and selected with the keyboard alone", async ({ page }) => {
+  await page.goto("/");
+  const chart = new ChartPanel(page);
+  await chart.show("Three series");
+
+  await page.getByRole("group", { name: "Sample" }).getByRole("button", { name: "Long names" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(chart.plot).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(chart.announcement).toContainText("Worker");
+  await expect(chart.detail).toContainText("2026-12-01T01:00:00");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Picked: worker, row 1")).toBeVisible();
+  await expect(chart.plot.locator('[data-marker="selected"]')).toBeVisible();
+
+  await page.keyboard.press("End");
+  await expect(chart.detail).toContainText("2026-12-03T23:00:00");
+  await page.keyboard.press("Escape");
+  await expect(chart.detail).toHaveCount(0);
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Show table" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("grid", { name: "Load over time" })).toHaveAttribute("aria-rowcount", "73");
+});
+
+test("draws no grid until the table is asked for", async ({ page }) => {
+  await page.goto("/");
+  await expect(new ChartPanel(page).plot).toBeVisible();
+  await expect(page.getByRole("grid")).toHaveCount(0);
+});
+
+test("shows the point under the pointer and picks it", async ({ page }) => {
+  await page.goto("/");
+  const chart = new ChartPanel(page);
+  await chart.plot.scrollIntoViewIfNeeded();
+  const box = (await chart.plot.boundingBox())!;
+
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2);
+  await expect(chart.detail).toContainText("2026-12-03T23:00:00");
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByText("Picked: api, row 71")).toBeVisible();
+});
+
+test("follows the tokens, however a product switches them", async ({ page }) => {
+  await page.goto("/");
+  const chart = new ChartPanel(page);
+  await chart.show("Three series");
+  await expect.poll(async () => (await chart.colours())[BLUE] ?? 0).toBeGreaterThan(0);
+
+  await page.addStyleTag({ content: ':root[data-look="other"] { --nt-color-series-1: #ff0000; }' });
+  await page.evaluate(() => document.documentElement.setAttribute("data-look", "other"));
+
+  await expect.poll(async () => (await chart.colours())[RED] ?? 0).toBeGreaterThan(0);
+  expect((await chart.colours())[BLUE]).toBeUndefined();
+});
+
+test("tells the series apart by their patterns in forced colours", async ({ page }) => {
+  await page.goto("/");
+  const chart = new ChartPanel(page);
+  await chart.show("Three series");
+  await expect.poll(async () => Object.keys(await chart.colours()).length).toBeGreaterThan(0);
+
+  await page.emulateMedia({ forcedColors: "active" });
+
+  await expect.poll(async () => Object.keys(await chart.colours())).toEqual([]);
+  const patterns = await page
+    .getByRole("list", { name: "Legend" })
+    .locator("line")
+    .evaluateAll((lines) => lines.map((line) => line.getAttribute("stroke-dasharray") ?? "solid"));
+  expect(new Set(patterns).size).toBe(3);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`passes axe with a point shown and the table open, in the ${theme} theme`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);
+    // A button half way through its colour transition reads as low contrast.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const chart = new ChartPanel(page);
+    for (const sample of ["Failed", "Empty", "Reference line"]) {
+      await chart.show(sample);
+      expect((await new AxeBuilder({ page }).analyze()).violations, sample).toEqual([]);
+    }
+    await page.getByRole("button", { name: "Show table" }).click();
+    await expect(page.getByRole("grid", { name: "Load over time" })).toBeVisible();
+    await chart.plot.press("ArrowRight");
+    await expect(chart.detail).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}
+
+test.describe("built, under a strict content security policy", () => {
+  let site: StrictSite;
+  test.beforeAll(async () => {
+    site = await StrictSite.start("tests/e2e/strict-chart");
+  });
+  test.afterAll(async () => {
+    await site.stop();
+  });
+
+  test("draws, reads and opens its table with no CSP or Trusted Types violation", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      const violations: string[] = [];
+      Object.assign(window, { violations });
+      document.addEventListener("securitypolicyviolation", (event) => violations.push(event.effectiveDirective));
+    });
+    const violations = () => page.evaluate(() => (window as unknown as { violations: string[] }).violations);
+    await page.goto(site.url);
+
+    const plot = page.getByRole("application", { name: "Readings" });
+    await plot.press("ArrowRight");
+    await plot.hover();
+    await expect(page.getByTestId("chart-detail")).toContainText("<img src=x onerror=alert(1)>");
+    await plot.click();
+    await page.getByRole("button", { name: "Show table" }).click();
+    await expect(page.getByRole("grid", { name: "Readings" })).toBeVisible();
+    await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.setViewportSize({ width: 500, height: 800 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+    expect(errors).toEqual([]);
+    expect(await violations()).toEqual([]);
+    // The policy is in force and is watched: a style written as an attribute is refused and reported.
+    await page.evaluate(() => document.body.setAttribute("style", "color: red"));
+    await expect.poll(violations).toContain("style-src-attr");
+  });
+});

@@ -18,7 +18,7 @@ export interface AllowedLooseFunction {
 /**
  * Module-level functions allowed outside a class, each with its motive (constitution III).
  * A component (a function returning JSX) or a hook (one calling a hook) in `src/react`, `src/ui`, `src/grid`,
- * `tests/` or `playground/` needs no entry.
+ * `src/charts`, `tests/` or `playground/` needs no entry.
  */
 export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   {
@@ -371,6 +371,102 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "throws the SecurityError a blocked storage throws",
   },
   {
+    file: "src/charts/labels.ts",
+    name: "DEFAULT_CHART_LABELS.announce",
+    motive: "pure",
+    why: "the English wording of a point's announcement, a label the consumer replaces: joins four strings",
+  },
+  {
+    file: "src/charts/labels.ts",
+    name: "DEFAULT_CHART_LABELS.formatNumber",
+    motive: "pure",
+    why: "the default format of an axis number, a label the consumer replaces",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "tableOf",
+    motive: "pure",
+    why: "an open JsonTable holding some rows",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "plot",
+    motive: "framework",
+    why: "the focusable plot of the rendered chart",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "press",
+    motive: "framework",
+    why: "fires a key on the plot with Testing Library",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "announced",
+    motive: "framework",
+    why: "the text of the live region",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "detail",
+    motive: "framework",
+    why: "the detail box, if shown",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "latest",
+    motive: "framework",
+    why: "the last drawing the engine double recorded",
+  },
+  {
+    file: "tests/unit/charts/canvas-plot.test.tsx",
+    name: "content",
+    motive: "pure",
+    why: "what a plot draws, with the parts a case changes",
+  },
+  {
+    file: "tests/unit/charts/canvas-plot.test.tsx",
+    name: "mounted",
+    motive: "framework",
+    why: "puts a plot in the document and gives what it handed the engine",
+  },
+  {
+    file: "tests/unit/charts/chart-keys.test.ts",
+    name: "at",
+    motive: "pure",
+    why: "a place from a position and a series",
+  },
+  {
+    file: "tests/unit/charts/point-reduction.test.ts",
+    name: "pointsOf",
+    motive: "pure",
+    why: "points from a list of values",
+  },
+  {
+    file: "tests/unit/charts/point-reduction.test.ts",
+    name: "rowsOf",
+    motive: "pure",
+    why: "the rows of some points",
+  },
+  {
+    file: "tests/unit/charts/series-data.test.ts",
+    name: "tableOf",
+    motive: "pure",
+    why: "an open JsonTable holding some rows",
+  },
+  {
+    file: "tests/unit/charts/series-palette.test.ts",
+    name: "series",
+    motive: "pure",
+    why: "series named after their columns",
+  },
+  {
+    file: "tests/unit/charts/series-palette.test.ts",
+    name: "paints",
+    motive: "pure",
+    why: "the colours a palette hands out",
+  },
+  {
     file: "playground/GridDemo.tsx",
     name: "syntheticBatch",
     motive: "pure",
@@ -397,7 +493,7 @@ export interface ModuleFunction {
 /** The scanned trees: the library, its tests and the playground. */
 const SCANNED_ROOTS = ["src", "tests", "playground"] as const;
 /** Where a component or a hook may live without an entry: React's own layers, test fixtures and the playground. */
-const FRAMEWORK_SCOPES = ["src/react/", "src/ui/", "src/grid/", "tests/", "playground/"] as const;
+const FRAMEWORK_SCOPES = ["src/react/", "src/ui/", "src/grid/", "src/charts/", "tests/", "playground/"] as const;
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const HOOK_NAME = /^use[A-Z][A-Za-z0-9]*$/;
 const HOOK_CALL = /^use([A-Z]|$)/;

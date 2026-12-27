@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { SourceTree } from "../support/source-tree";
 
 /**
  * The package as it is distributed (FR-017, FR-022). Runs after `npm run build`, through `npm run test:dist`;
@@ -26,6 +27,16 @@ const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
   "react.js": ["react"],
   "ui.js": ["react", ...JSX],
   "grid.js": ["react", ...JSX, "@tanstack/react-virtual"],
+  // react-virtual arrives with the table of a chart, which is loaded only when somebody opens it.
+  "charts.js": [
+    "react",
+    ...JSX,
+    "@tanstack/react-virtual",
+    "@tanstack/charts",
+    "@tanstack/charts/canvas",
+    "@tanstack/charts/scales/linear",
+    "@tanstack/charts/scales/time",
+  ],
   "testing.js": ["apache-arrow"],
   "testing/vitest.js": ["vitest", "apache-arrow"],
 };
@@ -42,18 +53,24 @@ const TESTING_MARKERS = [" honours the ", "ScriptedRefusalError", "ScriptedStrea
 /** The production entries: none of them may reach a chunk of a testing entry (FR-009). */
 const PRODUCTION_ENTRIES = Object.keys(ALLOWED_EXTERNALS).filter((entry) => !TESTING_ENTRIES.includes(entry));
 
+type Loading = "eventually" | "at once";
+
 /** The built `dist/`: which files and packages each entry loads, and what it exports. */
 class BuiltPackage {
   constructor(private readonly root: string) {}
 
-  /** The built files an entry loads: itself and every relative chunk it reaches. */
-  filesReachedFrom(entry: string): Set<string> {
+  /**
+   * The built files an entry loads: itself and every relative chunk it reaches.
+   *
+   * @param loading - `"eventually"` follows `import()` too; `"at once"` only what loads with the entry.
+   */
+  filesReachedFrom(entry: string, loading: Loading = "eventually"): Set<string> {
     const seen = new Set<string>();
     const pending = [join(this.root, entry)];
     for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
       if (seen.has(file)) continue;
       seen.add(file);
-      for (const specifier of this.specifiersOf(file)) {
+      for (const specifier of this.specifiersOf(file, loading)) {
         if (specifier.startsWith(".")) pending.push(normalize(join(dirname(file), specifier)));
       }
     }
@@ -61,10 +78,10 @@ class BuiltPackage {
   }
 
   /** Packages an entry loads, through every relative chunk it reaches. */
-  externalsOf(entry: string): Set<string> {
+  externalsOf(entry: string, loading: Loading = "eventually"): Set<string> {
     return new Set(
-      [...this.filesReachedFrom(entry)].flatMap((file) =>
-        this.specifiersOf(file).filter((specifier) => !specifier.startsWith(".")),
+      [...this.filesReachedFrom(entry, loading)].flatMap((file) =>
+        this.specifiersOf(file, loading).filter((specifier) => !specifier.startsWith(".")),
       ),
     );
   }
@@ -86,12 +103,12 @@ class BuiltPackage {
     );
   }
 
-  /** Run-time import specifiers of a built module: static imports and re-exports, never `import type`. */
-  private specifiersOf(file: string): string[] {
+  /** Run-time import specifiers of a built module: imports and re-exports, never `import type`. */
+  private specifiersOf(file: string, loading: Loading): string[] {
     const source = readFileSync(file, "utf8");
-    return [...source.matchAll(/(?:^|[;}\s])(?:import|export)\s*(?:[^"';]*?\sfrom\s*)?["']([^"']+)["']/g)].map(
-      (match) => match[1] ?? "",
-    );
+    const forms = [/(?:^|[;}\s])(?:import|export)\s*(?:[^"';]*?\sfrom\s*)?["']([^"']+)["']/g];
+    if (loading === "eventually") forms.push(/\bimport\(\s*["'`]([^"'`]+)["'`]/g);
+    return forms.flatMap((form) => [...source.matchAll(form)].map((match) => match[1] ?? ""));
   }
 }
 
@@ -127,11 +144,22 @@ describe("the built package", () => {
     expect([...built.filesReachedFrom("grid.js")].filter((file) => uiFiles.has(file)).length).toBeGreaterThan(0);
   });
 
+  it("loads a chart's table, and what only the table needs, when it is opened", () => {
+    expect([...built.externalsOf("charts.js", "at once")]).not.toContain("@tanstack/react-virtual");
+    expect([...built.externalsOf("charts.js")]).toContain("@tanstack/react-virtual");
+  });
+
+  it("publishes no type that mentions the drawing engine (FR-017)", () => {
+    const declarations = new SourceTree(join(DIST, "types")).files((name) => name.endsWith(".d.ts"));
+    expect(declarations.length).toBeGreaterThan(0);
+    expect(declarations.filter((file) => readFileSync(file, "utf8").includes("@tanstack/charts"))).toEqual([]);
+  });
+
   it("points every export at a file that exists", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets).toHaveLength(23);
+    expect(targets).toHaveLength(25);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 
@@ -161,6 +189,7 @@ import { ResultBuffer } from "${PACKAGE.name}/arrow";
 import { useQuerySession } from "${PACKAGE.name}/react";
 import { Column, ColumnType, ErrorNotice, ThemePreference } from "${PACKAGE.name}/ui";
 import { ResultsGrid, type GridColumn } from "${PACKAGE.name}/grid";
+import { LineChart, type ChartSeries } from "${PACKAGE.name}/charts";
 import { MemoryCsrfTokenSource } from "${PACKAGE.name}/testing";
 import { describeCsrfTokenSourceContract } from "${PACKAGE.name}/testing/vitest";
 
@@ -171,7 +200,9 @@ const sources: TabularSource[] = [new JsonTable({ columns: [{ name: "id", type: 
 // The one expected error: if types were lost to \`any\`, this would compile.
 const wrong: number = header.column.name;
 
-export { LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, describeCsrfTokenSourceContract, status, csrf, sources, wrong };
+const series: ChartSeries = { column: "id", label: "Id", color: 2 };
+
+export { LineChart, series, LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, describeCsrfTokenSourceContract, status, csrf, sources, wrong };
 `;
 
 function diagnosticsFor(options: ts.CompilerOptions): string[] {

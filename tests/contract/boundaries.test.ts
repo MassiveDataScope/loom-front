@@ -49,6 +49,16 @@ describe("layer boundaries (constitution IV)", () => {
     ["src/ui/x.ts", importOf("@tanstack/react-virtual")],
     ["src/grid/x.ts", importOf("apache-arrow")],
     ["src/react/x.ts", importOf("react-dom/client")],
+    ["src/charts/x.ts", importOf("../arrow")],
+    ["src/charts/x.ts", importOf("../core")],
+    ["src/charts/x.ts", importOf("@tanstack/react-virtual")],
+    // One folder of the layer imports the drawing engine, and no other layer does.
+    ["src/charts/x.ts", importOf("@tanstack/charts")],
+    ["src/charts/x.ts", importOf("@tanstack/charts/canvas")],
+    ["src/charts/x.ts", typeImportOf("@tanstack/charts")],
+    ["src/grid/x.ts", importOf("@tanstack/charts")],
+    ["src/ui/x.ts", importOf("@tanstack/charts/canvas")],
+    ["src/charts/engine/x.ts", importOf("../../arrow")],
   ])("rejects a forbidden import in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).not.toEqual([]);
   });
@@ -70,6 +80,11 @@ describe("layer boundaries (constitution IV)", () => {
     ["src/ui/x.tsx", importOf("./column.js")],
     ["src/react/x.ts", importOf("react/jsx-runtime")],
     ["src/grid/x.ts", typeImportOf("@tanstack/react-virtual", "Range")],
+    ["src/charts/x.ts", importOf("../grid/labels.js")],
+    ["src/charts/x.ts", importOf("react")],
+    ["src/charts/x.ts", typeImportOf("../core", "ApiError")],
+    ["src/charts/engine/x.ts", importOf("@tanstack/charts/canvas")],
+    ["src/charts/engine/x.ts", importOf("../point-reduction.js")],
   ])("allows the declared dependency in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).toEqual([]);
   });
@@ -88,6 +103,7 @@ const LAYER_TABLE = {
   react: { values: ["core"], types: ["arrow"] },
   ui: { values: [], types: ["core"] },
   grid: { values: ["data", "ui"], types: ["core", "arrow"] },
+  charts: { values: ["data", "ui", "grid"], types: ["core"] },
   testing: { values: [], types: ["core", "arrow", "ui", "live"] },
   "testing/vitest": { values: [], types: ["core", "data", "live", "arrow", "ui", "testing"] },
 } as const satisfies Record<string, { values: readonly string[]; types: readonly string[] }>;
