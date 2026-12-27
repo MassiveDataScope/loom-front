@@ -1,7 +1,6 @@
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import {
   useCallback,
-  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -13,8 +12,11 @@ import {
   type Ref,
 } from "react";
 import type { TabularSource } from "../data/index.js";
-import { Column, ColumnType, EmptyState, TypeBadge } from "../ui/index.js";
+import { Column, ColumnType, EmptyState } from "../ui/index.js";
 import { CellDetail } from "./CellDetail.js";
+import { useColumnWidths } from "./column-widths.js";
+import { GridPlaces, HEADER_ROW, type Position } from "./grid-places.js";
+import { BodyRow, GUTTER_WIDTH, HEADER_HEIGHT, HeaderRow } from "./GridRows.js";
 import { GridStatus } from "./GridStatus.js";
 import { DEFAULT_GRID_LABELS, type GridLabels } from "./labels.js";
 import { PlaceKeeper } from "./PlaceKeeper.js";
@@ -50,23 +52,9 @@ export interface ResultsGridProps {
   readonly isFollowing?: boolean;
 }
 
-const HEADER_ROW = -1;
 const ROW_HEIGHT = 28;
-const HEADER_HEIGHT = 32;
-/** Row-number gutter: keeps the line under the eye while scrolling sideways through dozens of columns. */
-const GUTTER_WIDTH = 68;
 /** Column 0 is frozen right after the gutter: always keep it mounted regardless of horizontal scroll. */
 const FROZEN_COLUMN = 0;
-const DEFAULT_COLUMN_WIDTH = 160;
-/** Room for a whole instant, to the millisecond. */
-const TEMPORAL_COLUMN_WIDTH = 224;
-const MIN_COLUMN_WIDTH = 64;
-const RESIZE_STEP = 16;
-
-interface Position {
-  readonly row: number;
-  readonly column: number;
-}
 
 /**
  * Keeps given indexes mounted even when virtualization would drop them: the focused index, so a
@@ -78,10 +66,6 @@ function keepMounted(getIndexes: () => readonly number[], count: number) {
     for (const index of getIndexes()) if (index >= 0 && index < count) indexes.add(index);
     return [...indexes].sort((a, b) => a - b);
   };
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
 
 /**
@@ -112,39 +96,18 @@ export function ResultsGrid({
   );
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [widths, setWidths] = useState<Record<number, number>>({});
+  const { widths, widthOf, resizeByStep, startPointerResize } = useColumnWidths(shownColumns);
   const [focus, setFocus] = useState<Position>({ row: 0, column: 0 });
   const [detail, setDetail] = useState<(Position & { text: string }) | null>(null);
-  // `focus` and `detail` store the row's place in the whole result, which stays put when older rows leave; everything
-  // else counts from the oldest row held. A row that has left reads as that oldest one.
-  const toHeld = ({ row, column }: Position): Position => ({
-    row: row === HEADER_ROW ? row : Math.max(0, row - firstRow),
-    column,
-  });
-  const toResult = ({ row, column }: Position): Position => ({
-    row: row === HEADER_ROW ? row : firstRow + row,
-    column,
-  });
-  const clampToResult = (position: Position): Position => ({
-    row: clamp(position.row, HEADER_ROW, Math.max(rowCount - 1, HEADER_ROW)),
-    column: clamp(position.column, 0, Math.max(columnCount - 1, 0)),
-  });
+  // `focus` and `detail` store the row's place in the whole result; everything else counts among the rows held.
+  const places = new GridPlaces(firstRow, rowCount, columnCount);
   // A new result may be smaller than the old one: the focus actually used is always inside it,
   // otherwise no cell would be a tab stop and the grid would be unreachable by keyboard.
-  const focused = clampToResult(toHeld(focus));
-  const initialWidthOf = (column: number) =>
-    shownColumns[column]?.type.family === "temporal" ? TEMPORAL_COLUMN_WIDTH : DEFAULT_COLUMN_WIDTH;
-  const widthOf = (column: number) => widths[column] ?? initialWidthOf(column);
-  const withWidth = (current: Record<number, number>, column: number, width: number) => ({
-    ...current,
-    [column]: Math.max(MIN_COLUMN_WIDTH, width),
-  });
+  const focused = places.clamp(places.toHeld(focus));
   const focusRef = useRef(focused);
   focusRef.current = focused;
   // Bumped on every keyboard move: returning to the *same* cell (closing the detail) must still refocus it.
   const [focusRequest, setFocusRequest] = useState(0);
-  const stopResize = useRef<(() => void) | undefined>(undefined);
-  useEffect(() => () => stopResize.current?.(), []);
 
   useLayoutEffect(() => {
     setFocus({ row: 0, column: 0 });
@@ -186,10 +149,10 @@ export function ResultsGrid({
   }, [focusRequest]);
 
   function moveTo(row: number, column: number): void {
-    const next = clampToResult({ row, column });
+    const next = places.clamp({ row, column });
     if (next.row >= 0) rows.scrollToIndex(next.row);
     columns.scrollToIndex(next.column);
-    setFocus(toResult(next));
+    setFocus(places.toResult(next));
     setFocusRequest((current) => current + 1);
   }
 
@@ -205,64 +168,30 @@ export function ResultsGrid({
     setShiftedTo(offset);
   }
 
-  function resize(column: number, delta: number): void {
-    setWidths((current) => withWidth(current, column, (current[column] ?? initialWidthOf(column)) + delta));
-  }
-
   function copy(text: string): void {
     onCopyCell?.(text);
     void navigator.clipboard?.writeText(text).catch(() => undefined);
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    const { row, column } = focusRef.current;
-    const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? ROW_HEIGHT * 10) / ROW_HEIGHT) - 1);
-    const isOnHeader = row === HEADER_ROW;
-
-    if (isOnHeader && event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
-      event.preventDefault();
-      return resize(column, event.key === "ArrowRight" ? RESIZE_STEP : -RESIZE_STEP);
-    }
-    if (!isOnHeader && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
-      event.preventDefault();
-      return copy(buffer.cell(row, column).fullText());
-    }
-    if (!isOnHeader && event.key === "Enter") {
-      event.preventDefault();
-      return setDetail({ ...toResult({ row, column }), text: buffer.cell(row, column).fullText() });
-    }
-
-    const isEdgeJump = event.ctrlKey || event.metaKey;
-    const targets: Record<string, Position> = {
-      ArrowUp: { row: row - 1, column },
-      ArrowDown: { row: row + 1, column },
-      ArrowLeft: { row, column: column - 1 },
-      ArrowRight: { row, column: column + 1 },
-      PageUp: { row: isOnHeader ? HEADER_ROW : Math.max(0, row - page), column },
-      PageDown: { row: row + page, column },
-      Home: isEdgeJump ? { row: 0, column: 0 } : { row, column: 0 },
-      End: isEdgeJump ? { row: rowCount - 1, column: columnCount - 1 } : { row, column: columnCount - 1 },
-    };
-    const target = targets[event.key];
-    if (!target) return;
-    event.preventDefault();
-    moveTo(target.row, target.column);
+  function openDetail(at: Position, text: string): void {
+    setDetail({ ...places.toResult(at), text });
   }
 
-  function startPointerResize(column: number, startX: number): void {
-    const startWidth = widthOf(column);
-    const onMove = (event: PointerEvent) =>
-      setWidths((current) => withWidth(current, column, startWidth + event.clientX - startX));
-    const stop = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-      stopResize.current = undefined;
-    };
-    stopResize.current = stop;
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    const pageRows = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? ROW_HEIGHT * 10) / ROW_HEIGHT) - 1);
+    const command = places.commandFor(event, focusRef.current, pageRows);
+    if (!command) return;
+    event.preventDefault();
+    switch (command.kind) {
+      case "resize":
+        return resizeByStep(command.column, command.direction);
+      case "copy":
+        return copy(buffer.cell(command.at.row, command.at.column).fullText());
+      case "open":
+        return openDetail(command.at, buffer.cell(command.at.row, command.at.column).fullText());
+      case "move":
+        return moveTo(command.to.row, command.to.column);
+    }
   }
 
   if (columnCount === 0) {
@@ -278,11 +207,10 @@ export function ResultsGrid({
   // The frozen column tracks the horizontal scroll offset itself: position: sticky would need
   // inset-block-start unset to avoid fighting the row's own top:0 cells (see ResultsGrid.module.css).
   const frozenColumnX = (columns.scrollOffset ?? 0) + GUTTER_WIDTH;
-  const columnX = (item: { index: number; start: number }) =>
-    item.index === FROZEN_COLUMN ? frozenColumnX : item.start;
+  const xOf = (item: { index: number; start: number }) => (item.index === FROZEN_COLUMN ? frozenColumnX : item.start);
   // With no data rows the header is the only place the tab stop can live.
   const tabStopRow = rowCount === 0 ? HEADER_ROW : focused.row;
-  const isTabStop = (row: number, column: number) => row === tabStopRow && column === focused.column;
+  const tabStopColumnOf = (row: number) => (row === tabStopRow ? focused.column : undefined);
   const isEmptyResult = status.isEmptyAnswer(rowCount);
 
   return (
@@ -299,99 +227,35 @@ export function ResultsGrid({
         onKeyDown={onKeyDown}
       >
         <div className={styles.canvas} style={{ blockSize: rows.getTotalSize(), inlineSize: columns.getTotalSize() }}>
-          <div
-            role="row"
-            aria-rowindex={1}
-            className={styles.headerRow}
-            style={{ blockSize: HEADER_HEIGHT, inlineSize: columns.getTotalSize() }}
-          >
-            <div aria-hidden="true" className={styles.gutter} style={{ inlineSize: GUTTER_WIDTH }} />
-            {visibleColumns.map((item) => {
-              const field = fields[item.index];
-              const column = shownColumns[item.index];
-              if (!field || !column) return null;
-              const type = `${column.type.text}${field.isNullable ? "" : " · not null"}`;
-              return (
-                <div
-                  key={item.key}
-                  role="columnheader"
-                  aria-colindex={item.index + 1}
-                  aria-description={`${type}. ${labels.resizeHint}`}
-                  title={type}
-                  data-align={column.alignment}
-                  data-family={column.type.family}
-                  data-active={focused.column === item.index}
-                  tabIndex={isTabStop(HEADER_ROW, item.index) ? 0 : -1}
-                  data-row={HEADER_ROW}
-                  data-column={item.index}
-                  className={styles.headerCell}
-                  style={{ inlineSize: item.size, transform: `translateX(${columnX(item)}px)` }}
-                  onFocus={() => setFocus({ row: HEADER_ROW, column: item.index })}
-                >
-                  <TypeBadge family={column.type.family} variant="plain" />
-                  <span className={styles.columnName}>{column.name}</span>
-                  {renderHeaderMenu ? (
-                    <span className={styles.headerMenu}>{renderHeaderMenu({ index: item.index, column })}</span>
-                  ) : null}
-                  <span
-                    aria-hidden="true"
-                    className={styles.resizeHandle}
-                    onPointerDown={(event) => {
-                      event.preventDefault();
-                      startPointerResize(item.index, event.clientX);
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
+          <HeaderRow
+            fields={fields}
+            shownColumns={shownColumns}
+            items={visibleColumns}
+            xOf={xOf}
+            inlineSize={columns.getTotalSize()}
+            tabStopColumn={tabStopColumnOf(HEADER_ROW)}
+            activeColumn={focused.column}
+            resizeHint={labels.resizeHint}
+            renderHeaderMenu={renderHeaderMenu}
+            onFocusColumn={(column) => setFocus({ row: HEADER_ROW, column })}
+            onResizeStart={startPointerResize}
+          />
 
-          {rows.getVirtualItems().map((rowItem) => (
-            <div
-              key={rowItem.key}
-              role="row"
-              aria-rowindex={rowItem.index + 2}
-              data-active={focused.row === rowItem.index}
-              className={styles.row}
-              style={{
-                blockSize: rowItem.size,
-                inlineSize: columns.getTotalSize(),
-                transform: `translateY(${rowItem.start}px)`,
-              }}
-            >
-              <div aria-hidden="true" className={styles.gutter} style={{ inlineSize: GUTTER_WIDTH }}>
-                {firstRow + rowItem.index + 1}
-              </div>
-              {visibleColumns.map((columnItem) => {
-                const cell = buffer.cell(rowItem.index, columnItem.index);
-                const column = shownColumns[columnItem.index];
-                const isEmpty = cell.kind === "text" && cell.text === "";
-                return (
-                  <div
-                    key={columnItem.key}
-                    role="gridcell"
-                    aria-colindex={columnItem.index + 1}
-                    tabIndex={isTabStop(rowItem.index, columnItem.index) ? 0 : -1}
-                    data-row={rowItem.index}
-                    data-column={columnItem.index}
-                    data-kind={isEmpty ? "empty" : cell.kind}
-                    data-align={column?.alignment}
-                    data-value={column?.type.family === "boolean" ? cell.text : undefined}
-                    className={styles.cell}
-                    style={{ inlineSize: columnItem.size, transform: `translateX(${columnX(columnItem)}px)` }}
-                    onFocus={() => setFocus(toResult({ row: rowItem.index, column: columnItem.index }))}
-                    onDoubleClick={() =>
-                      setDetail({
-                        ...toResult({ row: rowItem.index, column: columnItem.index }),
-                        text: cell.fullText(),
-                      })
-                    }
-                  >
-                    {isEmpty ? '""' : cell.text}
-                  </div>
-                );
-              })}
-            </div>
+          {rows.getVirtualItems().map((row) => (
+            <BodyRow
+              key={row.key}
+              buffer={buffer}
+              row={row}
+              number={firstRow + row.index + 1}
+              shownColumns={shownColumns}
+              items={visibleColumns}
+              xOf={xOf}
+              inlineSize={columns.getTotalSize()}
+              tabStopColumn={tabStopColumnOf(row.index)}
+              isActive={focused.row === row.index}
+              onFocusCell={(held, column) => setFocus(places.toResult({ row: held, column }))}
+              onOpenCell={(held, column, text) => openDetail({ row: held, column }, text)}
+            />
           ))}
         </div>
       </div>
@@ -404,7 +268,7 @@ export function ResultsGrid({
           onCopy={() => copy(detail.text)}
           onClose={() => {
             setDetail(null);
-            const { row, column } = toHeld(detail);
+            const { row, column } = places.toHeld(detail);
             moveTo(row, column);
           }}
         />

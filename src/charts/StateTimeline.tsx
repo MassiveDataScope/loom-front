@@ -54,12 +54,18 @@ export function StateTimeline({
       [props.source, lane, start, end, state],
     ),
   );
-  const problem = ((): ChartProblem | undefined => {
-    if (rows?.firstInverted === undefined) return undefined;
-    const row = firstRow + rows.firstInverted;
-    return { kind: "end_before_start", row, column: end, message: labels.endsBeforeStart(row, end) };
-  })();
-  useProblemReport(problem, onProblem);
+  useProblemReport(
+    rows?.firstInverted === undefined
+      ? undefined
+      : {
+          kind: "end_before_start",
+          row: rows.firstInverted,
+          column: end,
+          write: (row, column) => labels.endsBeforeStart(row, column),
+        },
+    firstRow,
+    onProblem,
+  );
 
   const states = useByValue(statesProp);
   const looks = useMemo(() => new StateLooks(states, labels), [states, labels]);

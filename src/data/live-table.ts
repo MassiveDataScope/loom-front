@@ -1,4 +1,5 @@
 import { ApiError } from "../core/index.js";
+import { Listeners } from "../core/listeners.js";
 import type { CellValue } from "./cell-value.js";
 import type { JsonColumn } from "./json-column.js";
 import { JsonRows, type CheckedRow } from "./json-rows.js";
@@ -44,7 +45,7 @@ export class LiveTable implements TabularSource {
   private readonly jsonRows: JsonRows;
   private readonly maxRows: number;
   private readonly schedule: FrameSchedule;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
   /** The rows the published snapshot shows. */
   private rows: CheckedRow[] = [];
   /** Accepted rows the next frame shows. Trimmed as they grow, so a hidden tab cannot grow it without limit. */
@@ -124,8 +125,7 @@ export class LiveTable implements TabularSource {
   }
 
   subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.add(listener);
   }
 
   getSnapshot(): TabularSnapshot {
@@ -206,6 +206,6 @@ export class LiveTable implements TabularSource {
       completeness,
       ...(error && { error }),
     };
-    for (const listener of [...this.listeners]) listener();
+    this.listeners.notify();
   }
 }

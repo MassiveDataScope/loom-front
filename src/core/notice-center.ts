@@ -1,3 +1,4 @@
+import { Listeners } from "./listeners.js";
 import { Notice, type NoticeInit } from "./notice.js";
 
 /** Why someone holds the time of the notices: the person is on them, or cannot see them. */
@@ -62,7 +63,7 @@ export class NoticeCenter {
   private readonly defaultDurationMs: number;
   private readonly now: () => number;
   private readonly schedule: (callback: () => void, delayMs: number) => () => void;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
   private readonly regionClaims: { readonly claimant: object }[] = [];
   private readonly pauseHolders = new Map<PauseReason, Set<object>>();
   private current: NoticeSnapshot = Object.freeze({ visible: Object.freeze([]), regionOwner: null });
@@ -169,10 +170,7 @@ export class NoticeCenter {
    * @returns The function that stops the calls.
    */
   subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return this.listeners.add(listener);
   }
 
   /**
@@ -240,9 +238,7 @@ export class NoticeCenter {
     this.settleTime();
     apply();
     this.scheduleNextExpiry();
-    // A copy: a listener may subscribe or unsubscribe others while it is told.
-    const listenersNow = [...this.listeners];
-    for (const listener of listenersNow) listener();
+    this.listeners.notify();
   }
 
   /** Wakes up to take away what has expired. It reads the clock again, so coming early or late does no harm. */

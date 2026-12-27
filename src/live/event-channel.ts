@@ -1,4 +1,6 @@
 import { ApiError } from "../core/index.js";
+import { Listeners } from "../core/listeners.js";
+import { RetryAfterHeader } from "../core/retry-after.js";
 import { EventStreamParser, type StreamRecord } from "./event-stream-parser.js";
 import { ReconnectPolicy } from "./reconnect-policy.js";
 import type { ServerEvent, ServerEventSource } from "./server-event.js";
@@ -49,8 +51,6 @@ const EVENT_STREAM_TYPE = "text/event-stream";
 const NO_CONTENT = 204;
 /** Visible ASCII and spaces: what an id may hold to travel in `Last-Event-ID`. */
 const HEADER_VALUE = /^[\x20-\x7e]+$/;
-const DELAY_SECONDS = /^\d+$/;
-const IMF_FIXDATE = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
 
 /**
  * Keeps a Server-Sent Events stream connected over `fetch`, so that the request carries the product's own
@@ -73,7 +73,7 @@ export class EventChannel implements ServerEventSource {
   private readonly now: () => number;
   private readonly schedule: (callback: () => void, delayMs: number) => () => void;
   private readonly policy: ReconnectPolicy;
-  private readonly stateListeners = new Set<() => void>();
+  private readonly stateListeners = new Listeners();
   private readonly eventListeners = new Set<(event: ServerEvent) => void>();
   private readonly seenIds = new Set<string>();
   private current: ChannelSnapshot = Object.freeze({
@@ -144,10 +144,7 @@ export class EventChannel implements ServerEventSource {
    * @returns The function that stops the calls.
    */
   subscribe(listener: () => void): () => void {
-    this.stateListeners.add(listener);
-    return () => {
-      this.stateListeners.delete(listener);
-    };
+    return this.stateListeners.add(listener);
   }
 
   /** What the channel is doing now; the same object while nothing changes. */
@@ -208,17 +205,9 @@ export class EventChannel implements ServerEventSource {
       status,
       code: `http_${status}`,
       message: `Request failed with status ${status}`,
-      retryAfterSeconds: this.retryAfterSeconds(response),
+      retryAfterSeconds: new RetryAfterHeader(response.headers.get("retry-after")).secondsAfter(() => this.now()),
     });
     this.handleFailure(connection, failure);
-  }
-
-  private retryAfterSeconds(response: Response): number | undefined {
-    const header = response.headers.get("retry-after") ?? "";
-    if (DELAY_SECONDS.test(header)) return Number(header);
-    if (!IMF_FIXDATE.test(header)) return undefined;
-    const seconds = (Date.parse(header) - this.now()) / 1000;
-    return Number.isNaN(seconds) ? undefined : Math.max(0, seconds);
   }
 
   private discard(response: Response): void {
@@ -340,8 +329,7 @@ export class EventChannel implements ServerEventSource {
   }
 
   private announce(): void {
-    // A copy: a listener may subscribe or unsubscribe others while it is told.
-    for (const listener of [...this.stateListeners]) this.guard(listener);
+    this.stateListeners.notify((listener) => this.guard(listener));
   }
 
   private guard(call: () => void): void {

@@ -28,5 +28,10 @@ export class TimeAxisFormat {
     this.formatter = new Intl.DateTimeFormat(locale, { ...parts, timeZone: "UTC" });
   }
 
+  /** What writes the instants of an axis: `formatTime` when the labels bring one, otherwise as fine as `span` asks. */
+  static of([from, to]: readonly [number, number], formatTime?: (value: Date) => string): (value: Date) => string {
+    return formatTime ?? new TimeAxisFormat(to - from).format;
+  }
+
   readonly format = (instant: Date): string => this.formatter.format(instant);
 }
