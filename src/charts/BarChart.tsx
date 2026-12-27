@@ -70,14 +70,18 @@ export function BarChart({
     () => (data && layout !== "grouped" ? new BarStack(data, series.length).firstRefused() : undefined),
     [data, series, layout],
   );
-  const problem = ((): ChartProblem | undefined => {
-    if (!data || !refused) return undefined;
-    const row = firstRow + data.rowAt(refused.position);
-    const column = series[refused.series]!.column;
-    const write = refused.kind === "negative_in_stack" ? labels.negativeInStack : labels.totalTooLarge;
-    return { kind: refused.kind, row, column, message: write(row, column) };
-  })();
-  useProblemReport(problem, onProblem);
+  const problem = useProblemReport(
+    data && refused
+      ? {
+          kind: refused.kind,
+          row: data.rowAt(refused.position),
+          column: series[refused.series]!.column,
+          write: refused.kind === "negative_in_stack" ? labels.negativeInStack : labels.totalTooLarge,
+        }
+      : undefined,
+    firstRow,
+    onProblem,
+  );
   const model = data && !refused ? new BarModel(data, styles, firstRow, layout, labels) : undefined;
   const tableSource = useMemo(
     () =>

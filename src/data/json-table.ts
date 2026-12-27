@@ -1,4 +1,5 @@
 import { ApiError } from "../core/index.js";
+import { Listeners } from "../core/listeners.js";
 import type { CellValue } from "./cell-value.js";
 import type { JsonColumn } from "./json-column.js";
 import { JsonRows, type CheckedRow } from "./json-rows.js";
@@ -33,7 +34,7 @@ const NO_COLUMNS: readonly DataColumn[] = [];
  */
 export class JsonTable implements TabularSource {
   private readonly jsonRows: JsonRows;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
   private rows: CheckedRow[] = [];
   private resultColumns: readonly DataColumn[] = NO_COLUMNS;
   private snapshot: TabularSnapshot = { revision: 0, rowCount: 0, completeness: "idle" };
@@ -94,8 +95,7 @@ export class JsonTable implements TabularSource {
   }
 
   subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.add(listener);
   }
 
   getSnapshot(): TabularSnapshot {
@@ -123,6 +123,6 @@ export class JsonTable implements TabularSource {
   private publish(completeness: TabularCompleteness, error?: ApiError): void {
     const revision = this.snapshot.revision + 1;
     this.snapshot = { revision, rowCount: this.rows.length, completeness, ...(error && { error }) };
-    for (const listener of [...this.listeners]) listener();
+    this.listeners.notify();
   }
 }

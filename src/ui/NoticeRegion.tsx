@@ -7,26 +7,16 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type FocusEvent,
   type KeyboardEvent,
-  type PointerEvent,
+  type RefObject,
 } from "react";
 import type { Notice, NoticeCenter, ShownNotice } from "../core/index.js";
 import { Button } from "./Button.js";
 import { Icon } from "./Icon.js";
+import { NoticeAttention } from "./notice-attention.js";
 import styles from "./NoticeRegion.module.css";
 import { DEFAULT_NOTICE_ICONS, NOTICE_CLOSE_ICON } from "./notice-icons.js";
 import { DEFAULT_NOTICE_LABELS, type NoticeLabels } from "./notice-labels.js";
-
-interface FocusHandoff {
-  /** The notice that had the focus, or null when the region itself had it. */
-  readonly noticeId: string | null;
-  /** Where the focus was before it entered the region, or null when it came from nowhere: the start of the page. */
-  readonly origin: HTMLElement | null;
-}
-
-/** Where the focus was in a region that unmounted while it had it, kept for the region that takes its centre over. */
-const FOCUS_HANDOFFS = new WeakMap<NoticeCenter, FocusHandoff>();
 
 export interface NoticeRegionProps {
   /**
@@ -71,11 +61,7 @@ export function NoticeRegion({ center, labels: labelOverrides, hotkey = "F8", mo
     const release = center.claimRegion(claimant);
     return () => {
       release();
-      const handoff = FOCUS_HANDOFFS.get(center);
-      // A region that takes over picks the handoff up when it draws; with none, it must not wait for a later one.
-      if (handoff === undefined || center.getSnapshot().regionOwner !== null) return;
-      FOCUS_HANDOFFS.delete(center);
-      if (handoff.origin?.isConnected) handoff.origin.focus();
+      NoticeAttention.returnAbandoned(center);
     };
   }, [center, claimant]);
 
@@ -107,10 +93,53 @@ interface NoticeLandmarkProps {
 function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector }: NoticeLandmarkProps) {
   const section = useRef<HTMLElement>(null);
   const list = useRef<HTMLOListElement>(null);
-  const focusOrigin = useRef<HTMLElement | null>(null);
-  const lostFocusId = useRef<string | null>(null);
-  const hoveredId = useRef<string | null>(null);
-  const drawnIds = useRef<readonly string[]>([]);
+  const [attention] = useState(() => new NoticeAttention(center, holder, section, list));
+  const { drawn, isModalOpen } = useNoticesUnderModal(center, holder, visible, modalDetector);
+  useHiddenPause(center, holder);
+  useEffect(() => () => attention.release(), [attention]);
+  useLatestNoticeHotkey(list, hotkey, isModalOpen);
+  useEffect(() => attention.noticesDrawn(drawn.map((shown) => shown.notice.id)), [attention, drawn]);
+  useEffect(() => attention.takeOver(), [attention]);
+  // A layout effect: its cleanup runs before React takes the section out of the page.
+  useLayoutEffect(() => attention.handOffOnLeaving(), [attention]);
+
+  return (
+    <section
+      ref={section}
+      tabIndex={-1}
+      aria-label={`${labels.region} (${hotkey})`}
+      className={styles.region}
+      onPointerOver={(event) => attention.pointerOver(event.target as Node)}
+      onPointerLeave={() => attention.pointerLeft()}
+      onFocus={(event) => attention.focusEntered(event.currentTarget, event.relatedTarget)}
+      onBlur={(event) => attention.focusLeft(event.currentTarget, event.target, event.relatedTarget)}
+    >
+      <LiveAnnouncer visible={drawn} labels={labels} />
+      <ol ref={list} className={styles.list}>
+        {drawn.map(({ notice }) => (
+          <NoticeItem
+            key={notice.id}
+            notice={notice}
+            labels={labels}
+            onRemovedWithFocus={attention.noticeRemovedWithFocus}
+            onDismiss={() => center.dismiss(notice.id)}
+          />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/**
+ * The notices to draw, holding back those that arrive while a modal dialog is open, and the centre paused in the
+ * holder's name for as long.
+ */
+function useNoticesUnderModal(
+  center: NoticeCenter,
+  holder: object,
+  visible: readonly ShownNotice[],
+  modalDetector: (() => boolean) | undefined,
+) {
   const isModalOpen = useModalDialogOpen(modalDetector);
   const [shownWithoutModal, setShownWithoutModal] = useState<readonly ShownNotice[]>([]);
   // Kept during render, not in an effect: the render that first sees a notice must already know whether to hold it back.
@@ -127,15 +156,12 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
     center.pause("modal", holder);
     return () => center.resume("modal", holder);
   }, [center, holder, isModalOpen]);
-  useHiddenPause(center, holder);
-  useEffect(
-    () => () => {
-      center.resume("pointer", holder);
-      center.resume("focus", holder);
-    },
-    [center, holder],
-  );
 
+  return { drawn, isModalOpen };
+}
+
+/** Takes the focus to the latest notice on the hotkey, pressed alone anywhere in the page. */
+function useLatestNoticeHotkey(list: RefObject<HTMLOListElement | null>, hotkey: string, isModalOpen: boolean): void {
   useEffect(() => {
     const focusLatest = (event: globalThis.KeyboardEvent) => {
       const isHotkeyAlone =
@@ -148,107 +174,7 @@ function NoticeLandmark({ center, holder, visible, labels, hotkey, modalDetector
     };
     document.addEventListener("keydown", focusLatest);
     return () => document.removeEventListener("keydown", focusLatest);
-  }, [hotkey, isModalOpen]);
-
-  /** Never recomputed: a notice reports through it only as it leaves, and a new function would make it report on every render. */
-  const keepLostFocus = useCallback((noticeId: string) => {
-    lostFocusId.current = noticeId;
-  }, []);
-
-  // One path for every way a notice leaves under the pointer or the focus: the person closes it, the product withdraws it, it expires.
-  useEffect(() => {
-    const previousIds = drawnIds.current;
-    drawnIds.current = drawn.map((shown) => shown.notice.id);
-    // No pointer leaves a notice that is removed under it, so nothing else would lift this pause.
-    if (hoveredId.current !== null && !drawnIds.current.includes(hoveredId.current)) {
-      hoveredId.current = null;
-      center.resume("pointer", holder);
-    }
-    const lostId = lostFocusId.current;
-    lostFocusId.current = null;
-    if (lostId === null) return;
-    const items = Array.from(list.current?.children ?? []);
-    const successor = items[Math.min(previousIds.indexOf(lostId), items.length - 1)];
-    if (successor instanceof HTMLElement) {
-      successor.focus();
-      return;
-    }
-    const origin = focusOrigin.current;
-    focusOrigin.current = null;
-    (origin?.isConnected ? origin : section.current)?.focus();
-    // Removing the focused element may fire no blur at all, so nothing else would lift this pause.
-    if (!section.current?.contains(document.activeElement)) center.resume("focus", holder);
-  }, [drawn, center, holder]);
-
-  useEffect(() => {
-    const handoff = FOCUS_HANDOFFS.get(center);
-    if (handoff === undefined) return;
-    FOCUS_HANDOFFS.delete(center);
-    focusOrigin.current = handoff.origin;
-    const place = handoff.noticeId === null ? -1 : drawnIds.current.indexOf(handoff.noticeId);
-    const sameNotice = list.current?.children[place];
-    const fallback = handoff.origin?.isConnected ? handoff.origin : section.current;
-    (sameNotice instanceof HTMLElement ? sameNotice : fallback)?.focus();
-  }, [center]);
-
-  useLayoutEffect(() => {
-    const landmark = section.current;
-    const items = list.current;
-    // The cleanup of a layout effect runs before React takes the section out of the page, while the focus is still in it.
-    return () => {
-      if (!landmark?.contains(document.activeElement)) return;
-      const place = Array.from(items?.children ?? []).findIndex((item) => item.contains(document.activeElement));
-      FOCUS_HANDOFFS.set(center, { noticeId: drawnIds.current[place] ?? null, origin: focusOrigin.current });
-    };
-  }, [center]);
-
-  const handlePointerOver = (event: PointerEvent<HTMLElement>) => {
-    const place = Array.from(list.current?.children ?? []).findIndex((item) => item.contains(event.target as Node));
-    const noticeId = drawnIds.current[place];
-    if (noticeId === undefined) return;
-    center.pause("pointer", holder);
-    hoveredId.current = noticeId;
-  };
-  const handlePointerLeave = () => {
-    hoveredId.current = null;
-    center.resume("pointer", holder);
-  };
-  const handleFocus = (event: FocusEvent<HTMLElement>) => {
-    center.pause("focus", holder);
-    const from = event.relatedTarget;
-    if (from instanceof HTMLElement && !event.currentTarget.contains(from)) focusOrigin.current = from;
-  };
-  const handleBlur = (event: FocusEvent<HTMLElement>) => {
-    if (event.currentTarget.contains(event.relatedTarget)) return;
-    center.resume("focus", holder);
-    // A window that loses the focus leaves it on the element; anything else is the person going elsewhere for good.
-    if (document.activeElement !== event.target) focusOrigin.current = null;
-  };
-  return (
-    <section
-      ref={section}
-      tabIndex={-1}
-      aria-label={`${labels.region} (${hotkey})`}
-      className={styles.region}
-      onPointerOver={handlePointerOver}
-      onPointerLeave={handlePointerLeave}
-      onFocus={handleFocus}
-      onBlur={handleBlur}
-    >
-      <LiveAnnouncer visible={drawn} labels={labels} />
-      <ol ref={list} className={styles.list}>
-        {drawn.map(({ notice }) => (
-          <NoticeItem
-            key={notice.id}
-            notice={notice}
-            labels={labels}
-            onRemovedWithFocus={keepLostFocus}
-            onDismiss={() => center.dismiss(notice.id)}
-          />
-        ))}
-      </ol>
-    </section>
-  );
+  }, [list, hotkey, isModalOpen]);
 }
 
 /** Pauses the centre in the holder's name while the page is hidden: a notice nobody can see must not expire. */

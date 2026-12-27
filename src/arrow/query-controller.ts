@@ -1,4 +1,5 @@
 import { ApiError, type ClientErrorCode } from "../core/index.js";
+import { Listeners } from "../core/listeners.js";
 import type { ArrowQueryTransport, QueryState, QueryStatus, StartedQuery } from "./query-transport.js";
 import type { BatchSink, SinkCloseReason } from "./result-buffer.js";
 
@@ -83,7 +84,7 @@ type IdentifiedQuery = StartedQuery & { readonly queryId: string };
 export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> implements QueryController<TStatus> {
   private readonly transport: ArrowQueryTransport<TStatus>;
   private readonly sink: BatchSink;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
   private state: QueryExecution<TStatus> = { kind: "idle" };
   private generation = 0;
   private current: Run | undefined;
@@ -131,8 +132,7 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
 
   subscribe(listener: () => void): () => void {
     if (this.isDestroyed) return () => undefined;
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.add(listener);
   }
 
   getState(): QueryExecution<TStatus> {
@@ -240,8 +240,7 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
 
   private setState(next: QueryExecution<TStatus>): void {
     this.state = next;
-    const listenersNow = [...this.listeners];
-    for (const listener of listenersNow) listener();
+    this.listeners.notify();
   }
 
   private isCurrent(run: Run): boolean {

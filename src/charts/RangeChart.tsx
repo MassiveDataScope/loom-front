@@ -58,13 +58,19 @@ export function RangeChart({
   );
   const band = useMemo(() => data && new RangeBand(data), [data]);
   const inverted = useMemo(() => band?.inverted() ?? [], [band]);
-  const problem = ((): ChartProblem | undefined => {
-    const [first] = inverted;
-    if (!data || first === undefined) return undefined;
-    const row = firstRow + data.rowAt(first);
-    return { kind: "range_inverted", row, column: min, message: labels.rangeInverted(row, min) };
-  })();
-  useProblemReport(problem, onProblem);
+  const [firstInverted] = inverted;
+  useProblemReport(
+    data && firstInverted !== undefined
+      ? {
+          kind: "range_inverted",
+          row: data.rowAt(firstInverted),
+          column: min,
+          write: (row, column) => labels.rangeInverted(row, column),
+        }
+      : undefined,
+    firstRow,
+    onProblem,
+  );
 
   const content = useMemo((): PlotContent | undefined => {
     if (!data || !band) return undefined;
@@ -75,10 +81,6 @@ export function RangeChart({
       const range = band.at(position);
       return { ...at, low: range?.low ?? null, high: range?.high ?? null };
     });
-    const reduce = (width: number) => {
-      const perUnit = width / (xSpan[1] - xSpan[0] || 1);
-      return new PointReduction((value) => (value - xSpan[0]) * perUnit);
-    };
     return {
       isTime: data.isTime,
       x: xSpan,
@@ -89,17 +91,17 @@ export function RangeChart({
       ]),
       rules,
       formatNumber,
-      formatTime: formatTime ?? new TimeAxisFormat(xSpan[1] - xSpan[0]).format,
+      formatTime: TimeAxisFormat.of(xSpan, formatTime),
       lines: (width) => [
         {
           paint: style.paint,
           dash: style.dash,
-          points: reduce(width).reduce(data.pointsOf(RANGE_SERIES.typical)),
+          points: PointReduction.across(xSpan, width).reduce(data.pointsOf(RANGE_SERIES.typical)),
         },
       ],
       // The rows either edge needs: those the reduction keeps of the minima and those it keeps of the maxima.
       bands: (width) => {
-        const reduction = reduce(width);
+        const reduction = PointReduction.across(xSpan, width);
         const kept = new Set(
           [ends.map((end) => ({ ...end, y: end.low })), ends.map((end) => ({ ...end, y: end.high }))].flatMap((edge) =>
             reduction.reduce(edge).map(({ row }) => row),

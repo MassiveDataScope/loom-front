@@ -25,7 +25,7 @@ export class TimelineDrawing {
       y: [-0.5, layout.heights - 0.5],
       rules: layout.bands.slice(1).map(([top]) => top - 0.5),
       formatNumber: labels.formatNumber,
-      formatTime: labels.formatTime ?? new TimeAxisFormat(span[1] - span[0]).format,
+      formatTime: TimeAxisFormat.of(span, labels.formatTime),
       rows: { places, label: (place) => laneAt.get(place) ?? "" },
       lines: () => [],
       shapes: () => layers,

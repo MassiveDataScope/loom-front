@@ -31,14 +31,15 @@ export function Heatmap({ labels: labelOverrides, x, y, value, onProblem, ...pro
     rows,
     useCallback(() => HeatGrid.read(props.source, x, y, value), [props.source, x, y, value]),
   );
-  const problem = ((): ChartProblem | undefined => {
-    if (!grid?.problem) return undefined;
-    const { kind } = grid.problem;
-    const row = rows.firstRow + grid.problem.row;
-    const write = kind === "repeated_cell" ? labels.repeatedCell : labels.tooManyCells;
-    return { kind, row, column: x, message: write(row, x) };
-  })();
-  useProblemReport(problem, onProblem);
+  const problem = useProblemReport(
+    grid?.problem && {
+      ...grid.problem,
+      column: x,
+      write: grid.problem.kind === "repeated_cell" ? labels.repeatedCell : labels.tooManyCells,
+    },
+    rows.firstRow,
+    onProblem,
+  );
 
   const drawable = grid && !grid.problem && grid.hasCells ? grid : undefined;
   const scale = useMemo(() => drawable && new HeatScale(drawable.span), [drawable]);

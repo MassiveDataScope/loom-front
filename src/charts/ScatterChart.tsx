@@ -57,7 +57,7 @@ export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: 
       y: ySpan,
       rules: [],
       formatNumber,
-      formatTime: formatTime ?? new TimeAxisFormat(xSpan[1] - xSpan[0]).format,
+      formatTime: TimeAxisFormat.of(xSpan, formatTime),
       lines: () => [],
       shapes: (size) =>
         styles.map(({ paint, glyph }, index) => ({

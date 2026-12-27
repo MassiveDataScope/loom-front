@@ -1,12 +1,10 @@
 import { ApiError } from "../core/index.js";
+import { RetryAfterHeader } from "../core/retry-after.js";
 
 /** Enough for any loom error body; a longer one is not read, so a hostile server cannot exhaust memory. */
 const MAX_ERROR_BODY_BYTES = 64 * 1024;
 /** One day: a longer wait would overflow a browser timer and fire at once. */
 const MAX_RETRY_AFTER_SECONDS = 86_400;
-/** RFC 9110 §10.2.3: `delay-seconds`, or an HTTP-date in the IMF-fixdate form every sender must use. */
-const DELAY_SECONDS = /^\d+$/;
-const IMF_FIXDATE = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
 
 /** A non-2xx response, read within bounds into the `ApiError` its loom body describes. */
 export class HttpErrorResponse {
@@ -50,11 +48,7 @@ export class HttpErrorResponse {
   }
 
   private retryAfterSeconds(): number | undefined {
-    const header = this.response.headers.get("retry-after");
-    if (!header) return undefined;
-    if (DELAY_SECONDS.test(header)) return Math.min(Number(header), MAX_RETRY_AFTER_SECONDS);
-    const date = IMF_FIXDATE.test(header) ? Date.parse(header) : Number.NaN;
-    if (Number.isNaN(date)) return undefined;
-    return Math.min(Math.max(0, Math.round((date - this.now) / 1000)), MAX_RETRY_AFTER_SECONDS);
+    const seconds = new RetryAfterHeader(this.response.headers.get("retry-after")).secondsAfter(() => this.now);
+    return seconds === undefined ? undefined : Math.min(Math.round(seconds), MAX_RETRY_AFTER_SECONDS);
   }
 }
