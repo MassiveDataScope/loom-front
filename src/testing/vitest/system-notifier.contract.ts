@@ -71,7 +71,7 @@ export function describeSystemNotifierContract(name: string, makeHarness: System
       harness.notifier.show({ tag: "b", text: "other" });
       harness.notifier.show({ tag: "a", text: "second" });
       const texts = harness.shown().map((shown) => shown.text);
-      expect(texts.sort()).toEqual(["other", "second"]);
+      expect(texts.toSorted((one, other) => one.localeCompare(other))).toEqual(["other", "second"]);
     });
 
     it("keeps every notice that has no tag", () => {
