@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0](https://github.com/MassiveDataScope/loom-front/compare/v0.1.1...v0.2.0) (2026-12-27)
+
+
+### Features
+
+* **charts:** add line, area, bar, histogram and scatter charts ([#26](https://github.com/MassiveDataScope/loom-front/issues/26)) ([9363da4](https://github.com/MassiveDataScope/loom-front/commit/9363da4e2c18ea71bcfda04d93d34117fced633c))
+* **data:** read JSON rows and Arrow results through one tabular source ([#23](https://github.com/MassiveDataScope/loom-front/issues/23)) ([e9f0fbe](https://github.com/MassiveDataScope/loom-front/commit/e9f0fbe20bb3b9a16b4f6a07ab70cf9a124e8dbe))
+* **live:** keep tables fed by server-sent events that reconnect ([#24](https://github.com/MassiveDataScope/loom-front/issues/24)) ([7609c34](https://github.com/MassiveDataScope/loom-front/commit/7609c3439b9bb7f6e7e9849edd747668b74c543f))
+* **live:** turn server events into notices inside and outside the page ([#25](https://github.com/MassiveDataScope/loom-front/issues/25)) ([c9ed108](https://github.com/MassiveDataScope/loom-front/commit/c9ed108b9e320d8ae3cb0db0201605e79ab9158e))
+* **ui:** give the library its own neutral base style ([#22](https://github.com/MassiveDataScope/loom-front/issues/22)) ([c756363](https://github.com/MassiveDataScope/loom-front/commit/c7563637cc87361303fdd6581409a3414145f0e9))
+
+
+### Bug Fixes
+
+* **ui:** hold the notices only while the pointer is on one of them ([#17](https://github.com/MassiveDataScope/loom-front/issues/17)) ([8611523](https://github.com/MassiveDataScope/loom-front/commit/861152374ae5ba289223785cf16032faf8262596))
+
 ## [0.1.1](https://github.com/MassiveDataScope/loom-front/compare/v0.1.0...v0.1.1) (2026-12-11)
 
 
