@@ -30,6 +30,8 @@ export interface ChartDetailContent {
   readonly name: string;
   readonly at: string;
   readonly values: readonly ChartDetailValue[];
+  /** The sum the values are part of, in a chart that stacks them. */
+  readonly total?: string;
 }
 
 /** What is read out on reaching a place. */
@@ -38,6 +40,7 @@ export interface ChartReading {
   readonly at: string;
   readonly series: string;
   readonly value: string;
+  readonly total?: string;
 }
 
 /**

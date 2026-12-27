@@ -54,13 +54,9 @@ const recordDrawing = (page: Page) =>
     };
   });
 
-test("keeps every axis label inside the drawing and clear of the others at 360 pixels", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await recordDrawing(page);
-  await page.goto(`${site.url}#labels`);
-  await expect(page.getByRole("application")).toHaveCount(5);
-
-  const faults = await page.getByRole("application").evaluateAll((plots) =>
+/** What is wrong with the labels drawn: one outside its drawing, or over another. */
+const labelFaults = (page: Page) =>
+  page.getByRole("application").evaluateAll((plots) =>
     plots.flatMap((plot, chart) => {
       const found: string[] = [];
       let seen = 0;
@@ -85,7 +81,25 @@ test("keeps every axis label inside the drawing and clear of the others at 360 p
     }),
   );
 
+test("keeps every axis label inside the drawing and clear of the others at 360 pixels", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await recordDrawing(page);
+  await page.goto(`${site.url}#labels`);
+  await expect(page.getByRole("application")).toHaveCount(5);
+
+  const faults = await labelFaults(page);
+
   expect(faults).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("keeps the labels of the later kinds inside and clear of each other at 360 pixels", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await recordDrawing(page);
+  await page.goto(`${site.url}#morelabels`);
+  await expect(page.getByRole("application")).toHaveCount(4);
+
+  expect(await labelFaults(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 

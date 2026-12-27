@@ -97,16 +97,7 @@ export class HistogramBins {
       throw new RangeError("binCount must be a positive whole number");
     }
     const { rowCount } = source.getSnapshot();
-    const values: number[] = [];
-    let lowest = Number.POSITIVE_INFINITY;
-    let highest = Number.NEGATIVE_INFINITY;
-    for (let row = 0; row < rowCount; row += 1) {
-      const value = source.numberAt(row, index);
-      if (value === null) continue;
-      values.push(value);
-      if (value < lowest) lowest = value;
-      if (value > highest) highest = value;
-    }
+    const { values, lowest, highest } = HistogramBins.numbersOf(source, index);
     const excluded = rowCount - values.length;
     if (values.length === 0) return new HistogramBins(column, [], excluded);
     if (lowest === highest) {
@@ -117,16 +108,35 @@ export class HistogramBins {
       binCount === undefined
         ? Edges.round(lowest, highest, Math.ceil(Math.log2(values.length)) + 1)
         : Edges.even(lowest, highest, binCount);
+    return new HistogramBins(column, HistogramBins.counted(edges, values), excluded);
+  }
+
+  /** The numbers of a column, with the lowest and the highest of them. */
+  private static numbersOf(source: TabularSource, column: number) {
+    const { rowCount } = source.getSnapshot();
+    const values: number[] = [];
+    let lowest = Number.POSITIVE_INFINITY;
+    let highest = Number.NEGATIVE_INFINITY;
+    for (let row = 0; row < rowCount; row += 1) {
+      const value = source.numberAt(row, column);
+      if (value === null) continue;
+      values.push(value);
+      if (value < lowest) lowest = value;
+      if (value > highest) highest = value;
+    }
+    return { values, lowest, highest };
+  }
+
+  private static counted(edges: readonly number[], values: readonly number[]): HistogramBin[] {
     const size = edges.length - 1;
     const counts = new Array<number>(size).fill(0);
     for (const value of values) counts[Edges.intervalOf(edges, value)]! += 1;
-    const bins = counts.map((count, bin) => ({
+    return counts.map((count, bin) => ({
       from: edges[bin]!,
       to: edges[bin + 1]!,
       includesTo: bin === size - 1,
       count,
     }));
-    return new HistogramBins(column, bins, excluded);
   }
 
   /** The bin that holds a value; the nearest one for a value outside them all. */

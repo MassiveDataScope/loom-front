@@ -51,8 +51,9 @@ export function useChartFocus<Selection extends ChartSelection>({
   function moveTo(next: ChartPlace): void {
     if (!model) return;
     show(next, false);
-    const { name, at, series, value } = model.read(next);
-    setAnnouncement(labels.announce(name, at, series, value));
+    const { name, at, series, value, total } = model.read(next);
+    const said = labels.announce(name, at, series, value);
+    setAnnouncement(total === undefined ? said : labels.announceTotal(said, total));
   }
 
   function select(at: ChartPlace): void {

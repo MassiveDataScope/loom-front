@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
+import type { TabularSource } from "../data/index.js";
 import type { ChartModel, ChartPointer, ChartSpot } from "./chart-model.js";
 import type { ChartProps } from "./chart-props.js";
 import { ChartDetail } from "./ChartDetail.js";
@@ -23,8 +24,12 @@ export interface ChartViewProps<Selection extends ChartSelection> extends Omit<C
   /** The series named in the legend. */
   readonly legend: readonly SeriesStyle[];
   readonly references: readonly ReferenceLine[];
+  /** Why these rows cannot be drawn: said in place of the drawing. */
+  readonly refusal?: string;
+  /** What the table lists, when it is more than the rows of `source`. */
+  readonly tableSource?: TabularSource;
   /** Said under the chart, such as what was left out of it. */
-  readonly note?: string | undefined;
+  readonly note?: string;
   /** Shown with the table of rows, such as what the chart made of them. */
   readonly summary?: ReactNode;
 }
@@ -43,13 +48,15 @@ export function ChartView<Selection extends ChartSelection>({
   content,
   legend,
   references,
+  refusal,
+  tableSource,
   note,
   summary,
 }: Readonly<ChartViewProps<Selection>>) {
   const { snapshot, columns, firstRow } = rows;
   const isLoading = status ? status.kind === "running" : snapshot.completeness === "open";
   // With nothing to draw: kept while the next rows are on their way, cleared once there will be none.
-  const drawing = content ?? (isLoading ? undefined : null);
+  const drawing = content ?? (isLoading && refusal === undefined ? undefined : null);
   const [hasDrawing, setHasDrawing] = useState(false);
   if (drawing !== undefined && hasDrawing !== (drawing !== null)) setHasDrawing(drawing !== null);
 
@@ -60,16 +67,19 @@ export function ChartView<Selection extends ChartSelection>({
 
   const pick = (pointer: ChartPointer) => (model && scales ? model.pick(pointer, scales) : undefined);
 
-  const marker = (kind: string, { x, y, paint, series }: ChartSpot) =>
-    y === null || !scales ? null : (
+  const marker = (kind: string, { x, y, paint, series }: ChartSpot) => {
+    if (y === null || !scales) return null;
+    const [left, top] = scales.horizontal ? [scales.y(y), scales.x(x)] : [scales.x(x), scales.y(y)];
+    return (
       <span
         key={`${kind}-${series}`}
         aria-hidden="true"
         data-marker={kind}
         className={styles.marker}
-        style={{ left: scales.x(x), top: scales.y(y), background: paint }}
+        style={{ left, top, background: paint }}
       />
     );
+  };
 
   const anchor = place && model && scales ? DetailAnchor.of(model.spot(place), scales) : DetailAnchor.UNMEASURED;
 
@@ -86,6 +96,8 @@ export function ChartView<Selection extends ChartSelection>({
       series={legend}
       references={references}
       announcement={focus.announcement}
+      refusal={refusal}
+      tableSource={tableSource}
       note={note}
       summary={summary}
       onKeyDown={focus.onKeyDown}

@@ -1,10 +1,10 @@
 import { useId, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import type { TabularSnapshot, TabularSource } from "../data/index.js";
-import { DEFAULT_GRID_LABELS } from "../grid/labels.js";
-import { ShownStatus, type GridStatusInput } from "../grid/shown-status.js";
+import type { GridStatusInput } from "../grid/shown-status.js";
 import { EmptyState, Progress } from "../ui/index.js";
 import { ChartLegend } from "./ChartLegend.js";
 import type { ChartPointer } from "./chart-model.js";
+import { ChartState } from "./chart-state.js";
 import { ChartTable } from "./ChartTable.js";
 import type { ChartLabels } from "./labels.js";
 import type { ReferenceLine } from "./series.js";
@@ -15,7 +15,7 @@ export interface ChartFrameProps {
   readonly label: string;
   readonly labels: ChartLabels;
   /** Block size of the plot; the theme's own when absent. */
-  readonly height?: number | undefined;
+  readonly height?: number;
   readonly source: TabularSource;
   readonly snapshot: TabularSnapshot;
   readonly status: GridStatusInput | undefined;
@@ -27,6 +27,9 @@ export interface ChartFrameProps {
   readonly references: readonly ReferenceLine[];
   readonly announcement: string;
   readonly note: string | undefined;
+  readonly refusal: string | undefined;
+  /** What the table lists, when it is more than the rows of `source`. */
+  readonly tableSource: TabularSource | undefined;
   /** Shown with the table of rows. */
   readonly summary: ReactNode;
   /** The canvas, its marks and its detail. */
@@ -48,13 +51,15 @@ export function ChartFrame({
   height,
   source,
   snapshot,
-  status: hostStatus,
+  status,
   hasData,
   hasDrawing,
   series,
   references,
   announcement,
   note,
+  refusal,
+  tableSource,
   summary,
   children,
   onKeyDown,
@@ -64,22 +69,8 @@ export function ChartFrame({
   onBlur,
 }: Readonly<ChartFrameProps>) {
   const hintId = useId();
-  const { completeness, rowCount } = snapshot;
-  const host: GridStatusInput = hostStatus ?? {
-    kind: completeness === "idle" ? "idle" : completeness === "open" ? "running" : "complete",
-  };
-  const status = ShownStatus.from(host, completeness, snapshot.error?.message);
-  const notice = status.noticeText({
-    ...DEFAULT_GRID_LABELS,
-    incomplete: labels.incomplete,
-    truncated: labels.truncated,
-    overBudget: labels.overBudget,
-    failed: labels.failed,
-    cancelled: labels.cancelled,
-  });
-  // What is drawn is from before: the rows it shows have left, or are about to be replaced.
-  const isStale = status.isRunning && hasDrawing && (!hasData || completeness !== "open");
-  const emptyText = hasData || status.isRunning || notice !== null ? null : status.isIdle ? labels.idle : labels.empty;
+  const state = new ChartState({ snapshot, status, labels, hasData, hasDrawing, refusal });
+  const { notice, emptyText, isStale, isBusy } = state;
 
   const pointerOf = (event: MouseEvent<HTMLDivElement>): ChartPointer => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -95,8 +86,7 @@ export function ChartFrame({
         aria-roledescription={labels.roleDescription}
         aria-label={label}
         aria-describedby={hintId}
-        // A live source runs for ever: busy is only the wait for something current to look at.
-        aria-busy={status.isRunning && (!hasData || isStale)}
+        aria-busy={isBusy}
         tabIndex={hasData ? 0 : -1}
         data-stale={isStale}
         onKeyDown={onKeyDown}
@@ -112,11 +102,11 @@ export function ChartFrame({
       >
         {children}
         <div className={styles.overlay}>
-          {status.isRunning && (!hasData || isStale) ? <Progress label={labels.running} /> : null}
+          {isBusy ? <Progress label={labels.running} /> : null}
           {notice === null ? null : (
-            <div role="status" data-kind={status.kind} className={styles.notice}>
+            <div role="status" data-kind={state.kind} className={styles.notice}>
               <strong>{notice}</strong>
-              {status.message ? <span> — {status.message}</span> : null}
+              {state.message ? <span> — {state.message}</span> : null}
             </div>
           )}
           {emptyText === null ? null : <EmptyState title={emptyText} />}
@@ -130,11 +120,11 @@ export function ChartFrame({
       </span>
       <ChartLegend series={series} references={references} labels={labels} />
       {note === undefined ? null : <p className={styles.note}>{note}</p>}
-      {rowCount > 0 ? (
+      {snapshot.rowCount > 0 ? (
         <ChartTable
           label={label}
-          source={source}
-          status={host}
+          source={tableSource ?? source}
+          status={state.host}
           references={references}
           labels={labels}
           summary={summary}

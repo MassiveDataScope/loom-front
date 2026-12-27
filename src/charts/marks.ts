@@ -21,8 +21,11 @@ export interface Box {
   readonly height: number;
 }
 
-/** How a series looks besides its colour when it is not a line: the texture of a bar or the shape of a point. */
-export type Glyph = { readonly hatch: number } | { readonly shape: PointShape };
+/**
+ * How a series looks besides its colour when it is not a line: the texture of a bar, the shape of a point or the two
+ * edges of a band.
+ */
+export type Glyph = { readonly hatch: number } | { readonly shape: PointShape } | { readonly isBand: true };
 
 /** Corners on a circle of radius 1, as turns from the top; a plus and a cross reach in between their arms. */
 export class Outline {

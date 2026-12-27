@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
 import type { PlotContent } from "./engine/canvas-plot.js";
@@ -8,7 +8,7 @@ import { HistogramTable } from "./HistogramTable.js";
 import { DEFAULT_CHART_LABELS } from "./labels.js";
 import type { IntervalSelection } from "./series.js";
 import { useByValue } from "./use-by-value.js";
-import { useChartSource, useSeriesStyles } from "./use-chart-source.js";
+import { useChartSource, useSeriesStyles, useSourceRead } from "./use-chart-source.js";
 
 export type HistogramProps = ChartProps<IntervalSelection> & {
   /** The column whose values are counted, unaggregated. */
@@ -25,15 +25,12 @@ export function Histogram({ labels: labelOverrides, value, binCount, ...props }:
   const labels = useMemo(() => ({ ...DEFAULT_CHART_LABELS, ...labelOverrides }), [labelOverrides]);
   const { formatNumber } = labels;
   const rows = useChartSource(props.source);
-  const { snapshot, columns } = rows;
   const [lineStyle] = useSeriesStyles([{ column: value, label: value }], true);
   const style = useByValue({ ...lineStyle!, glyph: { hatch: 0 } });
-  // `snapshot` is a dependency although it is not read here: the rows change behind `source`.
-  const bins = useMemo(() => {
-    void snapshot;
-    void columns;
-    return HistogramBins.read(props.source, value, binCount);
-  }, [props.source, snapshot, columns, value, binCount]);
+  const bins = useSourceRead(
+    rows,
+    useCallback(() => HistogramBins.read(props.source, value, binCount), [props.source, value, binCount]),
+  );
   const counted = bins && bins.bins.length > 0 ? bins : undefined;
 
   const model = useMemo(() => counted && new HistogramModel(counted, style, labels), [counted, style, labels]);

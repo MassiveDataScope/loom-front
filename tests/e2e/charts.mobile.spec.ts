@@ -41,6 +41,10 @@ const KINDS = {
   Bar: "Load by slot",
   Histogram: "Spread of API load",
   Scatter: "API against worker load",
+  Stacked: "Load piled by slot",
+  Percent: "Load shares by slot",
+  Horizontal: "Load by service",
+  Range: "Load range over time",
 };
 
 test("never covers with the detail the element it describes", async ({ page }) => {

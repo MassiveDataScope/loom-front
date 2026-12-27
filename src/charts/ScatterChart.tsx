@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
 import type { PlotContent } from "./engine/canvas-plot.js";
@@ -10,7 +10,7 @@ import type { RowSelection } from "./series.js";
 import { SeriesPalette } from "./series-palette.js";
 import { TimeAxisFormat } from "./time-axis-format.js";
 import { useByValue } from "./use-by-value.js";
-import { useChartSource, useSeriesStyles } from "./use-chart-source.js";
+import { useChartSource, useSeriesStyles, useSourceRead } from "./use-chart-source.js";
 
 export type ScatterChartProps = ChartProps<RowSelection> & {
   /** The column along x: numbers, or dates and timestamps drawn as UTC time. */
@@ -28,13 +28,11 @@ export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: 
   const labels = { ...DEFAULT_CHART_LABELS, ...labelOverrides };
   const { formatNumber, formatTime } = labels;
   const rows = useChartSource(props.source);
-  const { snapshot, columns, firstRow } = rows;
-  // `snapshot` is a dependency although it is not read here: the rows change behind `source`.
-  const read = useMemo(() => {
-    void snapshot;
-    void columns;
-    return ScatterRows.read(props.source, x, y, group);
-  }, [props.source, snapshot, columns, x, y, group]);
+  const { firstRow } = rows;
+  const read = useSourceRead(
+    rows,
+    useCallback(() => ScatterRows.read(props.source, x, y, group), [props.source, x, y, group]),
+  );
   const series = useByValue((read?.names ?? []).map((name) => ({ column: name, label: name })));
   const styles = useByValue(
     useSeriesStyles(series).map((style) => ({

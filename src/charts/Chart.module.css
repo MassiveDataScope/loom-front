@@ -97,14 +97,21 @@
   transform: translateX(calc(-100% - var(--nt-space-3)));
 }
 
+/* Above what it describes, when that lies in the lower half of horizontal bars. */
+.detail[data-above="true"] {
+  transform: translate(calc(-100% - var(--nt-space-3)), -100%);
+}
+
 .detail ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* A value with no room beside its name goes under it, rather than breaking a short name apart. */
 .detail li {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--nt-space-2);
 }
@@ -123,12 +130,13 @@
 }
 
 .detailName {
-  flex: 1;
+  flex: 1 1 auto;
   min-inline-size: 0;
   color: var(--nt-color-text-muted);
 }
 
 .detailValue {
+  margin-inline-start: auto;
   font-size: var(--nt-font-size-md);
   font-feature-settings: var(--nt-font-features-data);
 }
@@ -164,6 +172,18 @@
 .swatchBox {
   fill: var(--nt-chart-paint);
   stroke: none;
+}
+
+.swatchBand {
+  fill: var(--nt-chart-paint);
+  fill-opacity: 0.18;
+  stroke: none;
+}
+
+/* Dashed as the edges of the band are drawn. */
+.swatchEdge {
+  stroke-width: var(--nt-border-width);
+  stroke-dasharray: 6 3;
 }
 
 /* A texture is cut into its fill in the colour of the ground, as the drawing does. */
@@ -225,17 +245,24 @@
     stroke: CanvasText;
   }
 
+  .swatchBand {
+    fill: none;
+  }
+
   .marker {
     background: CanvasText !important;
     forced-color-adjust: none;
   }
 
+  /* A ground of its own under each ring, which would be lost on a filled bar. */
   .marker[data-marker="active"] {
     outline-color: CanvasText;
+    box-shadow: 0 0 0 var(--nt-space-1-5) Canvas;
   }
 
   /* The system's own colour for what is chosen. */
   .marker[data-marker="selected"] {
     outline-color: Highlight;
+    box-shadow: 0 0 0 var(--nt-space-3) Canvas;
   }
 }

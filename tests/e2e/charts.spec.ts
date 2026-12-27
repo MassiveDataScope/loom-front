@@ -103,6 +103,39 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("lays bars across, piled and as a band, each explored and picked by keyboard", async ({ page }) => {
+  await page.goto("/");
+  const chart = new ChartPanel(page);
+  const kinds = page.getByRole("group", { name: "Kind" });
+  for (const [kind, name, picked] of [
+    ["Stacked", "Load piled by slot", "Picked: api, row 1"],
+    ["Percent", "Load shares by slot", "Picked: api, row 1"],
+    ["Horizontal", "Load by service", "Picked: api, row 1"],
+    ["Range", "Load range over time", "Picked: api, row 1"],
+  ] as const) {
+    await kinds.getByRole("button", { name: kind, exact: true }).click();
+    const plot = page.getByRole("application", { name });
+    await plot.press("ArrowRight");
+    await plot.press("ArrowRight");
+    await plot.press("Enter");
+    await expect(page.getByText(picked), kind).toBeVisible();
+    await expect(chart.detail, kind).toBeVisible();
+    await expect(plot.locator('[data-marker="selected"]'), kind).toBeAttached();
+  }
+});
+
+test("shows a figure that follows its live source, with no tab stop of its own", async ({ page }) => {
+  await page.goto("/");
+  const chart = new ChartPanel(page);
+  await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Figure", exact: true }).click();
+  await chart.show("Live");
+  const figure = page.getByRole("figure", { name: "API load now" });
+  const first = await figure.textContent();
+
+  await expect.poll(() => figure.textContent()).not.toBe(first);
+  await expect(figure.locator("[tabindex]")).toHaveCount(0);
+});
+
 test.describe("built, under a strict content security policy", () => {
   let site: StrictSite;
   test.beforeAll(async () => {
@@ -112,7 +145,7 @@ test.describe("built, under a strict content security policy", () => {
     await site.stop();
   });
 
-  for (const kind of ["line", "area", "bar", "histogram", "scatter"]) {
+  for (const kind of ["line", "area", "bar", "histogram", "scatter", "stacked", "percent", "horizontal", "range"]) {
     test(`draws, reads and opens the table of a ${kind} chart with no CSP violation, passing axe`, async ({ page }) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -135,6 +168,32 @@ test.describe("built, under a strict content security policy", () => {
       await expect(page.locator("img")).toHaveCount(0);
       expect(await violations()).toEqual([]);
       // Axe writes styles of its own, which the policy rightly refuses: violations were read before it.
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((name) => (document.documentElement.dataset.theme = name), theme);
+        expect((await new AxeBuilder({ page }).analyze()).violations, theme).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
+  for (const [kind, shown] of [
+    ["figure", "figure"],
+    ["refused", "status"],
+  ] as const) {
+    test(`shows ${kind} as text with no CSP violation, passing axe`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.addInitScript(() => {
+        const violations: string[] = [];
+        Object.assign(window, { violations });
+        document.addEventListener("securitypolicyviolation", (event) => violations.push(event.effectiveDirective));
+      });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(`${site.url}#${kind}`);
+
+      await expect(page.getByRole(shown)).toContainText(shown === "figure" ? "<img src=x" : "Row 0");
+      await expect(page.locator("img")).toHaveCount(0);
+      expect(await page.evaluate(() => (window as unknown as { violations: string[] }).violations)).toEqual([]);
       for (const theme of ["light", "dark"]) {
         await page.evaluate((name) => (document.documentElement.dataset.theme = name), theme);
         expect((await new AxeBuilder({ page }).analyze()).violations, theme).toEqual([]);

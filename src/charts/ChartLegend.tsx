@@ -8,7 +8,7 @@ import styles from "./Chart.module.css";
 export interface SwatchProps {
   readonly paint: string;
   readonly dash: string;
-  readonly glyph?: Glyph | undefined;
+  readonly glyph?: Glyph;
 }
 
 /** The sizes a swatch is drawn at, in its own units, which are pixels. */
@@ -38,6 +38,14 @@ export function Swatch({ paint, dash, glyph }: Readonly<SwatchProps>) {
           data-shape={glyph.shape}
           points={Outline.of(glyph.shape, [SWATCH.width / 2, SWATCH.height / 2], SWATCH.point).join(" ")}
         />
+      ) : null}
+      {glyph && "isBand" in glyph ? (
+        <g data-band="true">
+          <rect className={styles.swatchBand} width={SWATCH.width} height={SWATCH.height} />
+          {[1, SWATCH.height - 1].map((y) => (
+            <line className={styles.swatchEdge} key={y} x1="0" x2={SWATCH.width} y1={y} y2={y} />
+          ))}
+        </g>
       ) : null}
       {glyph && "hatch" in glyph ? (
         <g data-hatch={glyph.hatch}>

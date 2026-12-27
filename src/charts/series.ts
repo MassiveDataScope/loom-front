@@ -15,6 +15,16 @@ export interface ReferenceLine {
   readonly value: number;
 }
 
+/** Rows a chart cannot draw as they are, told to the product without any of their values. */
+export interface ChartProblem {
+  readonly kind: "negative_in_stack" | "range_inverted";
+  /** The row, counted from 0 in the whole result, rows that already left a live source included. */
+  readonly row: number;
+  /** The column at fault; for an inverted range, its minimum. */
+  readonly column: string;
+  readonly message: string;
+}
+
 /** A row a person picked: its series, and the row of the source as it was numbered then. */
 export interface RowSelection {
   readonly kind: "row";

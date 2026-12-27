@@ -17,8 +17,9 @@ export function ChartDetail({ anchor, content, references, labels }: Readonly<Ch
   return (
     <div
       className={styles.detail}
-      style={{ left: anchor.left }}
+      style={{ left: anchor.left, top: anchor.top }}
       data-side={anchor.side}
+      data-above={anchor.isAbove}
       data-testid="chart-detail"
       aria-hidden="true"
     >
@@ -41,6 +42,12 @@ export function ChartDetail({ anchor, content, references, labels }: Readonly<Ch
             <strong className={styles.detailValue}>{value}</strong>
           </li>
         ))}
+        {content.total === undefined ? null : (
+          <li>
+            <span className={styles.detailName}>{labels.total}</span>
+            <strong className={styles.detailValue}>{content.total}</strong>
+          </li>
+        )}
         {references.map(({ label, value }) => (
           <li key={`reference-${label}`}>
             <Swatch paint="var(--nt-color-text-muted)" dash="2 3" />
