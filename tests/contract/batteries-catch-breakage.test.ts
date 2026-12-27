@@ -100,6 +100,14 @@ const SOURCE = {
   listeners: "tells its listeners of every change until they leave, with its methods detached from it",
   range: "refuses a row or a column out of range",
 } as const;
+const EVENT_STREAM = {
+  streams: "answers an event stream whose body carries what the server sends, before the response ends",
+  headers: "sends the Accept and Last-Event-ID headers it is given",
+  noId: "sends no Last-Event-ID when it is given none",
+  refusal: "answers a refusal with its status, as a Response or as an ApiError",
+  offline: "rejects when the server cannot be reached",
+  abort: "ends the read in flight when the signal aborts",
+} as const;
 const TRANSPORT = {
   schema: "resolves start with the result's schema",
   batches: "delivers every batch in order, then ends",
@@ -140,6 +148,12 @@ const BREAKAGES: readonly (readonly [string, number, readonly string[]])[] = [
   ["NewSnapshotSource", 11, [SOURCE.isStable]],
   ["ClingySource", 11, [SOURCE.listeners]],
   ["LenientRangeSource", 11, [SOURCE.range]],
+  ["BufferingStream", 6, [EVENT_STREAM.streams]],
+  ["DroppedHeaderStream", 6, [EVENT_STREAM.headers]],
+  ["InventedIdStream", 6, [EVENT_STREAM.noId]],
+  ["LostStatusStream", 6, [EVENT_STREAM.refusal]],
+  ["SwallowedOfflineStream", 6, [EVENT_STREAM.offline]],
+  ["IgnoredAbortStream", 6, [EVENT_STREAM.abort]],
   ["WrongSchemaTransport", 9, [TRANSPORT.schema]],
   ["ReversedBatchesTransport", 9, [TRANSPORT.batches]],
   // A stream that never ends hangs every case that reads it to the end before asking for the status.
@@ -172,6 +186,8 @@ describe("every contract battery catches what breaks its rules (SC-003)", () => 
   it.each([
     ["EndlessStreamTransport", TRANSPORT.batches],
     ["HangingCancelTransport", TRANSPORT.cancel],
+    ["BufferingStream", EVENT_STREAM.streams],
+    ["IgnoredAbortStream", EVENT_STREAM.abort],
   ] as const)("%s fails by timeout instead of hanging the run (FR-008)", (variant, rule) => {
     expect(run.durationOf(variant, rule)).toBeGreaterThanOrEqual(HUNG_CASE_MIN_MS);
   });

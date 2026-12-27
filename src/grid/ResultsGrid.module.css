@@ -11,6 +11,8 @@
   flex: 1;
   min-block-size: 0;
   overflow: auto;
+  /* PlaceKeeper moves the offset when old rows leave: the browser must not correct it as well. */
+  overflow-anchor: none;
   border: var(--nt-border-width) solid var(--nt-color-border);
   border-radius: var(--nt-radius-md);
   background: var(--nt-color-bg);

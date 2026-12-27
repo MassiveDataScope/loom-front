@@ -5,6 +5,12 @@
  * @packageDocumentation
  */
 export { MemoryCsrfTokenSource, MemoryTokenSource } from "./credential-doubles.js";
+export {
+  MemoryEventStream,
+  type MemoryEventStreamOptions,
+  type MemoryStreamEvent,
+  type MemoryStreamRequest,
+} from "./event-stream-doubles.js";
 export { MemoryPreferenceStore } from "./preference-doubles.js";
 export {
   ScriptedArrowQueryTransport,

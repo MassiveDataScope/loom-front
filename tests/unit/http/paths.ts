@@ -35,6 +35,21 @@ export interface Paths {
     options?: never;
     trace?: never;
   };
+  "/readings/events": {
+    parameters: { query?: never; header?: never; path?: never; cookie?: never };
+    get: {
+      parameters: { query?: never; header?: never; path?: never; cookie?: never };
+      requestBody?: never;
+      responses: { 200: { headers: Record<string, unknown>; content: { "text/event-stream": string } } };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/queries/{id}": {
     parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
     delete: {

@@ -20,6 +20,7 @@ import {
 } from "../src/ui";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { GridDemo } from "./GridDemo";
+import { LiveDemo } from "./LiveDemo";
 import { NoticeDemo } from "./NoticeDemo";
 import { SourceDemo } from "./SourceDemo";
 import styles from "./playground.module.css";
@@ -77,6 +78,8 @@ function Playground() {
       <GridDemo />
 
       <SourceDemo />
+
+      <LiveDemo />
 
       <NoticeDemo center={notices} />
 
