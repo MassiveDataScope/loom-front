@@ -53,7 +53,7 @@ Each layer is a subpath export. Code that only speaks JSON installs neither Arro
 | `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                       | `openapi-fetch` (installed as a dependency)            |
 | `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                    | `apache-arrow` ^18.1                                   |
 | `data`                     | `TabularSource`, the one way the grid reads rows, `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow)), and `LiveTable`, for rows that keep arriving    | nothing                                                |
-| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data))                                                                                                            | nothing                                                |
+| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))          | nothing                                                |
 | `react`                    | `useQuerySession`                                                                                                                                                                                  | `react` ^19                                            |
 | `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`                                                  | `react` ^19                                            |
 | `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                        | `react` ^19, `@tanstack/react-virtual` ^3.14           |
@@ -406,6 +406,58 @@ change from language to language:
 />
 ```
 
+### Notices from the server
+
+`EventNotices` (`live`) turns the events of a channel into notices. The product writes the text, or answers `null` when
+an event deserves none:
+
+<!-- readme-server-notices-example:start -->
+
+```tsx
+import { NoticeCenter } from "@massivedatascope/loom-front/core";
+import { EventNotices, type ServerEventSource, type SystemNotifier } from "@massivedatascope/loom-front/live";
+import { Button } from "@massivedatascope/loom-front/ui";
+
+export const notices = new NoticeCenter();
+
+export function announceJobs(channel: ServerEventSource, system: SystemNotifier) {
+  return new EventNotices({
+    channel,
+    center: notices,
+    system,
+    toNotice: (event) => {
+      if (event.type !== "job.finished") return null;
+      const job = JSON.parse(event.data) as { id: string; name: string };
+      return {
+        key: `job-${job.id}`,
+        tone: "success",
+        title: `${job.name} has finished`,
+        systemText: "A job has finished", // It may show on a locked screen: no names.
+      };
+    },
+    onProblem: (problem) => console.error(problem),
+  });
+}
+
+export function AllowNotifications({ system }: { system: SystemNotifier }) {
+  return <Button onClick={() => system.requestPermission()}>Notify me outside this page</Button>;
+}
+```
+
+<!-- readme-server-notices-example:end -->
+
+This block is `tests/docs/readme-server-notices-example.tsx`, which its test runs. In the browser, `channel` is an
+`EventChannel` and `system` a `WebSystemNotifier`.
+
+- **Once.** The same `key`, or the same event `id` when there is no key, never notifies twice in a page, even if the
+  first notice was closed.
+- **Errors.** If `toNotice` throws, the error goes to `onProblem` and the channel goes on.
+- **Outside the page.** A notification of the operating system shows only with a `systemText`, with permission and while
+  the page is hidden. Nothing asks for permission on its own: call `requestPermission()` from a click. Clicking the
+  notification brings back the page that raised it, and never opens an address the server sent.
+- **Where it cannot.** `permission` is `unavailable` without HTTPS and in browsers that lack it. Chrome on Android
+  refuses this kind of notification, so there the notice shows only inside the page.
+
 ## Locale-aware values
 
 By default the grid shows each value as its exact text. For numbers and dates to follow the reader's language, the
@@ -459,6 +511,7 @@ for your adapter. The in-memory doubles live in `@massivedatascope/loom-front/te
 | `PreferenceStore`           | `describePreferenceStoreContract(name, () => store)`                 | `MemoryPreferenceStore`       |
 | `TabularSource`             | `describeTabularSourceContract(name, (columns) => harness)`          | `JsonTable`, which has no IO  |
 | `OpenEventStream`           | `describeEventStreamContract(name, (scenario) => harness)`           | `MemoryEventStream`           |
+| `SystemNotifier`            | `describeSystemNotifierContract(name, (scenario) => harness)`        | `MemorySystemNotifier`        |
 | `ArrowQueryTransport`       | `describeArrowQueryTransportContract(name, (scenario) => transport)` | `ScriptedArrowQueryTransport` |
 
 A custom `PreferenceStore` over `sessionStorage`, checked by its contract suite:

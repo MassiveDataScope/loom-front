@@ -11,6 +11,7 @@ export {
   type MemoryStreamEvent,
   type MemoryStreamRequest,
 } from "./event-stream-doubles.js";
+export { MemorySystemNotifier, type MemorySystemNotifierOptions } from "./live-doubles.js";
 export { MemoryPreferenceStore } from "./preference-doubles.js";
 export {
   ScriptedArrowQueryTransport,

@@ -12,6 +12,12 @@ export {
   type EventStreamScenario,
 } from "./event-stream.contract.js";
 export { describePreferenceStoreContract, type PreferenceStoreFactory } from "./preference-store.contract.js";
+export {
+  describeSystemNotifierContract,
+  type SystemNotifierFactory,
+  type SystemNotifierHarness,
+  type SystemNotifierScenario,
+} from "./system-notifier.contract.js";
 export { describeTokenSourceContract, type TokenSourceFactory } from "./token-source.contract.js";
 export {
   describeTabularSourceContract,
