@@ -34,6 +34,11 @@ export interface EventChannelOptions {
   readonly open: OpenEventStream;
   /** The most bytes one event may take, a safe integer of 1 or more: 1 MiB unless given. */
   readonly maxEventBytes?: number;
+  /**
+   * The session the stream belongs to (`Session.signal`): once it aborts, the channel fails for good. Build one
+   * channel per session, or a retry could go out under the next one, resuming where the previous one was.
+   */
+  readonly signal?: AbortSignal;
   /** Told of what the channel survives: an event too large and a listener that throws. */
   readonly onProblem?: (error: ApiError) => void;
   /** Epoch milliseconds: `Date.now` unless given. */
@@ -60,6 +65,11 @@ const HEADER_VALUE = /^[\x20-\x7e]+$/;
  * - A stream that breaks or ends, a network failure and a 408, 425, 429 or 5xx are retried, waiting longer each
  *   time until an event arrives, and never less than the server asks with `retry:` or `Retry-After`.
  * - A 204 closes the channel; any other refusal, or an answer that is not `text/event-stream`, fails it.
+ * - Over a `LoomClient` with a session, a refused stream is renewed by the client; once the session ends the
+ *   channel fails with `session_ended`.
+ * - With a `signal`, once it aborts the channel fails with its reason if that is an `ApiError`, and with
+ *   `session_ended` otherwise, whether it was idle, connecting, open or waiting to retry; `connect` cannot revive it.
+ *   A channel already closed or failed is left as it was until then.
  * - Each attempt resumes with `Last-Event-ID`, the last id the server sent even if repeated, also after `close` or a
  *   failure followed by `connect`.
  * - An event whose id is among the last 1,000 seen is discarded.
@@ -70,6 +80,7 @@ export class EventChannel implements ServerEventSource {
   private readonly open: OpenEventStream;
   private readonly maxEventBytes: number;
   private readonly onProblem?: (error: ApiError) => void;
+  private readonly signal?: AbortSignal;
   private readonly now: () => number;
   private readonly schedule: (callback: () => void, delayMs: number) => () => void;
   private readonly policy: ReconnectPolicy;
@@ -93,6 +104,7 @@ export class EventChannel implements ServerEventSource {
   constructor({
     open,
     maxEventBytes = DEFAULT_MAX_EVENT_BYTES,
+    signal,
     onProblem,
     now = Date.now,
     schedule = (callback, delayMs) => {
@@ -105,17 +117,22 @@ export class EventChannel implements ServerEventSource {
     // Each connection's parser checks it too: a bad limit is better refused here than at the first one.
     this.maxEventBytes = EventStreamParser.checkedLimit(maxEventBytes);
     this.onProblem = onProblem;
+    this.signal = signal;
     this.now = now;
     this.schedule = schedule;
     this.policy = new ReconnectPolicy({ random });
     this.subscribe = this.subscribe.bind(this);
     this.getSnapshot = this.getSnapshot.bind(this);
     this.onEvent = this.onEvent.bind(this);
+    this.stop = this.stop.bind(this);
+    this.watchSignal();
   }
 
   /** Starts connecting from `idle`, `closed` or `failed`; otherwise it does nothing. */
   connect(): void {
-    if (!this.isActive) this.attempt();
+    if (this.isActive || (this.signal?.aborted && this.current.state === "failed")) return;
+    this.watchSignal();
+    if (!this.signal?.aborted) this.attempt();
   }
 
   /** Cancels the request and any pending retry. Does nothing on a channel that is not connected or retrying. */
@@ -155,6 +172,17 @@ export class EventChannel implements ServerEventSource {
   private get isActive(): boolean {
     const { state } = this.current;
     return state === "connecting" || state === "open" || state === "retrying";
+  }
+
+  /** Listened to while it can still change something: `end` lets go. */
+  private watchSignal(): void {
+    if (this.signal?.aborted) return this.stop();
+    this.signal?.addEventListener("abort", this.stop, { once: true });
+  }
+
+  private stop(): void {
+    const reason: unknown = this.signal?.reason;
+    this.end("failed", reason instanceof ApiError ? reason : ApiError.fromSessionEnd());
   }
 
   private attempt(): void {
@@ -231,9 +259,10 @@ export class EventChannel implements ServerEventSource {
       if (response.body) await this.read(connection, response.body);
       failure = this.streamEnded();
     } catch (error) {
-      failure = ApiError.fromNetworkFailure(error);
+      // An `ApiError` says itself whether to try again: a session that ended does not come back by retrying.
+      failure = error instanceof ApiError ? error : ApiError.fromNetworkFailure(error);
     }
-    if (this.connection === connection) this.retry(connection, failure);
+    this.handleFailure(connection, failure);
   }
 
   private async read(connection: AbortController, body: ReadableStream<Uint8Array>): Promise<void> {
@@ -307,6 +336,7 @@ export class EventChannel implements ServerEventSource {
   }
 
   private end(state: "closed" | "failed", error: ApiError | null): void {
+    this.signal?.removeEventListener("abort", this.stop);
     this.cancelRetry?.();
     this.cancelRetry = null;
     const connection = this.connection;

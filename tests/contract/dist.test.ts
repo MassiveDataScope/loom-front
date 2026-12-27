@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
+import { gzipSync } from "node:zlib";
 import ts from "typescript";
+import { transformWithEsbuild } from "vite";
 import { describe, expect, it } from "vitest";
 import { SourceTree } from "../support/source-tree";
 
@@ -16,6 +18,8 @@ const PACKAGE = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as 
   exports: Record<string, string | { types: string; import: string }>;
 };
 
+/** What the session layer may cost whoever uses it (spec 010, SC-007). */
+const SESSION_BUDGET_BYTES = 5 * 1024;
 const JSX = ["react/jsx-runtime"];
 /** Every package each entry may load at run time, following its shared chunks (constitution IV). */
 const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
@@ -23,6 +27,7 @@ const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
   "http.js": ["openapi-fetch"],
   "data.js": [],
   "live.js": [],
+  "session.js": [],
   "arrow.js": ["apache-arrow"],
   "react.js": ["react"],
   "ui.js": ["react", ...JSX],
@@ -144,6 +149,20 @@ describe("the built package", () => {
     expect([...built.filesReachedFrom("grid.js")].filter((file) => uiFiles.has(file)).length).toBeGreaterThan(0);
   });
 
+  it("keeps the session layer, with every chunk it reaches, within 5 kB minified and compressed", async () => {
+    // As a consumer's bundler ships it: the published files keep their formatting and TSDoc.
+    const sizes = await Promise.all(
+      [...built.filesReachedFrom("session.js")].map(async (file) => {
+        const { code } = await transformWithEsbuild(readFileSync(file, "utf8"), file, {
+          minify: true,
+          legalComments: "none",
+        });
+        return gzipSync(code).length;
+      }),
+    );
+    expect(sizes.reduce((total, size) => total + size, 0)).toBeLessThanOrEqual(SESSION_BUDGET_BYTES);
+  });
+
   it("loads a chart's table, and what only the table needs, when it is opened", () => {
     expect([...built.externalsOf("charts.js", "at once")]).not.toContain("@tanstack/react-virtual");
     expect([...built.externalsOf("charts.js")]).toContain("@tanstack/react-virtual");
@@ -159,7 +178,7 @@ describe("the built package", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets).toHaveLength(25);
+    expect(targets).toHaveLength(27);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 

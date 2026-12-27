@@ -1,6 +1,7 @@
 import createClient, { defaultPathSerializer, type Client } from "openapi-fetch";
-import { ApiError, type CsrfTokenSource, type TokenSource } from "../core/index.js";
+import { ApiError, type CsrfTokenSource, type SessionGuard, type TokenSource } from "../core/index.js";
 import { HttpErrorResponse } from "./http-error-response.js";
+import { SessionExchange } from "./session-exchange.js";
 
 /** BFF mode's double-submit protection: the token's source, and the header it travels in. */
 export interface CsrfOptions {
@@ -20,6 +21,12 @@ export interface LoomClientOptions {
   readonly tokenSource?: TokenSource;
   /** BFF mode: double-submit CSRF protection. Leave it out in bearer mode. */
   readonly csrf?: CsrfOptions;
+  /**
+   * The session to renew and repeat with (`Session` of the `session` entry). Leave it out on the client that signs
+   * in, renews or signs out, so that a 401 of its own asks for no renewal. Once the session has ended this client
+   * sends nothing to its own origin, so public calls that must work signed out need a client without `session` too.
+   */
+  readonly session?: SessionGuard;
   /** Cookie policy; `"same-origin"` unless the BFF lives on another origin and the consumer asks for `"include"`. */
   readonly credentials?: RequestCredentials;
   readonly fetch?: (request: Request) => Promise<Response>;
@@ -43,6 +50,12 @@ const SEGMENT_SEPARATOR = /[\\/]/;
  * (openapi-typescript); no route is typed by hand. Every non-2xx response and every network failure
  * surfaces as a thrown `ApiError`; an abort is rethrown untouched.
  *
+ * With a `session`, for requests to `baseUrl`'s origin only:
+ * - A 401 renews the session once and repeats the request at most once. `GET` and `HEAD` are always repeated;
+ *   any other method only when the server said it refused the credential (`error="invalid_token"`). A request
+ *   whose caller set `Authorization` is neither renewed nor repeated. A demand to confirm identity is passed on.
+ * - Once the session ends, nothing is sent and what was in flight fails with `ApiError` `session_ended`.
+ *
  * Security (architecture §4.5):
  * - The credential and the CSRF token only go to `baseUrl`'s origin, compared with the WHATWG URL
  *   algorithm, never with text patterns.
@@ -64,6 +77,7 @@ export class LoomClient<Paths extends object> {
   readonly #tokenSource?: TokenSource;
   readonly #csrf?: Required<CsrfOptions>;
   readonly #credentials: RequestCredentials;
+  readonly #sessionExchange?: SessionExchange;
 
   /**
    * @throws TypeError when `baseUrl` is relative outside a browser, where there is no page to resolve it
@@ -79,6 +93,8 @@ export class LoomClient<Paths extends object> {
       headerName: options.csrf.headerName ?? DEFAULT_CSRF_HEADER,
     };
     this.#credentials = options.credentials ?? "same-origin";
+    this.#sessionExchange =
+      options.session && new SessionExchange(options.session, (request, session) => this.#sendWithin(request, session));
     this.api = createClient<Paths>({
       baseUrl: baseUrl.href,
       fetch: (request) => this.#fetchGuarded(request),
@@ -136,7 +152,20 @@ export class LoomClient<Paths extends object> {
   }
 
   async #fetchGuarded(request: Request): Promise<Response> {
-    const authorized = await this.#authorize(request);
+    // Another origin's answers say nothing about the session, and it is told nothing of it.
+    if (this.#sessionExchange && this.#isSameOrigin(request.url)) return this.#sessionExchange.fetch(request);
+    return this.#exchange(await this.#authorize(request));
+  }
+
+  async #sendWithin(request: Request, session: AbortSignal): Promise<Response> {
+    const signal = AbortSignal.any([request.signal, session]);
+    const authorized = await this.#authorize(request, signal);
+    // The session may have ended while the credential was loaded, and an injected fetch may not check.
+    signal.throwIfAborted();
+    return this.#exchange(authorized);
+  }
+
+  async #exchange(authorized: Request): Promise<Response> {
     let response: Response;
     try {
       response = await this.#fetch(authorized);
@@ -148,7 +177,7 @@ export class LoomClient<Paths extends object> {
   }
 
   /** The request with its credential and CSRF token when it goes to the API's origin, and the client's policies. */
-  async #authorize(request: Request): Promise<Request> {
+  async #authorize(request: Request, signal?: AbortSignal): Promise<Request> {
     const headers = new Headers(request.headers);
     if (this.#isSameOrigin(request.url)) {
       const token = await this.#loadToken();
@@ -159,7 +188,7 @@ export class LoomClient<Paths extends object> {
       }
     }
     const redirect = this.#carriesCredential(headers) ? "error" : request.redirect;
-    return new Request(request, { headers, redirect, credentials: this.#credentials });
+    return new Request(request, { headers, redirect, credentials: this.#credentials, ...(signal && { signal }) });
   }
 
   /** Whether the request carries a credential or a CSRF token, attached here or by the caller. */

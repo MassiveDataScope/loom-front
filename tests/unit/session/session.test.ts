@@ -1,0 +1,593 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, type SessionAccount } from "../../../src/core";
+import { Session, type RenewalOutcome, type SessionOptions } from "../../../src/session";
+import { MemorySessionGateway, MemorySessionTabs } from "../../../src/testing";
+
+const ADA: SessionAccount = { id: "u-1", name: "Ada", roles: ["reader"] };
+const BOB: SessionAccount = { id: "u-2", name: "Bob", roles: [] };
+
+/** A promise a test settles when it chooses. */
+class Held<T> {
+  resolve!: (value: T) => void;
+  reject!: (error: unknown) => void;
+  readonly promise = new Promise<T>((resolve, reject) => {
+    this.resolve = resolve;
+    this.reject = reject;
+  });
+}
+
+/** A memory gateway whose answers a test may hold back; a held call ignores its signal. */
+class SlowGateway extends MemorySessionGateway {
+  heldRenewal: Held<RenewalOutcome> | null = null;
+  /** The account ids renewals were asked for. */
+  expected: (string | null)[] = [];
+  heldLoad: Held<SessionAccount | null> | null = null;
+  heldSignOut: Held<void> | null = null;
+  forgets = 0;
+
+  override loadAccount(signal: AbortSignal): Promise<SessionAccount | null> {
+    const own = super.loadAccount(signal);
+    return this.heldLoad?.promise ?? own;
+  }
+
+  override renew(signal: AbortSignal, accountId: string | null): Promise<RenewalOutcome> {
+    this.expected.push(accountId);
+    const own = super.renew(signal, accountId);
+    return this.heldRenewal?.promise ?? own;
+  }
+
+  override signOut(): Promise<void> {
+    const own = super.signOut();
+    return this.heldSignOut?.promise ?? own;
+  }
+
+  forgetCredential(): void {
+    this.forgets++;
+  }
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe("Session", () => {
+  function sessionOver(options: Partial<SessionOptions> = {}, account: SessionAccount | null = ADA) {
+    const gateway = new SlowGateway({ account });
+    const tabs = new MemorySessionTabs();
+    const session = new Session({ gateway, tabs, ...options });
+    return { gateway, tabs, session };
+  }
+
+  async function openSession(options: Partial<SessionOptions> = {}) {
+    const all = sessionOver(options);
+    await all.session.start();
+    return all;
+  }
+
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  const rejectionOf = (work: Promise<unknown>) =>
+    work.then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+  it("is checking until it starts, with a signal in use", () => {
+    const { session } = sessionOver();
+    expect(session.getSnapshot()).toEqual({
+      state: "checking",
+      account: null,
+      endReason: "none",
+      signOutState: "none",
+    });
+    expect(session.signal.aborted).toBe(false);
+  });
+
+  it("opens with the account, copied, frozen and without what it should not carry, and announces it", async () => {
+    const withExtra = { ...ADA, token: "secret-token" };
+    const { session, tabs } = sessionOver({}, withExtra);
+    const { getSnapshot, subscribe } = session;
+    const heard = vi.fn();
+    subscribe(heard);
+    await session.start();
+    const snapshot = getSnapshot();
+    expect(snapshot).toEqual({ state: "open", account: ADA, endReason: "none", signOutState: "none" });
+    expect(Object.isFrozen(snapshot)).toBe(true);
+    expect(Object.isFrozen(snapshot.account)).toBe(true);
+    expect(Object.isFrozen(snapshot.account?.roles)).toBe(true);
+    expect(JSON.stringify(snapshot)).not.toContain("secret-token");
+    expect(getSnapshot()).toBe(snapshot);
+    expect(session.epoch).toBe(1);
+    expect(tabs.announced).toEqual([{ kind: "started" }]);
+    expect(heard).toHaveBeenCalledOnce();
+  });
+
+  it("ends with no reason when the page never had a session", async () => {
+    const { session, tabs } = sessionOver({}, null);
+    await session.start();
+    expect(session.getSnapshot()).toMatchObject({ state: "ended", endReason: "none" });
+    expect(session.signal.aborted).toBe(true);
+    expect(tabs.announced).toEqual([]);
+  });
+
+  it("rejects a start it cannot check, leaving itself as it was, so it can be tried again", async () => {
+    const { session, gateway } = sessionOver();
+    gateway.setReachable(false);
+    const failure = await rejectionOf(session.start());
+    expect(failure).toMatchObject({ name: "ApiError", code: "network_error", isRetryable: true });
+    expect(session.getSnapshot().state).toBe("checking");
+    gateway.setReachable(true);
+    await session.start();
+    expect(session.getSnapshot().state).toBe("open");
+  });
+
+  it("goes on when a listener throws", async () => {
+    const { session } = sessionOver();
+    const other = vi.fn();
+    session.subscribe(() => {
+      throw new Error("a listener that fails");
+    });
+    session.subscribe(other);
+    await session.start();
+    await session.signOut();
+    expect(session.getSnapshot()).toMatchObject({ state: "ended", signOutState: "confirmed" });
+    expect(other).toHaveBeenCalled();
+  });
+
+  describe("renewing", () => {
+    it("answers true at once for a credential already replaced", async () => {
+      const { session, gateway } = await openSession();
+      await expect(session.renew(0)).resolves.toBe(true);
+      expect(gateway.renewals).toBe(0);
+    });
+
+    it("renews once for everyone who asks, and counts the new credential", async () => {
+      const { session, gateway } = await openSession();
+      const states: string[] = [];
+      session.subscribe(() => states.push(session.getSnapshot().state));
+      const epoch = session.epoch;
+      const answers = await Promise.all(Array.from({ length: 10 }, () => session.renew(epoch)));
+      expect(answers).toEqual(Array(10).fill(true));
+      expect(gateway.renewals).toBe(1);
+      expect(session.epoch).toBe(epoch + 1);
+      expect(states).toEqual(["renewing", "open"]);
+      expect(session.getSnapshot().account).toEqual(ADA);
+    });
+
+    it("starts no second renewal for a listener that asks while being told of the first", async () => {
+      const { session, gateway } = await openSession();
+      const asked: Promise<boolean>[] = [];
+      session.subscribe(() => {
+        if (session.getSnapshot().state === "renewing") asked.push(session.renew(session.epoch));
+      });
+      await expect(session.renew(session.epoch)).resolves.toBe(true);
+      await expect(Promise.all(asked)).resolves.toEqual([true]);
+      expect(gateway.renewals).toBe(1);
+    });
+
+    it("ends as expired everywhere when the gateway says the session is over", async () => {
+      const { session, gateway, tabs } = await openSession();
+      const { signal } = session;
+      gateway.expire();
+      await expect(session.renew(session.epoch)).resolves.toBe(false);
+      expect(session.getSnapshot()).toEqual({
+        state: "ended",
+        account: null,
+        endReason: "expired",
+        signOutState: "none",
+      });
+      expect(signal.aborted).toBe(true);
+      expect(signal.reason).toMatchObject({ code: "session_ended" });
+      expect(tabs.announced.at(-1)).toEqual({ kind: "ended", reason: "expired" });
+      expect(gateway.forgets).toBe(1);
+      await expect(session.renew(session.epoch)).resolves.toBe(false);
+      expect(gateway.renewals).toBe(1);
+    });
+
+    it.each([429, 500, 503])("stays open when the renewal fails with a %i, and passes it on", async (status) => {
+      const { session, gateway } = await openSession();
+      const failure = ApiError.fromLoomBody(status, undefined);
+      gateway.heldRenewal = new Held();
+      const epoch = session.epoch;
+      const renewal = rejectionOf(session.renew(epoch));
+      gateway.heldRenewal.reject(failure);
+      expect(await renewal).toBe(failure);
+      expect(session.getSnapshot().state).toBe("open");
+      expect(session.epoch).toBe(epoch);
+      expect(session.signal.aborted).toBe(false);
+      gateway.heldRenewal = null;
+      await expect(session.renew(epoch)).resolves.toBe(true);
+    });
+
+    it.each([
+      ["30 s unless given", undefined, 30_000],
+      ["the limit given", 1_000, 1_000],
+    ])("gives up on a gateway that ignores its signal after %s", async (_title, timeLimitMs, expected) => {
+      vi.useFakeTimers();
+      const { session, gateway } = await openSession({ timeLimitMs });
+      gateway.heldRenewal = new Held();
+      const epoch = session.epoch;
+      let outcome: unknown;
+      void rejectionOf(session.renew(epoch)).then((error) => (outcome = error));
+      await vi.advanceTimersByTimeAsync(expected - 1);
+      expect(outcome).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(outcome).toMatchObject({ name: "ApiError", isRetryable: true });
+      expect(session.getSnapshot().state).toBe("open");
+      // The turn was given back: the next renewal reaches the gateway.
+      gateway.heldRenewal = null;
+      await expect(session.renew(epoch)).resolves.toBe(true);
+      expect(gateway.renewals).toBe(2);
+    });
+
+    it("counts the wait for the turn in the limit, and asks nothing once it has passed", async () => {
+      vi.useFakeTimers();
+      const { session, gateway, tabs } = await openSession({ timeLimitMs: 1_000 });
+      const otherTab = new Held<void>();
+      void tabs.join().takeTurn(() => otherTab.promise);
+      const failure = rejectionOf(session.renew(session.epoch));
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await failure).toMatchObject({ isRetryable: true });
+      otherTab.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(gateway.renewals).toBe(0);
+    });
+  });
+
+  describe("renewing before any session was open", () => {
+    it("goes back to checking when the gateway can renew", async () => {
+      const { session } = sessionOver();
+      await expect(session.renew(session.epoch)).resolves.toBe(true);
+      expect(session.getSnapshot().state).toBe("checking");
+    });
+
+    it("ends with no reason, telling no other tab, when it cannot", async () => {
+      const { session, tabs } = sessionOver({}, null);
+      await expect(session.renew(session.epoch)).resolves.toBe(false);
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", endReason: "none" });
+      expect(tabs.announced).toEqual([]);
+    });
+  });
+
+  it.each(["signing out", "another tab saying it ended"])(
+    "asks the gateway nothing for a read still waiting for its turn after %s",
+    async (end) => {
+      const { session, gateway, tabs } = await openSession();
+      await session.signOut();
+      const otherTab = new Held<void>();
+      void tabs.join().takeTurn(() => otherTab.promise);
+      const starting = session.start();
+      await settled();
+      if (end === "signing out") await session.signOut();
+      else tabs.join().announce({ kind: "ended", reason: "expired" });
+      await settled();
+      otherTab.resolve();
+      await starting;
+      await settled();
+      expect(gateway.loads).toBe(1);
+    },
+  );
+
+  it("answers a start only once known, and announces it, when another tab's news overtakes it", async () => {
+    const { session, gateway, tabs } = sessionOver();
+    gateway.heldLoad = new Held();
+    let isAnswered = false;
+    const starting = session.start().then(() => (isAnswered = true));
+    await settled();
+    tabs.join().announce({ kind: "started" });
+    await settled();
+    expect(isAnswered).toBe(false);
+    gateway.heldLoad.resolve(ADA);
+    await starting;
+    expect(session.getSnapshot().state).toBe("open");
+    expect(tabs.announced).toEqual([{ kind: "started" }]);
+  });
+
+  it("drops a start overtaken by another tab saying the session ended", async () => {
+    const { session, gateway, tabs } = sessionOver();
+    gateway.heldLoad = new Held();
+    const starting = session.start();
+    await settled();
+    tabs.join().announce({ kind: "ended", reason: "expired" });
+    await settled();
+    gateway.heldLoad.resolve(ADA);
+    await starting;
+    expect(session.getSnapshot()).toMatchObject({ state: "ended", account: null, endReason: "expired" });
+  });
+
+  it("keeps quiet when what another tab told it to read cannot be read", async () => {
+    const { session, gateway, tabs } = await openSession();
+    gateway.setReachable(false);
+    tabs.join().announce({ kind: "started" });
+    await settled();
+    expect(session.getSnapshot()).toMatchObject({ state: "open", account: ADA });
+  });
+
+  describe("a renewal that finds another person", () => {
+    it("asks for the account that is open, and for none before one is", async () => {
+      const early = sessionOver();
+      await early.session.renew(early.session.epoch);
+      expect(early.gateway.expected).toEqual([null]);
+      const { session, gateway } = await openSession();
+      await session.renew(session.epoch);
+      expect(gateway.expected).toEqual(["u-1"]);
+    });
+
+    it("ends the session in this tab alone and then opens the other one", async () => {
+      const { session, gateway, tabs } = await openSession();
+      const { signal, epoch } = session;
+      const seen: unknown[] = [];
+      session.subscribe(() => seen.push([session.getSnapshot().state, session.getSnapshot().account?.id]));
+      gateway.signIn(BOB);
+      await expect(session.renew(epoch)).resolves.toBe(false);
+      await settled();
+      expect(seen).toEqual([
+        ["renewing", "u-1"],
+        ["ended", undefined],
+        ["open", "u-2"],
+      ]);
+      expect(signal.aborted).toBe(true);
+      expect(signal.reason).toMatchObject({ code: "session_ended" });
+      expect(session.signal.aborted).toBe(false);
+      expect(session.epoch).toBeGreaterThan(epoch);
+      expect(tabs.announced).toEqual([{ kind: "started" }]);
+      expect(gateway.forgets).toBe(0);
+    });
+
+    it("does not open it when a listener signs out on being told of the end", async () => {
+      const { session, gateway } = await openSession();
+      session.subscribe(() => {
+        if (session.getSnapshot().endReason === "expired") void session.signOut();
+      });
+      gateway.signIn(BOB);
+      await session.renew(session.epoch);
+      await settled();
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", endReason: "signed_out" });
+    });
+
+    it("answers a refresh that led to it once the other account is open", async () => {
+      const { session, gateway } = await openSession();
+      gateway.heldLoad = new Held();
+      const refreshing = session.refreshAccount();
+      await settled();
+      gateway.signIn(BOB);
+      const held = gateway.heldLoad;
+      gateway.heldLoad = null;
+      held.resolve(null);
+      await refreshing;
+      expect(session.getSnapshot()).toMatchObject({ state: "open", account: BOB });
+    });
+  });
+
+  describe("signing out", () => {
+    it("ends here and tells the other tabs before the server answers", async () => {
+      const { session, gateway, tabs } = await openSession();
+      const { signal } = session;
+      gateway.heldSignOut = new Held();
+      const signingOut = session.signOut();
+      expect(session.getSnapshot()).toEqual({
+        state: "ended",
+        account: null,
+        endReason: "signed_out",
+        signOutState: "pending",
+      });
+      expect(signal.aborted).toBe(true);
+      expect(tabs.announced.at(-1)).toEqual({ kind: "ended", reason: "signed_out" });
+      expect(session.signOut()).toBe(signingOut);
+      expect(gateway.signOuts).toBe(1);
+      gateway.heldSignOut.resolve();
+      await signingOut;
+      expect(session.getSnapshot().signOutState).toBe("confirmed");
+      await session.signOut();
+      expect(gateway.signOuts).toBe(1);
+    });
+
+    it("says it is unconfirmed without rejecting, and asks again when called again", async () => {
+      const { session, gateway, tabs } = await openSession();
+      gateway.setReachable(false);
+      await expect(session.signOut()).resolves.toBeUndefined();
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", signOutState: "unconfirmed" });
+      gateway.setReachable(true);
+      await session.signOut();
+      expect(session.getSnapshot().signOutState).toBe("confirmed");
+      expect(gateway.signOuts).toBe(2);
+      expect(tabs.announced.filter((change) => change.kind === "ended")).toHaveLength(1);
+      expect(gateway.forgets).toBe(0);
+    });
+
+    it("gives up on a server that never answers", async () => {
+      vi.useFakeTimers();
+      const { session, gateway } = await openSession();
+      gateway.heldSignOut = new Held();
+      const signingOut = session.signOut();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await signingOut;
+      expect(session.getSnapshot().signOutState).toBe("unconfirmed");
+    });
+
+    it("wins over a renewal in flight, whose late answer is ignored", async () => {
+      const { session, gateway } = await openSession();
+      gateway.heldRenewal = new Held();
+      const epoch = session.epoch;
+      const renewal = session.renew(epoch);
+      await session.signOut();
+      await expect(renewal).resolves.toBe(false);
+      gateway.heldRenewal.resolve("renewed");
+      await settled();
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", endReason: "signed_out" });
+      expect(session.epoch).toBe(epoch);
+    });
+
+    it("wins over a start in flight", async () => {
+      const { session, gateway, tabs } = sessionOver();
+      gateway.heldLoad = new Held();
+      const starting = session.start();
+      await session.signOut();
+      gateway.heldLoad.resolve(ADA);
+      await starting;
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", account: null });
+      expect(tabs.announced).not.toContainEqual({ kind: "started" });
+    });
+
+    it("lets a later start wait for it, and open again", async () => {
+      const { session, gateway } = await openSession();
+      gateway.heldSignOut = new Held();
+      const signingOut = session.signOut();
+      const starting = session.start();
+      await settled();
+      expect(session.getSnapshot().state).toBe("ended");
+      expect(gateway.loads).toBe(1);
+      gateway.signIn(BOB);
+      gateway.heldSignOut.resolve();
+      await Promise.all([signingOut, starting]);
+      expect(session.getSnapshot()).toEqual({ state: "open", account: BOB, endReason: "none", signOutState: "none" });
+    });
+
+    it("drops a start overtaken by a second sign-out", async () => {
+      const { session, gateway } = await openSession();
+      gateway.heldSignOut = new Held();
+      const first = session.signOut();
+      const starting = session.start();
+      const second = session.signOut();
+      gateway.heldSignOut.resolve();
+      await Promise.all([first, starting, second]);
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", endReason: "signed_out" });
+    });
+
+    it("keeps its reason when a later start finds nobody", async () => {
+      const { session } = await openSession();
+      await session.signOut();
+      await session.start();
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", endReason: "signed_out" });
+    });
+  });
+
+  it("gives each session its own signal and a higher epoch", async () => {
+    const { session, gateway } = await openSession();
+    const { signal, epoch } = session;
+    await session.signOut();
+    gateway.signIn(ADA);
+    await session.start();
+    expect(signal.aborted).toBe(true);
+    expect(session.signal).not.toBe(signal);
+    expect(session.signal.aborted).toBe(false);
+    expect(session.epoch).toBeGreaterThan(epoch);
+  });
+
+  describe("reading the account again", () => {
+    it("takes new roles, and keeps the same snapshot when nothing changed", async () => {
+      const { session, gateway } = await openSession();
+      const before = session.getSnapshot();
+      await session.refreshAccount();
+      expect(session.getSnapshot()).toBe(before);
+      gateway.signIn({ ...ADA, roles: ["admin"] });
+      await session.refreshAccount();
+      expect(session.getSnapshot().account?.roles).toEqual(["admin"]);
+    });
+
+    it("ends the old session before opening one for another person", async () => {
+      const { session, gateway, tabs } = await openSession();
+      const { signal, epoch } = session;
+      const seen: unknown[] = [];
+      session.subscribe(() => seen.push([session.getSnapshot().state, session.getSnapshot().account?.id]));
+      gateway.signIn(BOB);
+      await session.refreshAccount();
+      expect(seen).toEqual([
+        ["ended", undefined],
+        ["open", "u-2"],
+      ]);
+      expect(signal.aborted).toBe(true);
+      expect(session.signal.aborted).toBe(false);
+      expect(session.epoch).toBe(epoch + 1);
+      expect(tabs.announced).toEqual([{ kind: "started" }]);
+      expect(gateway.forgets).toBe(0);
+    });
+
+    it("renews once when told nobody is signed in, and ends if that is so", async () => {
+      const { session, gateway, tabs } = await openSession();
+      gateway.expire();
+      await session.refreshAccount();
+      expect(gateway.renewals).toBe(1);
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", endReason: "expired" });
+      expect(tabs.announced.at(-1)).toEqual({ kind: "ended", reason: "expired" });
+    });
+
+    it("does nothing while no session is open", async () => {
+      const { session, gateway } = sessionOver();
+      await session.refreshAccount();
+      expect(gateway.loads).toBe(0);
+    });
+
+    it("rejects what it cannot check, keeping the account", async () => {
+      const { session, gateway } = await openSession();
+      gateway.setReachable(false);
+      await expect(session.refreshAccount()).rejects.toMatchObject({ isRetryable: true });
+      expect(session.getSnapshot()).toMatchObject({ state: "open", account: ADA });
+    });
+  });
+
+  describe("a refusal right after renewing", () => {
+    it("ends the session everywhere", async () => {
+      const { session, gateway, tabs } = await openSession();
+      session.reportRenewedRefusal(session.epoch);
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", endReason: "expired" });
+      expect(tabs.announced.at(-1)).toEqual({ kind: "ended", reason: "expired" });
+      expect(gateway.forgets).toBe(1);
+    });
+
+    it("is ignored for a credential already replaced", async () => {
+      const { session } = await openSession();
+      session.reportRenewedRefusal(session.epoch - 1);
+      expect(session.getSnapshot().state).toBe("open");
+    });
+  });
+
+  describe("three tabs", () => {
+    async function threeTabs() {
+      const first = new MemorySessionTabs();
+      const server = new SlowGateway({ account: ADA });
+      const all = [first, first.join(), first.join()].map((tabs) => ({
+        tabs,
+        session: new Session({ gateway: server, tabs }),
+      }));
+      const states = () => all.map(({ session }) => session.getSnapshot().state);
+      const announced = () => all.map(({ tabs }) => tabs.announced.length);
+      return { server, all, states, announced };
+    }
+
+    it("start the others when one signs in, and nobody answers back", async () => {
+      const { all, states, announced } = await threeTabs();
+      await all[0]!.session.start();
+      await settled();
+      expect(states()).toEqual(["open", "open", "open"]);
+      expect(announced()).toEqual([1, 0, 0]);
+    });
+
+    it("read the account again where one is already open", async () => {
+      const { server, all, announced } = await threeTabs();
+      await all[0]!.session.start();
+      await settled();
+      server.signIn({ ...ADA, roles: ["admin"] });
+      await all[1]!.session.start();
+      await settled();
+      expect(all.map(({ session }) => session.getSnapshot().account?.roles)).toEqual([["admin"], ["admin"], ["admin"]]);
+      expect(announced()).toEqual([1, 1, 0]);
+    });
+
+    it.each(["signed_out", "expired"] as const)("end together when one ends as %s", async (reason) => {
+      const { server, all, states, announced } = await threeTabs();
+      await all[0]!.session.start();
+      await settled();
+      if (reason === "signed_out") await all[2]!.session.signOut();
+      else {
+        server.expire();
+        await all[2]!.session.renew(all[2]!.session.epoch);
+      }
+      await settled();
+      expect(states()).toEqual(["ended", "ended", "ended"]);
+      expect(all.map(({ session }) => session.getSnapshot().endReason)).toEqual([reason, reason, reason]);
+      expect(announced()).toEqual([1, 0, 1]);
+      expect(server.signOuts).toBe(reason === "signed_out" ? 1 : 0);
+      expect(server.renewals).toBe(reason === "expired" ? 1 : 0);
+      expect(server.forgets).toBe(reason === "expired" ? 3 : 2);
+    });
+  });
+});

@@ -1,0 +1,260 @@
+import { ApiError, type SessionAccount, type SessionGuard } from "../core/index.js";
+import { BoundedGateway } from "./bounded-gateway.js";
+import { GatewayCall } from "./gateway-call.js";
+import { LatestIntention } from "./latest-intention.js";
+import type { RenewalOutcome, SessionGateway } from "./session-gateway.js";
+import { SnapshotStore, type EndReason, type SessionSnapshot, type SignOutState } from "./session-snapshot.js";
+import { SoloTab, type AnnouncedEndReason, type SessionChange, type SessionTabs } from "./session-tabs.js";
+
+export interface SessionOptions {
+  readonly gateway: SessionGateway;
+  /** The other tabs of the product; without them this one goes on alone. */
+  readonly tabs?: SessionTabs;
+  /** The longest to wait for the server, the wait for other tabs included: 30 s unless given. */
+  readonly timeLimitMs?: number;
+}
+
+export const DEFAULT_SESSION_TIME_LIMIT_MS = 30_000;
+
+/**
+ * Looks after a session once signed in: renews it once for everyone, ends it, and keeps the tabs in step. Hand it
+ * to `LoomClient` as its `session`. `subscribe` and `getSnapshot` are bound, for `useSyncExternalStore`.
+ *
+ * - Ending aborts `signal`, so what belongs to the session is cancelled and its late answers are dropped. The next
+ *   session has another signal and a higher `epoch`.
+ * - Of overlapping `start`, `refreshAccount` and `signOut`, the last one asked decides; a late answer is dropped.
+ * - It never persists anything, and only tells the other tabs that a session started or ended.
+ */
+export class Session implements SessionGuard {
+  private readonly server: BoundedGateway;
+  private readonly tabs: SessionTabs;
+  private readonly store = new SnapshotStore();
+  private controller = new AbortController();
+  private currentEpoch = 0;
+  /** Every start, reading, sign-out and end overtakes what was under way. */
+  private readonly latest = new LatestIntention();
+  /** Whether this page ever had a session open: only then can one have expired. */
+  private hasBeenOpen = false;
+  /** Whether a `start` is still to tell the other tabs that the session began. */
+  private isStartUnannounced = false;
+  private renewal: Promise<boolean> | null = null;
+  private signingOut: Promise<void> | null = null;
+
+  constructor({ gateway, tabs = new SoloTab(), timeLimitMs = DEFAULT_SESSION_TIME_LIMIT_MS }: SessionOptions) {
+    this.server = new BoundedGateway(gateway, tabs, timeLimitMs);
+    this.tabs = tabs;
+    this.subscribe = this.subscribe.bind(this);
+    this.getSnapshot = this.getSnapshot.bind(this);
+    tabs.onChange((change) => this.follow(change));
+  }
+
+  get signal(): AbortSignal {
+    return this.controller.signal;
+  }
+
+  get epoch(): number {
+    return this.currentEpoch;
+  }
+
+  /**
+   * @param listener - Called after every change of the snapshot.
+   * @returns The function that stops the calls.
+   */
+  subscribe(listener: () => void): () => void {
+    return this.store.subscribe(listener);
+  }
+
+  /** The session as it is now; the same object while nothing changes. */
+  getSnapshot(): SessionSnapshot {
+    return this.store.snapshot;
+  }
+
+  /**
+   * Reads who is signed in: call it when the page loads and after signing in. A sign-out still being asked of the
+   * server is waited for first.
+   *
+   * @throws ApiError when it could not be known; the session stays as it was, so it can be tried again.
+   */
+  start(): Promise<void> {
+    this.isStartUnannounced = true;
+    return this.load();
+  }
+
+  /**
+   * Reads the account again, for its name and roles. Does nothing unless a session is open. Another account id is
+   * another person: the session ends and a new one opens.
+   *
+   * @throws ApiError when it could not be known.
+   */
+  async refreshAccount(): Promise<void> {
+    if (this.store.snapshot.account) await this.load();
+  }
+
+  renew(refusedEpoch: number): Promise<boolean> {
+    if (this.store.snapshot.state === "ended") return Promise.resolve(false);
+    if (refusedEpoch < this.currentEpoch) return Promise.resolve(true);
+    if (this.renewal) return this.renewal;
+    const renewal = this.askToRenew(this.controller);
+    this.renewal = renewal;
+    this.store.publish({ state: "renewing" });
+    return renewal;
+  }
+
+  reportRenewedRefusal(refusedEpoch: number): void {
+    if (this.store.snapshot.state !== "ended" && refusedEpoch === this.currentEpoch) this.expire();
+  }
+
+  /**
+   * Ends the session here and in the other tabs at once, then asks the server. It never rejects: `signOutState` in
+   * the snapshot becomes `confirmed` or `unconfirmed`, and calling again while unconfirmed asks the server again.
+   */
+  signOut(): Promise<void> {
+    this.latest.supersede();
+    if (this.signingOut) return this.signingOut;
+    const { state, endReason, signOutState } = this.store.snapshot;
+    if (state === "ended" && signOutState === "confirmed") return Promise.resolve();
+    const isNews = state !== "ended" || endReason !== "signed_out";
+    this.close("signed_out", "pending");
+    if (isNews) this.announceEnd("signed_out");
+    this.signingOut = this.confirmSignOut();
+    const signingOut = this.signingOut;
+    this.store.announce();
+    return signingOut;
+  }
+
+  private load(): Promise<void> {
+    return this.latest.read((overtaken) => this.read(overtaken));
+  }
+
+  /** Applies who is signed in, unless overtaken: then the newer reading, if it is one, answers. */
+  private async read(overtaken: AbortSignal): Promise<void> {
+    await this.signingOut;
+    let account: SessionAccount | null = null;
+    try {
+      if (!overtaken.aborted) account = await this.server.loadAccount(overtaken);
+      // While open, a stale credential may be all that is wrong: renewing settles it.
+      if (!account && this.store.snapshot.account && !overtaken.aborted) {
+        if (await this.renew(this.currentEpoch)) account = await this.server.loadAccount(overtaken);
+      }
+    } catch (error) {
+      if (overtaken.aborted) return this.latest.answer;
+      this.isStartUnannounced = false;
+      throw GatewayCall.failureOf(error);
+    }
+    if (overtaken.aborted) return this.latest.answer;
+    this.apply(account);
+  }
+
+  private apply(account: SessionAccount | null): void {
+    // Taken first: ending the session of another person forgets what was owed.
+    const announces = this.isStartUnannounced;
+    this.isStartUnannounced = false;
+    if (!account) {
+      if (this.store.snapshot.state !== "ended") this.expire();
+    } else if (this.open(account) && announces) {
+      this.tabs.announce({ kind: "started" });
+    }
+  }
+
+  /** @returns Whether the account is now the one open: a listener told of the previous one ending may step in. */
+  private open(account: SessionAccount): boolean {
+    const held = this.store.snapshot.account;
+    if (held && held.id !== account.id) {
+      const { signal } = this.latest;
+      this.close("expired");
+      this.store.announce();
+      if (signal.aborted) return false;
+    }
+    if (!this.store.snapshot.account) {
+      if (this.controller.signal.aborted) this.controller = new AbortController();
+      this.currentEpoch++;
+    }
+    this.hasBeenOpen = true;
+    const state = this.renewal ? "renewing" : "open";
+    this.store.publish({ state, account, endReason: "none", signOutState: "none" });
+    return true;
+  }
+
+  private async askToRenew(session: AbortController): Promise<boolean> {
+    let outcome: RenewalOutcome;
+    try {
+      outcome = await this.server.renew(session.signal, () => this.store.snapshot.account?.id ?? null);
+    } catch (error) {
+      // Signing out wins over a renewal in flight.
+      if (session.signal.aborted) return false;
+      this.settleRenewal();
+      throw GatewayCall.failureOf(error) as ApiError;
+    }
+    if (session.signal.aborted) return false;
+    if (outcome === "ended") this.expire();
+    if (outcome === "replaced") this.replace();
+    if (outcome !== "renewed") return false;
+    this.currentEpoch++;
+    this.settleRenewal();
+    return true;
+  }
+
+  /**
+   * The credential is now another person's: this tab's session ends and theirs is read. The other tabs are told
+   * nothing, as theirs is legitimately open, and the gateway keeps what it needs to load it.
+   */
+  private replace(): void {
+    this.latest.supersede();
+    const { signal } = this.latest;
+    this.close("expired");
+    this.store.announce();
+    // A listener may have signed out on being told.
+    if (!signal.aborted) void this.load().catch(() => undefined);
+  }
+
+  private settleRenewal(): void {
+    this.renewal = null;
+    this.store.publish({ state: this.store.snapshot.account ? "open" : "checking" });
+  }
+
+  /** The server says the session is over. A page that never had one has nothing to tell the other tabs. */
+  private expire(): void {
+    this.latest.supersede();
+    this.server.forgetCredential();
+    const reason = this.hasBeenOpen ? "expired" : "none";
+    this.close(reason);
+    if (reason === "expired") this.announceEnd(reason);
+    this.store.announce();
+  }
+
+  /** Ends the session in use; the listeners are told by the caller, once the other tabs have been. */
+  private close(endReason: EndReason, signOutState: SignOutState = "none"): void {
+    this.renewal = null;
+    this.isStartUnannounced = false;
+    this.store.store({ state: "ended", account: null, endReason, signOutState });
+    this.controller.abort(ApiError.fromSessionEnd());
+  }
+
+  private announceEnd(reason: AnnouncedEndReason): void {
+    this.tabs.announce({ kind: "ended", reason });
+  }
+
+  private async confirmSignOut(): Promise<void> {
+    let outcome: SignOutState = "confirmed";
+    try {
+      await this.server.signOut();
+    } catch {
+      outcome = "unconfirmed";
+    }
+    this.signingOut = null;
+    if (this.store.snapshot.signOutState === "pending") this.store.publish({ signOutState: outcome });
+  }
+
+  /** What another tab says is followed, never announced back. */
+  private follow(change: SessionChange): void {
+    if (change.kind === "started") {
+      void this.load().catch(() => undefined);
+      return;
+    }
+    this.latest.supersede();
+    this.server.forgetCredential();
+    if (this.store.snapshot.state === "ended") return;
+    this.close(change.reason);
+    this.store.announce();
+  }
+}

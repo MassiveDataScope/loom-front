@@ -59,6 +59,12 @@ describe("layer boundaries (constitution IV)", () => {
     ["src/grid/x.ts", importOf("@tanstack/charts")],
     ["src/ui/x.ts", importOf("@tanstack/charts/canvas")],
     ["src/charts/engine/x.ts", importOf("../../arrow")],
+    ["src/session/x.ts", importOf("react")],
+    ["src/session/x.ts", importOf("openapi-fetch")],
+    ["src/session/x.ts", importOf("../http")],
+    ["src/session/x.ts", importOf("../live")],
+    ["src/react/x.ts", importOf("../session")],
+    ["src/http/x.ts", typeImportOf("../session")],
   ])("rejects a forbidden import in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).not.toEqual([]);
   });
@@ -85,6 +91,8 @@ describe("layer boundaries (constitution IV)", () => {
     ["src/charts/x.ts", typeImportOf("../core", "ApiError")],
     ["src/charts/engine/x.ts", importOf("@tanstack/charts/canvas")],
     ["src/charts/engine/x.ts", importOf("../point-reduction.js")],
+    ["src/session/x.ts", importOf("../core")],
+    ["src/react/x.ts", typeImportOf("../session")],
   ])("allows the declared dependency in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).toEqual([]);
   });
@@ -99,13 +107,14 @@ const LAYER_TABLE = {
   http: { values: ["core"], types: [] },
   data: { values: ["core"], types: [] },
   live: { values: ["core"], types: [] },
+  session: { values: ["core"], types: [] },
   arrow: { values: ["core", "data"], types: [] },
-  react: { values: ["core"], types: ["arrow"] },
+  react: { values: ["core"], types: ["arrow", "session"] },
   ui: { values: [], types: ["core"] },
   grid: { values: ["data", "ui"], types: ["core", "arrow"] },
   charts: { values: ["data", "ui", "grid"], types: ["core"] },
-  testing: { values: [], types: ["core", "arrow", "ui", "live"] },
-  "testing/vitest": { values: [], types: ["core", "data", "live", "arrow", "ui", "testing"] },
+  testing: { values: [], types: ["core", "arrow", "ui", "live", "session"] },
+  "testing/vitest": { values: [], types: ["core", "data", "live", "session", "arrow", "ui", "testing"] },
 } as const satisfies Record<string, { values: readonly string[]; types: readonly string[] }>;
 type Layer = keyof typeof LAYER_TABLE;
 const LAYER_NAMES = Object.keys(LAYER_TABLE) as Layer[];

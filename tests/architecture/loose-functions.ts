@@ -40,6 +40,18 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "registers a Vitest contract battery any TabularSource runs",
   },
   {
+    file: "src/testing/vitest/session-gateway.contract.ts",
+    name: "describeSessionGatewayContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any SessionGateway runs",
+  },
+  {
+    file: "src/testing/vitest/session-tabs.contract.ts",
+    name: "describeSessionTabsContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any SessionTabs runs",
+  },
+  {
     file: "src/testing/vitest/system-notifier.contract.ts",
     name: "describeSystemNotifierContract",
     motive: "framework",

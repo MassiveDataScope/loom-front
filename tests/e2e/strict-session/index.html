@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A session under a strict content security policy</title>
+  </head>
+  <body>
+    <main>
+      <h1>Strict session</h1>
+      <p>Session: <output id="session">checking</output></p>
+      <p>Requests: <output id="requests"></output></p>
+      <form id="sign-in">
+        <label>Password <input id="password" type="password" autocomplete="off" /></label>
+        <button>Sign in</button>
+        <output id="failure"></output>
+      </form>
+      <button id="load" type="button">Load ten</button>
+      <button id="order" type="button">Order</button>
+      <button id="sign-out" type="button">Sign out</button>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
