@@ -58,7 +58,7 @@ Each layer is a subpath export. Code that only speaks JSON installs neither Arro
 | `react`                    | `useQuerySession`                                                                                                                                                                                  | `react` ^19                                                             |
 | `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`                                                  | `react` ^19                                                             |
 | `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                        | `react` ^19, `@tanstack/react-virtual` ^3.14                            |
-| `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `Histogram` and `ScatterChart` over any `TabularSource` (see [Charts](#charts))                                                                              | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
+| `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `RangeChart`, `Histogram`, `ScatterChart`, `Heatmap` and `StateTimeline` over any `TabularSource`, and `Figure` (see [Charts](#charts))                      | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
 | `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                    | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport`                  |
 | `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                   | `vitest` ^4, `apache-arrow` ^18.1                                       |
 | `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                     | —                                                                       |
@@ -251,12 +251,15 @@ export function Latency() {
 
 This block is `tests/docs/readme-charts-example.tsx`, which its test runs.
 
-| Component                | Draws                                  | Columns                                      |
-| ------------------------ | -------------------------------------- | -------------------------------------------- |
-| `LineChart`, `AreaChart` | Values over numbers, dates or instants | `x`, `series`                                |
-| `BarChart`               | A group of bars per row, from zero     | `category`, `series`                         |
-| `Histogram`              | How the values of one column spread    | `value`, and `binCount` to fix the intervals |
-| `ScatterChart`           | A point per row, by two measures       | `x`, `y`, and `group` to tell them apart     |
+| Component                | Draws                                            | Columns                                                     |
+| ------------------------ | ------------------------------------------------ | ----------------------------------------------------------- |
+| `LineChart`, `AreaChart` | Values over numbers, dates or instants           | `x`, `series`                                               |
+| `BarChart`               | A group of bars per row, from zero               | `category`, `series`                                        |
+| `RangeChart`             | A typical value between its extremes             | `x`, `typical`, `min`, `max`                                |
+| `Heatmap`                | How much there is in each cell of two categories | `x`, `y`, `value`                                           |
+| `StateTimeline`          | What state each thing was in over time           | `lane`, `start`, `end`, `state`, and the `states` there are |
+| `Histogram`              | How the values of one column spread              | `value`, and `binCount` to fix the intervals                |
+| `ScatterChart`           | A point per row, by two measures                 | `x`, `y`, and `group` to tell them apart                    |
 
 - **What a person can do.** Point, touch or use the arrow keys to read exact values, Enter to select, and "Show table"
   to see the same rows as a grid. Series also differ by dash, texture or shape, never by colour alone.
@@ -265,9 +268,64 @@ This block is `tests/docs/readme-charts-example.tsx`, which its test runs.
 - **Nulls.** A null breaks a line and leaves out a bar or a point. A histogram says how many rows it could not count.
 - **Many rows.** A line or a scatter chart draws the points its pixels can show, extremes and gaps included. Bars are
   not reduced: aggregate before drawing thousands of them.
-- **Bars.** Every row is a bar group, in the order of the rows. A repeated category appears twice.
+- **Bars.** Every row is a bar group, in the order of the rows. A repeated category appears twice. `layout` is
+  `"grouped"`, `"stacked"` or `"percent"`, and `orientation="horizontal"` leaves room for long names.
+- **Rows that cannot be drawn.** A negative value in a stack, a minimum above its maximum, two rows for one cell or an
+  end before its start is said on screen, and `onProblem` gets its row and column, never the value.
 - **Texts and formats.** `labels` replaces any text, `formatNumber` and `formatTime` included. Time axes are in UTC.
 - **Content Security Policy.** Charts work under a strict one, with Trusted Types and no inline script.
+
+`Figure` shows one value with its name, its change and a small line of how it got there. The value and the change come
+already formatted, and `tone` says whether the change is good or bad news: without it, it is not judged.
+
+A `StateTimeline` ships no states: the product describes its own. It keeps no clock either, so a span with no end is
+drawn up to the `now` it is given.
+
+<!-- readme-timeline-example:start -->
+
+```tsx
+import { StateTimeline, type ChartState } from "@massivedatascope/loom-front/charts";
+import { JsonTable } from "@massivedatascope/loom-front/data";
+
+const jobs = new JsonTable({
+  columns: [
+    { name: "job", type: "utf8" },
+    { name: "started_at", type: "timestamp" },
+    { name: "ended_at", type: "timestamp" },
+    { name: "status", type: "utf8" },
+  ],
+});
+jobs.open();
+jobs.append([
+  { job: "extract", started_at: "2026-07-01T10:00:00Z", ended_at: "2026-07-01T10:20:00Z", status: "ok" },
+  { job: "extract", started_at: "2026-07-01T10:30:00Z", ended_at: null, status: "running" },
+]);
+jobs.close("complete");
+
+const STATES: readonly ChartState[] = [
+  { value: "ok", label: "Succeeded", tone: "success", texture: "solid" },
+  { value: "running", label: "Running", tone: "info", texture: "dots" },
+];
+
+export function Jobs({ now }: { readonly now: Date }) {
+  return (
+    <StateTimeline
+      source={jobs}
+      label="Jobs this morning"
+      lane="job"
+      start="started_at"
+      end="ended_at"
+      state="status"
+      states={STATES}
+      now={now}
+    />
+  );
+}
+```
+
+<!-- readme-timeline-example:end -->
+
+This block is `tests/docs/readme-timeline-example.tsx`, which its test runs.
 
 ## Live data
 
@@ -368,16 +426,16 @@ The token names (`--nt-color-*`, `--nt-space-*`…) are the contract; class name
 version. The defaults are pure greys and system fonts, with ink for the main action and one warm brand colour that only
 says where you are: the active tab, row and cell, the focus and the progress.
 
-| To change                                                | Set                                                                      |
-| -------------------------------------------------------- | ------------------------------------------------------------------------ |
-| The brand: active tab, row and cell, focus and progress  | `--nt-color-brand`                                                       |
-| The focus ring alone                                     | `--nt-color-focus`                                                       |
-| Main button and links                                    | `--nt-color-accent`, `--nt-color-accent-hover`, `--nt-color-on-accent`   |
-| Grounds: the page, its panels, their bands               | `--nt-color-canvas`, `--nt-color-bg`, `--nt-color-surface*`              |
-| Informative notices                                      | `--nt-color-info`, `--nt-color-info-surface`                             |
-| Faces: interface, data and titles                        | `--nt-font-family`, `--nt-font-family-mono`, `--nt-font-family-heading`  |
-| Corners and sizes                                        | `--nt-radius-*`, `--nt-size-*`, `--nt-font-size-*`                       |
-| Charts: the eight series colours, the lines and the grid | `--nt-color-series-1` to `-8`, `--nt-color-series-other`, `--nt-chart-*` |
+| To change                                                | Set                                                                                                                           |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| The brand: active tab, row and cell, focus and progress  | `--nt-color-brand`                                                                                                            |
+| The focus ring alone                                     | `--nt-color-focus`                                                                                                            |
+| Main button and links                                    | `--nt-color-accent`, `--nt-color-accent-hover`, `--nt-color-on-accent`                                                        |
+| Grounds: the page, its panels, their bands               | `--nt-color-canvas`, `--nt-color-bg`, `--nt-color-surface*`                                                                   |
+| Informative notices                                      | `--nt-color-info`, `--nt-color-info-surface`                                                                                  |
+| Faces: interface, data and titles                        | `--nt-font-family`, `--nt-font-family-mono`, `--nt-font-family-heading`                                                       |
+| Corners and sizes                                        | `--nt-radius-*`, `--nt-size-*`, `--nt-font-size-*`                                                                            |
+| Charts: the eight series colours, the lines and the grid | `--nt-color-series-1` to `-8`, `--nt-color-series-other`, `--nt-color-heat-1` to `-5`, `--nt-color-heat-none`, `--nt-chart-*` |
 
 Give each colour for both themes, with `light-dark()`. The library's tests cover the contrast of its own values; a
 product checks its own. `playground/brands/massivedata.css` is a whole theme, and `invented.css` changes one value.
