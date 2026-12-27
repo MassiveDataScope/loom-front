@@ -1,0 +1,59 @@
+.warning {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nt-space-3);
+  inline-size: min(26rem, 92vw);
+  min-block-size: 0;
+  padding: var(--nt-space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  outline: none; /* holds the focus only after a press on its text: there is nothing to operate here */
+}
+
+.title,
+.text,
+.time {
+  margin: 0;
+}
+
+.title {
+  font-family: var(--nt-font-family-heading);
+  font-size: var(--nt-font-size-lg);
+  font-weight: var(--nt-font-weight-strong);
+  line-height: var(--nt-font-line-height-tight);
+  text-wrap: balance;
+}
+
+.text {
+  color: var(--nt-color-text-muted);
+}
+
+.time {
+  padding: var(--nt-space-2-5) var(--nt-space-3);
+  border: var(--nt-border-width) solid transparent; /* drawn only by forced colours, which drop the ground */
+  border-radius: var(--nt-radius-sm);
+  background: var(--nt-color-surface-sunken);
+  font-weight: var(--nt-font-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.time:not([data-stage="early"]) {
+  background: var(--nt-color-warning-surface);
+  color: var(--nt-color-warning);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--nt-space-2);
+  margin-block-start: var(--nt-space-1);
+}
+
+@media (width < 30rem) {
+  .actions > * {
+    flex: 1 1 auto;
+  }
+}

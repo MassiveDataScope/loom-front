@@ -61,3 +61,19 @@
   background: var(--nt-color-surface-sunken);
   color: var(--nt-color-text-subtle);
 }
+
+/* Busy rather than disabled: it looks the same and keeps the focus. Its owner ignores the press. */
+.button[data-variant][aria-disabled="true"],
+.button[data-variant][aria-disabled="true"]:hover:not(:disabled) {
+  cursor: progress;
+  border-color: var(--nt-color-border);
+  background: var(--nt-color-surface-sunken);
+  color: var(--nt-color-text-subtle);
+}
+
+@media (forced-colors: active) {
+  .button[data-variant][aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

@@ -1,0 +1,78 @@
+/* No frame of its own: it sits in a panel or on the page. */
+.denied {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nt-space-3);
+  max-inline-size: 34rem;
+  margin-inline: auto;
+  padding: var(--nt-space-4);
+  color: var(--nt-color-text);
+  overflow-wrap: anywhere;
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--nt-size-control);
+  block-size: var(--nt-size-control);
+  border: var(--nt-border-width) solid var(--nt-color-border);
+  border-radius: var(--nt-radius-full);
+  color: var(--nt-color-text-muted);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nt-space-2);
+  min-inline-size: 0;
+  padding-block-start: var(--nt-space-1); /* the title's middle meets the mark's */
+}
+
+.title {
+  margin: 0;
+  font-family: var(--nt-font-family-heading);
+  font-size: var(--nt-font-size-lg);
+  font-weight: var(--nt-font-weight-strong);
+  line-height: var(--nt-font-line-height-tight);
+  text-wrap: balance;
+}
+
+.text,
+.explanations,
+.reference {
+  margin: 0;
+}
+
+.explanations {
+  padding-inline-start: var(--nt-space-4);
+}
+
+.back {
+  margin-block-start: var(--nt-space-2);
+}
+
+.reference {
+  margin-block-start: var(--nt-space-2);
+  color: var(--nt-color-text-muted);
+  font-size: var(--nt-font-size-sm);
+}
+
+.reference code {
+  font-family: var(--nt-font-family-mono);
+}
+
+@media (pointer: coarse) {
+  .mark {
+    inline-size: var(--nt-space-8);
+    block-size: var(--nt-space-8);
+  }
+
+  .body {
+    padding-block-start: var(--nt-space-1);
+  }
+}
