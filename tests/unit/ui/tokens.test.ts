@@ -41,6 +41,13 @@ describe("design tokens", () => {
     }
   };
 
+  it.each(THEMES)("dims the page behind a dialog, never lights it up (%s)", (theme) => {
+    const dialog = readFileSync(join(SRC, "ui", "Dialog.module.css"), "utf8");
+    expect(dialog).toMatch(/::backdrop\s*\{\s*background: color-mix\(in srgb, var\(--nt-color-scrim\) /);
+    const lightness = parseInt(colours.colour("--nt-color-scrim")[theme].slice(1, 3), 16);
+    expect(lightness).toBeLessThan(parseInt(colours.colour("--nt-color-canvas")[theme].slice(1, 3), 16));
+  });
+
   const TYPE_FAMILIES = ["integer", "decimal", "text", "temporal", "boolean", "nested"];
 
   it("keeps the accent readable as text (>= 4.5:1) on every surface it can sit on, so links need no second token", () => {

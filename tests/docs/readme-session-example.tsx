@@ -1,7 +1,8 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { SignInFailure } from "@massivedatascope/loom-front/core";
 import { CookieCsrfTokenSource, LoomClient } from "@massivedatascope/loom-front/http";
 import { EventChannel } from "@massivedatascope/loom-front/live";
+import { useSession } from "@massivedatascope/loom-front/react";
 import { CookieSessionGateway, Session, WebSessionTabs } from "@massivedatascope/loom-front/session";
 import { AccountMenu, Button, SignInError } from "@massivedatascope/loom-front/ui";
 import type { paths } from "./schema";
@@ -24,7 +25,7 @@ export const session = new Session({ gateway, tabs: new WebSessionTabs({ name: "
 export const client = new LoomClient<paths>({ baseUrl: "/api/v1", session, csrf: { source: gateway } });
 
 export function App() {
-  const { state, account, signOutState } = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const { state, account, signOutState } = useSession(session);
   const [failure, setFailure] = useState<SignInFailure | null>(null);
 
   useEffect(() => {

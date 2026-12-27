@@ -15,6 +15,32 @@ interface SessionPaths {
       };
     };
   };
+  "/auth/session/time": {
+    parameters: { query?: never; header?: never; path?: never; cookie?: never };
+    get: {
+      parameters: { query?: never; header?: never; path?: never; cookie?: never };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: Record<string, unknown>;
+          content: { "application/json": { idleSeconds: number; maxSeconds: number } };
+        };
+      };
+    };
+  };
+  "/auth/session/extend": {
+    parameters: { query?: never; header?: never; path?: never; cookie?: never };
+    post: {
+      parameters: { query?: never; header?: never; path?: never; cookie?: never };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: Record<string, unknown>;
+          content: { "application/json": { idleSeconds: number; maxSeconds: number } };
+        };
+      };
+    };
+  };
   "/auth/password": {
     parameters: { query?: never; header?: never; path?: never; cookie?: never };
     post: {

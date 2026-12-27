@@ -49,21 +49,21 @@ Requirements:
 
 Each layer is a subpath export. Code that only speaks JSON installs neither Arrow nor React.
 
-| Subpath                    | Provides                                                                                                                                                                                                            | Requires                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`, `SignInFailure`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices)) | nothing                                                                 |
-| `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                                        | `openapi-fetch` (installed as a dependency)                             |
-| `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                                     | `apache-arrow` ^18.1                                                    |
-| `data`                     | `TabularSource`, the one way the grid reads rows, `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow)), and `LiveTable`, for rows that keep arriving                     | nothing                                                                 |
-| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))                           | nothing                                                                 |
-| `session`                  | `Session`, `CookieSessionGateway`, `TokenSessionGateway`, `WebSessionTabs` and `ReturnPath` (see [Session](#session))                                                                                               | nothing                                                                 |
-| `react`                    | `useQuerySession`                                                                                                                                                                                                   | `react` ^19                                                             |
-| `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`; `SignInError`, `AccountMenu`, `AccessDenied`                     | `react` ^19                                                             |
-| `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                                         | `react` ^19, `@tanstack/react-virtual` ^3.14                            |
-| `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `RangeChart`, `Histogram`, `ScatterChart`, `Heatmap` and `StateTimeline` over any `TabularSource`, and `Figure` (see [Charts](#charts))                                       | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
-| `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                                     | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport`                  |
-| `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                                    | `vitest` ^4, `apache-arrow` ^18.1                                       |
-| `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                                      | —                                                                       |
+| Subpath                    | Provides                                                                                                                                                                                                                             | Requires                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`, `SignInFailure`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices))                  | nothing                                                                 |
+| `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                                                         | `openapi-fetch` (installed as a dependency)                             |
+| `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                                                      | `apache-arrow` ^18.1                                                    |
+| `data`                     | `TabularSource`, the one way the grid reads rows, `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow)), and `LiveTable`, for rows that keep arriving                                      | nothing                                                                 |
+| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))                                            | nothing                                                                 |
+| `session`                  | `Session`, `CookieSessionGateway`, `TokenSessionGateway`, `WebSessionTabs`, `ReturnPath`; `SessionExpiry`, the closing warning, with `WebPersonActivity` and the `SessionClock` and `PersonActivity` ports (see [Session](#session)) | nothing                                                                 |
+| `react`                    | `useQuerySession`, `useSession`, `useSessionExpiry`                                                                                                                                                                                  | `react` ^19                                                             |
+| `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`; `SignInError`, `AccountMenu`, `AccessDenied`, `SessionExpiryDialog`               | `react` ^19                                                             |
+| `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                                                          | `react` ^19, `@tanstack/react-virtual` ^3.14                            |
+| `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `RangeChart`, `Histogram`, `ScatterChart`, `Heatmap` and `StateTimeline` over any `TabularSource`, and `Figure` (see [Charts](#charts))                                                        | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
+| `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                                                      | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport`                  |
+| `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                                                     | `vitest` ^4, `apache-arrow` ^18.1                                       |
+| `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                                                       | —                                                                       |
 
 The library ships no product vocabulary. `Icon` draws the SVG path it receives in `path`; each product keeps its
 own icons and components.
@@ -431,10 +431,11 @@ With a cookie:
 <!-- readme-session-example:start -->
 
 ```tsx
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { SignInFailure } from "@massivedatascope/loom-front/core";
 import { CookieCsrfTokenSource, LoomClient } from "@massivedatascope/loom-front/http";
 import { EventChannel } from "@massivedatascope/loom-front/live";
+import { useSession } from "@massivedatascope/loom-front/react";
 import { CookieSessionGateway, Session, WebSessionTabs } from "@massivedatascope/loom-front/session";
 import { AccountMenu, Button, SignInError } from "@massivedatascope/loom-front/ui";
 import type { paths } from "./schema";
@@ -457,7 +458,7 @@ export const session = new Session({ gateway, tabs: new WebSessionTabs({ name: "
 export const client = new LoomClient<paths>({ baseUrl: "/api/v1", session, csrf: { source: gateway } });
 
 export function App() {
-  const { state, account, signOutState } = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const { state, account, signOutState } = useSession(session);
   const [failure, setFailure] = useState<SignInFailure | null>(null);
 
   useEffect(() => {
@@ -563,7 +564,7 @@ How the pieces connect:
   and signing out use a client without `session`.
 - **`EventChannel`**, with `signal: session.signal` and one channel per session. When the signal aborts, the channel
   fails for good.
-- **Screens**: `useSyncExternalStore(session.subscribe, session.getSnapshot)`. `ui` has `SignInError`, `AccountMenu`
+- **Screens**: `useSession(session)`. `ui` has `SignInError`, `AccountMenu`
   and, for a 403, `AccessDenied`.
 - **Coming back to a page**: `ReturnPath.from(url)` accepts only addresses of your own origin.
 - **Signing out**: `signOut()` never rejects and closes the screen at once. If your server answers with the
@@ -593,7 +594,93 @@ the account exists.
 
 ### Expiry warning and activity
 
-<!-- To be written with SessionExpiry and its hooks. -->
+`SessionExpiry` keeps a session that is in use from closing for inactivity, and warns before one closes. The server's
+count of the time is the only truth: it never ends a session on the browser's word. With the `session` and `client`
+of the cookie example:
+
+<!-- readme-session-expiry-example:start -->
+
+```tsx
+import { ApiError } from "@massivedatascope/loom-front/core";
+import { useSessionExpiry } from "@massivedatascope/loom-front/react";
+import { SessionExpiry, WebPersonActivity } from "@massivedatascope/loom-front/session";
+import type { SessionClock, SessionTime } from "@massivedatascope/loom-front/session";
+import { SessionExpiryDialog } from "@massivedatascope/loom-front/ui";
+import { client, session } from "./readme-session-example";
+
+class ServerClock implements SessionClock {
+  loadTime(signal: AbortSignal): Promise<SessionTime | null> {
+    return ServerClock.timeOrNone(async () => (await client.api.GET("/auth/session/time", { signal })).data);
+  }
+
+  extend(signal: AbortSignal): Promise<SessionTime | null> {
+    return ServerClock.timeOrNone(async () => (await client.api.POST("/auth/session/extend", { signal })).data);
+  }
+
+  /** `null` when there is no session any more. Anything else that fails is thrown: it cannot be known. */
+  private static async timeOrNone(call: () => Promise<SessionTime | undefined>): Promise<SessionTime | null> {
+    try {
+      return (await call()) ?? null;
+    } catch (error) {
+      if (error instanceof ApiError && (error.isSessionRefusal || error.code === "session_ended")) return null;
+      throw error;
+    }
+  }
+}
+
+/** One per session object, built outside the render. */
+const expiry = new SessionExpiry({ session, clock: new ServerClock(), activity: new WebPersonActivity() });
+
+/** Keep it mounted; it shows nothing until the warning is due. */
+export function ClosingWarning() {
+  const { isWarning, secondsLeft, canExtend, isExtending } = useSessionExpiry(expiry);
+  return (
+    <SessionExpiryDialog
+      isOpen={isWarning}
+      secondsLeft={secondsLeft}
+      canExtend={canExtend}
+      isExtending={isExtending}
+      onStay={() => expiry.extend()}
+      onDismiss={() => expiry.dismiss()}
+      onSignOut={() => void session.signOut()}
+    />
+  );
+}
+```
+
+<!-- readme-session-expiry-example:end -->
+
+The server needs two calls. Both answer `{ idleSeconds, maxSeconds }`, the seconds left before closing for inactivity
+and before the maximum length, and 401 when there is no session:
+
+- one that reads the time and extends nothing;
+- one that says the person is there: the idle time starts over and the maximum does not move. It changes state, so
+  with a cookie it requires the CSRF value.
+
+**What counts as activity**: keys, pointer, wheel and touch, made by the person. Not scrolling, which a live table
+does by itself, and not an automatic refresh. All that is known is that there was some: not which key or where.
+
+**How often it asks**, with the defaults (warn 5 minutes before, extend at most every 5 minutes):
+
+- one reading when the session opens;
+- while the person works, at most one extension every 5 minutes;
+- one reading before warning, as another tab may have extended it, one in the last minute and one at zero;
+- on coming back to the page, one reading if the server has not confirmed the session for 5 minutes.
+
+It never asks on a period, nor while the page is hidden.
+
+When the maximum length is what runs out, `canExtend` is `false` and the dialog asks to save and sign in again.
+
+Known limits:
+
+- Ordinary requests do not count as confirming the session: only the two calls above and a renewal do.
+- A second visible window may go on warning after another one extended, until it gets the focus or reaches the last
+  minute.
+- Closing the page before an interval ends loses its last activity, and a failed extension is not sent again.
+- A screen reader reading in browse mode may send the page no events, so its user can be warned while reading.
+- With an idle time no longer than the warning, the warning shows almost at once.
+- Build it outside the render and call `dispose()` when its session object goes away: built in an effect or in state,
+  StrictMode disposes or duplicates it.
 
 ## Styles, theme and branding
 
@@ -614,7 +701,7 @@ says where you are: the active tab, row and cell, the focus and the progress.
 | The brand: active tab, row and cell, focus and progress  | `--nt-color-brand`                                                                                                            |
 | The focus ring alone                                     | `--nt-color-focus`                                                                                                            |
 | Main button and links                                    | `--nt-color-accent`, `--nt-color-accent-hover`, `--nt-color-on-accent`                                                        |
-| Grounds: the page, its panels, their bands               | `--nt-color-canvas`, `--nt-color-bg`, `--nt-color-surface*`                                                                   |
+| Grounds: the page, its panels, their bands               | `--nt-color-canvas`, `--nt-color-bg`, `--nt-color-surface*`, `--nt-color-scrim` behind dialogs                                |
 | Informative notices                                      | `--nt-color-info`, `--nt-color-info-surface`                                                                                  |
 | Faces: interface, data and titles                        | `--nt-font-family`, `--nt-font-family-mono`, `--nt-font-family-heading`                                                       |
 | Corners and sizes                                        | `--nt-radius-*`, `--nt-size-*`, `--nt-font-size-*`                                                                            |
@@ -831,6 +918,8 @@ for your adapter. The in-memory doubles live in `@massivedatascope/loom-front/te
 | `ArrowQueryTransport`       | `describeArrowQueryTransportContract(name, (scenario) => transport)` | `ScriptedArrowQueryTransport` |
 | `SessionGateway`            | `describeSessionGatewayContract(name, (scenario) => harness)`        | `MemorySessionGateway`        |
 | `SessionTabs`               | `describeSessionTabsContract(name, () => harness)`                   | `MemorySessionTabs`           |
+| `SessionClock`              | `describeSessionClockContract(name, () => harness)`                  | `MemorySessionClock`          |
+| `PersonActivity`            | `describePersonActivityContract(name, () => harness)`                | `MemoryPersonActivity`        |
 
 A custom `PreferenceStore` over `sessionStorage`, checked by its contract suite:
 
