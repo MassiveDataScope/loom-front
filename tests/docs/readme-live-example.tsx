@@ -40,7 +40,7 @@ export function Readings() {
         Connection: {state}
         {mayHaveGap ? " (some readings may be missing)" : null}
       </p>
-      <ResultsGrid buffer={readings} status={{ kind: "running" }} />
+      <ResultsGrid buffer={readings} status={{ kind: "complete" }} isFollowing />
     </>
   );
 }

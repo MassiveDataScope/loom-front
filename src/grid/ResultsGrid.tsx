@@ -43,6 +43,11 @@ export interface ResultsGridProps {
   readonly labels?: Partial<GridLabels>;
   /** Draws its own frame (the default); false inside a container that already draws one. */
   readonly isFramed?: boolean;
+  /**
+   * Keeps the newest rows in view as they arrive, for a source that keeps growing. It lets go while a person has
+   * scrolled back or is on a row in view, and takes up again at the end. Off by default.
+   */
+  readonly isFollowing?: boolean;
 }
 
 const HEADER_ROW = -1;
@@ -53,6 +58,8 @@ const GUTTER_WIDTH = 68;
 /** Column 0 is frozen right after the gutter: always keep it mounted regardless of horizontal scroll. */
 const FROZEN_COLUMN = 0;
 const DEFAULT_COLUMN_WIDTH = 160;
+/** Room for a whole instant, to the millisecond. */
+const TEMPORAL_COLUMN_WIDTH = 224;
 const MIN_COLUMN_WIDTH = 64;
 const RESIZE_STEP = 16;
 
@@ -90,6 +97,7 @@ export function ResultsGrid({
   onCopyCell,
   labels: labelOverrides,
   isFramed = true,
+  isFollowing = false,
 }: ResultsGridProps) {
   const labels = { ...DEFAULT_GRID_LABELS, ...labelOverrides };
   const snapshot = useSyncExternalStore(buffer.subscribe, buffer.getSnapshot, buffer.getSnapshot);
@@ -124,7 +132,9 @@ export function ResultsGrid({
   // A new result may be smaller than the old one: the focus actually used is always inside it,
   // otherwise no cell would be a tab stop and the grid would be unreachable by keyboard.
   const focused = clampToResult(toHeld(focus));
-  const widthOf = (column: number) => widths[column] ?? DEFAULT_COLUMN_WIDTH;
+  const initialWidthOf = (column: number) =>
+    shownColumns[column]?.type.family === "temporal" ? TEMPORAL_COLUMN_WIDTH : DEFAULT_COLUMN_WIDTH;
+  const widthOf = (column: number) => widths[column] ?? initialWidthOf(column);
   const withWidth = (current: Record<number, number>, column: number, width: number) => ({
     ...current,
     [column]: Math.max(MIN_COLUMN_WIDTH, width),
@@ -167,7 +177,7 @@ export function ResultsGrid({
     rangeExtractor: keepMounted(() => [focusRef.current.column, FROZEN_COLUMN], columnCount),
   });
 
-  useLayoutEffect(() => columns.measure(), [columns, widths]);
+  useLayoutEffect(() => columns.measure(), [columns, widths, shownColumns]);
 
   useLayoutEffect(() => {
     if (focusRequest === 0) return;
@@ -196,7 +206,7 @@ export function ResultsGrid({
   }
 
   function resize(column: number, delta: number): void {
-    setWidths((current) => withWidth(current, column, (current[column] ?? DEFAULT_COLUMN_WIDTH) + delta));
+    setWidths((current) => withWidth(current, column, (current[column] ?? initialWidthOf(column)) + delta));
   }
 
   function copy(text: string): void {
@@ -401,6 +411,8 @@ export function ResultsGrid({
       ) : null}
       <PlaceKeeper
         firstRow={firstRow}
+        rowCount={rowCount}
+        isFollowing={isFollowing}
         result={fields}
         scrollRef={scrollRef}
         rowHeight={ROW_HEIGHT}

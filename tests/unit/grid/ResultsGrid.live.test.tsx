@@ -30,11 +30,23 @@ class LiveGrid {
   });
   readonly handle = createRef<ResultsGridHandle>();
 
-  constructor(rows = MAX_ROWS) {
+  constructor(rows = MAX_ROWS, isFollowing = false) {
     this.table.open();
     this.table.append(this.rows(rows));
     this.fire();
-    render(<ResultsGrid ref={this.handle} buffer={this.table} status={{ kind: "running" }} />);
+    render(
+      <ResultsGrid ref={this.handle} buffer={this.table} status={{ kind: "running" }} isFollowing={isFollowing} />,
+    );
+    // jsdom has no layout: the content is as tall as its rows, which the grid writes on its canvas.
+    Object.defineProperty(this.grid, "scrollHeight", {
+      configurable: true,
+      get: () => Number.parseFloat((this.grid.firstElementChild as HTMLElement).style.blockSize),
+    });
+  }
+
+  /** The offset that shows the newest row. */
+  get end(): number {
+    return this.grid.scrollHeight - this.grid.clientHeight;
   }
 
   get grid(): HTMLElement {
@@ -229,5 +241,83 @@ describe("ResultsGrid over a live table that drops its oldest rows", () => {
     expect(live.tabStop().getAttribute("data-row")).toBe("0");
     expect(live.margins()[0]).toBe("1");
     expect(live.grid.scrollTop).toBe(10 * ROW_HEIGHT);
+  });
+});
+
+describe("ResultsGrid that follows the newest rows", () => {
+  it.each([
+    { state: "still filling", rows: 50 },
+    { state: "dropping its oldest rows", rows: MAX_ROWS },
+  ])("stays at the end while the table is $state", ({ rows }) => {
+    const live = new LiveGrid(rows, true);
+    live.scrollTo(live.end);
+
+    live.append(20);
+
+    expect(live.grid.scrollTop).toBe(live.end);
+    expect(live.cell(`tag-${rows + 19}`)).toBeTruthy();
+  });
+
+  it("follows from the first rows, before they fill the grid", () => {
+    const live = new LiveGrid(2, true);
+    live.scrollTo(0);
+
+    live.append(40);
+
+    expect(live.grid.scrollTop).toBe(live.end);
+  });
+
+  it("leaves alone a person who scrolled back, by however little", () => {
+    const live = new LiveGrid(50, true);
+    const top = live.end - 5;
+    live.scrollTo(top);
+
+    live.append(20);
+
+    expect(live.grid.scrollTop).toBe(top);
+  });
+
+  it("does not take away the row a person is on, and follows again once they scroll past it to the end", () => {
+    const live = new LiveGrid(50, true);
+    live.scrollTo(live.end);
+    live.focus("tag-48");
+    const top = live.end;
+
+    live.append(20);
+    expect(live.grid.scrollTop).toBe(top);
+
+    live.scrollTo(live.end);
+    live.append(20);
+    expect(live.grid.scrollTop).toBe(live.end);
+  });
+
+  it("stays put unless it is asked to follow", () => {
+    const live = new LiveGrid(50);
+    const top = live.end;
+    live.scrollTo(top);
+
+    live.append(20);
+
+    expect(live.grid.scrollTop).toBe(top);
+  });
+});
+
+describe("the width a column starts with", () => {
+  it("gives a timestamp more room than the rest, and resizes it from there", () => {
+    const table = new LiveTable({
+      columns: [
+        { name: "id", type: "int64" },
+        { name: "at", type: "timestamp" },
+      ],
+    });
+    table.open();
+    render(<ResultsGrid buffer={table} status={{ kind: "running" }} />);
+    const [id, at] = screen.getAllByRole("columnheader") as [HTMLElement, HTMLElement];
+    expect(id.style.inlineSize).toBe("160px");
+    expect(at.style.inlineSize).toBe("224px");
+
+    fireEvent.focus(at);
+    fireEvent.keyDown(at, { key: "ArrowRight", shiftKey: true });
+    expect(screen.getAllByRole("columnheader")[1]?.style.inlineSize).toBe("240px");
   });
 });

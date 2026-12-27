@@ -34,6 +34,21 @@ test("fits a phone's width: only the grid scrolls sideways", async ({ page }) =>
   expect(content).toBeLessThanOrEqual(screen);
 });
 
+test("cuts no button off at the side of its panel, with the live table open", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Connect", exact: true }).tap();
+  await expect(page.getByRole("grid", { name: "Live readings" })).toBeVisible();
+  const cut = await page.getByRole("button").evaluateAll((buttons) =>
+    buttons
+      .filter((button) => {
+        const panel = button.closest("section");
+        return panel !== null && button.getBoundingClientRect().right > panel.getBoundingClientRect().right;
+      })
+      .map((button) => button.textContent),
+  );
+  expect(cut).toEqual([]);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`has no WCAG A/AA violations on a phone in the ${theme} theme, grid included`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);

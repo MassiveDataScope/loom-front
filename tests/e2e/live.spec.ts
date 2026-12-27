@@ -87,6 +87,22 @@ test("keeps the reader on the same row, at the same height, while old rows leave
   expect(await read.boundingBox()).toEqual(before);
 });
 
+test("starts the stream on its own, and shows the newest readings with their whole time", async ({ page }) => {
+  await page.goto("/");
+  const live = new LivePanel(page);
+  await live.press("Start a steady stream");
+  await expect(live.status).toContainText("open");
+  await live.sendInBackground("Send 100 readings");
+  await expect.poll(async () => Number(await live.grid.getAttribute("aria-rowcount"))).toBeGreaterThan(105);
+  await live.press("Stop the steady stream");
+
+  const newest = (await page.getByText(/^Last event: /).innerText()).replace("Last event: ", "");
+  await live.grid.scrollIntoViewIfNeeded();
+  await expect(live.cell(newest)).toBeInViewport();
+  const time = live.grid.getByRole("gridcell", { name: /^\d{4}-.*Z$/ }).last();
+  expect(await time.evaluate((cell) => cell.scrollWidth <= cell.clientWidth)).toBe(true);
+});
+
 test("repaints at most once a frame through a burst (FR-024)", async ({ page }) => {
   await page.goto("/");
   const live = new LivePanel(page);
@@ -106,6 +122,7 @@ test("repaints at most once a frame through a burst (FR-024)", async ({ page }) 
     requestAnimationFrame(tick);
   });
   await live.press("Start a steady stream");
+  await live.press("Send 100 readings");
   await expect.poll(async () => Number(await live.grid.getAttribute("aria-rowcount"))).toBeGreaterThan(100);
   await live.press("Stop the steady stream");
   const { frames, changes } = await page.evaluate(

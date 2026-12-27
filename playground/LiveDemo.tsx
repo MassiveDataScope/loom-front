@@ -3,14 +3,15 @@ import { LiveTable, type JsonRow } from "../src/data";
 import { ResultsGrid } from "../src/grid";
 import { EventChannel, type ChannelState } from "../src/live";
 import { MemoryEventStream } from "../src/testing";
-import { Button, Panel, StatusBar, type StatusTone } from "../src/ui";
+import { Button, EmptyState, Panel, StatusBar, type StatusTone } from "../src/ui";
 import styles from "./playground.module.css";
 
 const MAX_ROWS = 500;
 const BATCH = 100;
-/** 100 readings a second. */
-const STREAM = { everyMs: 50, readings: 5 } as const;
+/** Slow enough to read each row as it comes; "Send 100 readings" is the burst. */
+const STREAM_EVERY_MS = 200;
 const UNAUTHORIZED = 401;
+const GRID_LABELS = { gridName: "Live readings", emptyResult: "Waiting for the first reading" };
 const TONES: Readonly<Record<ChannelState, StatusTone>> = {
   idle: "neutral",
   connecting: "neutral",
@@ -58,38 +59,44 @@ export function LiveDemo() {
 
   useEffect(() => {
     if (!isStreaming) return;
-    const timer = setInterval(() => feed.send(STREAM.readings), STREAM.everyMs);
+    const timer = setInterval(() => feed.send(1), STREAM_EVERY_MS);
     return () => clearInterval(timer);
   }, [isStreaming]);
+
+  const toggleStream = () => {
+    if (!isStreaming) feed.channel.connect();
+    setIsStreaming(!isStreaming);
+  };
 
   return (
     <Panel title="Live data">
       <div className={styles.stack}>
         <div className={styles.row}>
-          <Button variant="primary" onClick={() => feed.channel.connect()}>
-            Connect
-          </Button>
-          <Button onClick={() => feed.channel.close()}>Disconnect</Button>
-          <Button onClick={() => feed.send(1)}>Send 1 reading</Button>
-          <Button onClick={() => feed.send(BATCH)}>Send {BATCH} readings</Button>
-          <Button onClick={() => setIsStreaming(!isStreaming)}>
+          <Button variant="primary" onClick={toggleStream}>
             {isStreaming ? "Stop the steady stream" : "Start a steady stream"}
           </Button>
+          <Button onClick={() => feed.channel.connect()}>Connect</Button>
+          <Button onClick={() => feed.channel.close()}>Disconnect</Button>
         </div>
+        <StatusBar label="Live connection" tone={TONES[state]} items={[{ label: "State", value: state }]} />
+        {/* Outside the live region: a screen reader must not hear every row. */}
+        <p className={styles.note}>Last event: {lastEventId ?? "none"}</p>
+        {state === "idle" ? (
+          <EmptyState title="No readings yet" description="Start a steady stream to see them arrive." />
+        ) : (
+          <div className={styles.smallGridHost}>
+            <ResultsGrid buffer={feed.table} status={{ kind: "complete" }} labels={GRID_LABELS} isFollowing />
+          </div>
+        )}
+        <p className={styles.note}>What the server does:</p>
         <div className={styles.row}>
+          <Button onClick={() => feed.send(1)}>Send 1 reading</Button>
+          <Button onClick={() => feed.send(BATCH)}>Send {BATCH} readings</Button>
           <Button onClick={() => feed.server.goOffline()}>Cut the network</Button>
           <Button onClick={() => feed.server.goOnline()}>Restore the network</Button>
           <Button onClick={() => feed.server.refuse(UNAUTHORIZED)}>Refuse the credential</Button>
           <Button onClick={() => feed.server.accept()}>Accept the credential</Button>
         </div>
-        <StatusBar label="Live connection" tone={TONES[state]} items={[{ label: "State", value: state }]} />
-        {/* Outside the live region: a screen reader must not hear every row. */}
-        <p>Last event: {lastEventId ?? "none"}</p>
-        {state === "idle" ? null : (
-          <div className={styles.smallGridHost}>
-            <ResultsGrid buffer={feed.table} status={{ kind: "running" }} labels={{ gridName: "Live readings" }} />
-          </div>
-        )}
       </div>
     </Panel>
   );
