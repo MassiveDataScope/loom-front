@@ -49,8 +49,8 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
   readonly #cookie: CsrfTokenSource | undefined;
   #reading: Reading | null = null;
   #csrfToken: string | null = null;
-  /** The value of a session the server has not confirmed ended: only a retry of `signOut` uses it. */
-  #unrevoked: string | null = null;
+  /** What `signOut` is ending until the server confirms it, for its retries; `undefined` when there is none. */
+  #unrevoked: string | null | undefined;
   /** Whose session was last opened here. */
   #openedId: string | null = null;
 
@@ -81,7 +81,7 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
   openCredential(accountId: string): void {
     if (this.#reading?.accountId !== accountId) return;
     this.#csrfToken = this.#reading.csrfToken;
-    this.#unrevoked = null;
+    this.#unrevoked = undefined;
     this.#openedId = accountId;
   }
 
@@ -103,26 +103,34 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
 
   async signOut(): Promise<void> {
     try {
-      const held = this.#csrfToken ?? this.#unrevoked;
+      const held = this.#heldValue();
       this.forgetCredential();
       this.#unrevoked = held;
       await this.#calls.signOut(await this.#endingValue(held));
-      this.#unrevoked = null;
+      this.#unrevoked = undefined;
     } catch (error) {
       throw GatewayCall.failureOf(error);
     }
   }
 
   /**
-   * The value to end the session with. The live cookie only where no session was ever opened here: after that it is
-   * sent only once a read has shown it to be the same person's.
+   * The value of the session being ended. The live cookie only on the first attempt where no session was ever
+   * opened here: by a retry it may be another person's.
+   */
+  #heldValue(): string | null {
+    if (this.#csrfToken !== null) return this.#csrfToken;
+    if (this.#unrevoked !== undefined) return this.#unrevoked;
+    return this.#openedId === null ? this.#liveValue() : null;
+  }
+
+  /**
+   * The value to end the session with: another than the one held is sent only once a read has shown it to be the
+   * same person's.
    *
    * @param held - The value of the session being ended.
    */
   async #endingValue(held: string | null): Promise<string | null> {
-    const live = this.#liveValue();
-    if (this.#openedId === null) return live;
-    if (live === held) return held;
+    if (this.#openedId === null || this.#liveValue() === held) return held;
     const account = await this.loadAccount(new AbortController().signal);
     return account && account.id === this.#openedId ? (this.#reading?.csrfToken ?? null) : held;
   }

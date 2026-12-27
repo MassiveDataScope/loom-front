@@ -277,6 +277,20 @@ describe("CookieSessionGateway", () => {
       expect(calls.signOut).toHaveBeenCalledExactlyOnceWith("csrf-ada");
     });
 
+    it.each(["csrf-ada", null])(
+      "retries with the value of the first attempt (%s) where no session was ever opened",
+      async (first) => {
+        const state = { cookie: first as string | null };
+        const signOut = vi.fn<CookieSessionCalls["signOut"]>().mockRejectedValueOnce(offline());
+        const calls = { loadAccount: async () => BOB, signOut };
+        const gateway = new CookieSessionGateway(calls, { loadCsrfToken: () => state.cookie });
+        await gateway.signOut().catch(() => undefined);
+        state.cookie = "csrf-bob";
+        await gateway.signOut();
+        expect(signOut.mock.calls).toEqual([[first], [first]]);
+      },
+    );
+
     it("sends its own value, never theirs, when the cookie is another person's", async () => {
       const { gateway, calls, signInAgain } = await opened();
       signInAgain(BOB);
