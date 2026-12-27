@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/MassiveDataScope/loom-front/compare/v0.2.0...v0.3.0) (2026-12-27)
+
+
+### Features
+
+* **charts:** add stacked bars, ranges, heatmap, state timeline and figures ([#27](https://github.com/MassiveDataScope/loom-front/issues/27)) ([603f5f6](https://github.com/MassiveDataScope/loom-front/commit/603f5f60b01a6e5365533eb6856c485be202a7fc))
+* **grid:** follow the newest rows and give instants room to be read ([#29](https://github.com/MassiveDataScope/loom-front/issues/29)) ([ce4fb7e](https://github.com/MassiveDataScope/loom-front/commit/ce4fb7ec5f47cf24cf709452e5cd199d5c3fca4b))
+
 ## [0.2.0](https://github.com/MassiveDataScope/loom-front/compare/v0.1.1...v0.2.0) (2026-12-27)
 
 
