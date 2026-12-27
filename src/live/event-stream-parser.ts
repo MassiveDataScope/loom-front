@@ -47,10 +47,15 @@ export class EventStreamParser {
 
   /** @throws RangeError when `maxEventBytes` is not a safe integer of 1 or more. */
   constructor({ maxEventBytes, lastEventId = null }: EventStreamParserOptions) {
+    this.maxEventBytes = EventStreamParser.checkedLimit(maxEventBytes);
+    this.committedId = lastEventId;
+  }
+
+  /** @throws RangeError when `maxEventBytes` is not a safe integer of 1 or more. */
+  static checkedLimit(maxEventBytes: number): number {
     if (!Number.isSafeInteger(maxEventBytes) || maxEventBytes < 1)
       throw new RangeError("maxEventBytes must be a safe integer of 1 or more");
-    this.maxEventBytes = maxEventBytes;
-    this.committedId = lastEventId;
+    return maxEventBytes;
   }
 
   /** The id to resume from: the one of the last block that ended with its blank line. */

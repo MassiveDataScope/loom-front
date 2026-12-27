@@ -101,10 +101,9 @@ export class EventChannel implements ServerEventSource {
     },
     random,
   }: EventChannelOptions) {
-    // A parser refuses a bad limit: better here than at the first connection.
-    new EventStreamParser({ maxEventBytes });
     this.open = open;
-    this.maxEventBytes = maxEventBytes;
+    // Each connection's parser checks it too: a bad limit is better refused here than at the first one.
+    this.maxEventBytes = EventStreamParser.checkedLimit(maxEventBytes);
     this.onProblem = onProblem;
     this.now = now;
     this.schedule = schedule;
