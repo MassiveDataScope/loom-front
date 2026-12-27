@@ -9,7 +9,8 @@ import {
   type Vector,
 } from "apache-arrow";
 
-function decimalWords(unscaled: bigint): Uint32Array {
+/** The four little-endian words of a decimal128, from its unscaled integer. */
+export function decimalWords(unscaled: bigint): Uint32Array {
   let rest = BigInt.asUintN(128, unscaled);
   const words = new Uint32Array(4);
   for (let index = 0; index < 4; index++) {

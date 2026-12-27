@@ -87,6 +87,18 @@ const SINK = {
   resetBeforeOpen: "never throws on a reset, even before any open",
   afterReset: "accepts batches again after a reset and a new open",
 } as const;
+const SOURCE = {
+  idle: "has no columns and no rows before its first result",
+  columns: "names its columns in order and says which may be null",
+  exact: "reads the exact text and the kind of every value",
+  position: "gives a position to numbers, dates and instants, and to nothing else",
+  nulls: "reads a null as a null, never as a zero or an empty text",
+  partial: "keeps the rows that arrived when the result is cut short",
+  reopens: "discards the previous rows when a new result opens",
+  isStable: "answers the same snapshot and the same columns until something changes",
+  listeners: "tells its listeners of every change until they leave, with its methods detached from it",
+  range: "refuses a row or a column out of range",
+} as const;
 const TRANSPORT = {
   schema: "resolves start with the result's schema",
   batches: "delivers every batch in order, then ends",
@@ -116,6 +128,16 @@ const BREAKAGES: readonly (readonly [string, number, readonly string[]])[] = [
   ["KeepsRetainedOnOpenSink", 6, [SINK.releasesOnOpen]],
   ["ThrowsOnResetBeforeOpenSink", 6, [SINK.resetBeforeOpen]],
   ["RetiresOnResetSink", 6, [SINK.afterReset]],
+  ["EagerColumnsSource", 10, [SOURCE.idle]],
+  ["AllNullableSource", 10, [SOURCE.columns]],
+  ["RoundingSource", 10, [SOURCE.exact]],
+  ["NullIsZeroSource", 10, [SOURCE.nulls]],
+  ["NotANumberSource", 10, [SOURCE.position]],
+  ["ForgetsPartialSource", 10, [SOURCE.partial]],
+  ["KeepsRowsOnOpenSource", 10, [SOURCE.reopens]],
+  ["NewSnapshotSource", 10, [SOURCE.isStable]],
+  ["ClingySource", 10, [SOURCE.listeners]],
+  ["LenientRangeSource", 10, [SOURCE.range]],
   ["WrongSchemaTransport", 9, [TRANSPORT.schema]],
   ["ReversedBatchesTransport", 9, [TRANSPORT.batches]],
   // A stream that never ends hangs every case that reads it to the end before asking for the status.

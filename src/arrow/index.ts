@@ -1,12 +1,5 @@
-export {
-  CELL_KINDS,
-  CellFormatter,
-  DEFAULT_MAX_CELL_LENGTH,
-  NULL_TEXT,
-  type CellFormatOptions,
-  type CellKind,
-  type CellValue,
-} from "./cell-formatter.js";
+export { CELL_KINDS, DEFAULT_MAX_CELL_LENGTH, NULL_TEXT, type CellKind, type CellValue } from "../data/cell-value.js";
+export { CellFormatter, type CellFormatOptions } from "./cell-formatter.js";
 export {
   COMPLETENESS,
   DEFAULT_BUDGET_BYTES,

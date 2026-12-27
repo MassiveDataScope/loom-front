@@ -40,6 +40,10 @@
       "types": "./dist/types/http/index.d.ts",
       "import": "./dist/http.js"
     },
+    "./data": {
+      "types": "./dist/types/data/index.d.ts",
+      "import": "./dist/data.js"
+    },
     "./arrow": {
       "types": "./dist/types/arrow/index.d.ts",
       "import": "./dist/arrow.js"

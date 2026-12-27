@@ -28,13 +28,17 @@ const packageOutside = (...allowed) =>
 const LAYERS = {
   core: { packages: [], layers: [] },
   http: { packages: ["openapi-fetch"], layers: ["core"] },
-  arrow: { packages: ["apache-arrow"], layers: ["core"] },
+  data: { packages: [], layers: ["core"] },
+  arrow: { packages: ["apache-arrow"], layers: ["core", "data"] },
   react: { packages: ["react"], typePackages: ["apache-arrow"], layers: ["core"], typeLayers: ["arrow"] },
   ui: { packages: ["react"], typeLayers: ["core"] },
-  grid: { packages: ["react", "@tanstack/react-virtual"], layers: ["ui"], typeLayers: ["core", "arrow"] },
+  grid: { packages: ["react", "@tanstack/react-virtual"], layers: ["data", "ui"], typeLayers: ["core", "arrow"] },
   // Loaded only by tests: doubles that run anywhere, and the batteries a consumer runs under Vitest.
   testing: { packages: ["apache-arrow"], typeLayers: ["core", "arrow", "ui"] },
-  "testing/vitest": { packages: ["vitest", "apache-arrow"], typeLayers: ["core", "arrow", "ui", "testing"] },
+  "testing/vitest": {
+    packages: ["vitest", "apache-arrow"],
+    typeLayers: ["core", "data", "arrow", "ui", "testing"],
+  },
 };
 
 /** The `no-restricted-imports` patterns that refuse everything `LAYERS[name]` does not allow. */
@@ -147,7 +151,7 @@ const SECURITY_RULES = [
 ];
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "node_modules", "playwright-report", "test-results"] },
+  { ignores: ["specs", "dist", "coverage", "node_modules", "playwright-report", "test-results"] },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },

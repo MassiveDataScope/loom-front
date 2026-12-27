@@ -1,4 +1,5 @@
-import type { Completeness, QueryExecution } from "../arrow/index.js";
+import type { QueryExecution } from "../arrow/index.js";
+import type { TabularSnapshot } from "../data/index.js";
 import type { GridLabels } from "./labels.js";
 
 export const GRID_STATUS_KINDS = [
@@ -31,8 +32,8 @@ export interface GridStatusInput {
 }
 
 /**
- * What the grid shows: the host's status, unless the buffer knows better. A buffer that ran out of budget shows
- * `over_budget`, and an incomplete buffer never shows as `complete`.
+ * What the grid shows: the host's status, unless the source knows better. A source that failed or ran out of budget
+ * shows it, and an incomplete source never shows as `complete`.
  */
 export class ShownStatus implements GridStatusInput {
   private constructor(
@@ -40,7 +41,9 @@ export class ShownStatus implements GridStatusInput {
     readonly message: string | undefined,
   ) {}
 
-  static from(host: GridStatusInput, completeness: Completeness): ShownStatus {
+  /** @param failure - What the source says went wrong; the host's own message goes before it. */
+  static from(host: GridStatusInput, completeness: TabularSnapshot["completeness"], failure?: string): ShownStatus {
+    if (completeness === "failed") return new ShownStatus("failed", host.message ?? failure);
     if (completeness === "over_budget") return new ShownStatus("over_budget", host.message);
     if (completeness === "incomplete" && host.kind === "complete") return new ShownStatus("incomplete", host.message);
     return new ShownStatus(host.kind, host.message);

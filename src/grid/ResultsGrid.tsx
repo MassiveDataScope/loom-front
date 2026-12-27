@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { ResultBuffer } from "../arrow/index.js";
+import type { TabularSource } from "../data/index.js";
 import { Column, ColumnType, EmptyState, TypeBadge } from "../ui/index.js";
 import { CellDetail } from "./CellDetail.js";
 import { GridStatus } from "./GridStatus.js";
@@ -32,7 +32,8 @@ export interface ResultsGridHandle {
 
 export interface ResultsGridProps {
   readonly ref?: Ref<ResultsGridHandle>;
-  readonly buffer: ResultBuffer;
+  /** The rows to show: a `ResultBuffer`, a `JsonTable` or any other source. */
+  readonly buffer: TabularSource;
   readonly status: GridStatusInput;
   /** Extra content for each header, typically a menu. The grid does not know what it does. */
   readonly renderHeaderMenu?: (column: GridColumn) => ReactNode;
@@ -75,7 +76,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Virtualized view over a `ResultBuffer`: only visible cells are formatted or
+ * Virtualized view over a `TabularSource`: only visible cells are formatted or
  * mounted. It never sorts or filters, because the rows may be a partial result
  * and any local order would pass for a global one.
  */
@@ -90,13 +91,12 @@ export function ResultsGrid({
 }: ResultsGridProps) {
   const labels = { ...DEFAULT_GRID_LABELS, ...labelOverrides };
   const snapshot = useSyncExternalStore(buffer.subscribe, buffer.getSnapshot, buffer.getSnapshot);
-  const status = ShownStatus.from(hostStatus, snapshot.completeness);
-  const schema = buffer.schema;
-  const fields = useMemo(() => schema?.fields ?? [], [schema]);
+  const status = ShownStatus.from(hostStatus, snapshot.completeness, snapshot.error?.message);
+  const fields = buffer.columns;
   const columnCount = fields.length;
   const rowCount = snapshot.rowCount;
-  const columnsOfSchema = useMemo(
-    () => fields.map((field) => new Column(field.name, ColumnType.parse(String(field.type)))),
+  const shownColumns = useMemo(
+    () => fields.map((field) => new Column(field.name, ColumnType.parse(field.type))),
     [fields],
   );
 
@@ -126,7 +126,7 @@ export function ResultsGrid({
   useLayoutEffect(() => {
     setFocus({ row: 0, column: 0 });
     setDetail(null);
-  }, [schema]);
+  }, [fields]);
 
   // TanStack Virtual cannot be memoized by the React Compiler, which this build does not use.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -274,9 +274,9 @@ export function ResultsGrid({
             <div aria-hidden="true" className={styles.gutter} style={{ inlineSize: GUTTER_WIDTH }} />
             {visibleColumns.map((item) => {
               const field = fields[item.index];
-              const column = columnsOfSchema[item.index];
+              const column = shownColumns[item.index];
               if (!field || !column) return null;
-              const type = `${column.type.text}${field.nullable ? "" : " · not null"}`;
+              const type = `${column.type.text}${field.isNullable ? "" : " · not null"}`;
               return (
                 <div
                   key={item.key}
@@ -330,7 +330,7 @@ export function ResultsGrid({
               </div>
               {visibleColumns.map((columnItem) => {
                 const cell = buffer.cell(rowItem.index, columnItem.index);
-                const column = columnsOfSchema[columnItem.index];
+                const column = shownColumns[columnItem.index];
                 const isEmpty = cell.kind === "text" && cell.text === "";
                 return (
                   <div

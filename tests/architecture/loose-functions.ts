@@ -22,10 +22,22 @@ export interface AllowedLooseFunction {
  */
 export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   {
-    file: "src/arrow/cell-formatter.ts",
+    file: "src/data/cell-value.ts",
     name: "NULL_CELL.fullText",
     motive: "pure",
     why: "the CellValue contract's fullText of the one shared NULL cell: returns a constant",
+  },
+  {
+    file: "src/data/cell-value.ts",
+    name: "shortenedText",
+    motive: "pure",
+    why: "cuts a string at a length",
+  },
+  {
+    file: "src/testing/vitest/tabular-source.contract.ts",
+    name: "describeTabularSourceContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any TabularSource runs",
   },
   {
     file: "src/grid/ResultsGrid.tsx",
@@ -261,6 +273,36 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "filledBuffer",
     motive: "pure",
     why: "an open ResultBuffer holding a number of rows",
+  },
+  {
+    file: "tests/docs/readme-json-example.tsx",
+    name: "loadOrders",
+    motive: "composition",
+    why: "the consumer's composition: feeds a request's rows to its table",
+  },
+  {
+    file: "tests/unit/data/json-table.test.ts",
+    name: "tableOf",
+    motive: "pure",
+    why: "an open one-column JsonTable",
+  },
+  {
+    file: "tests/unit/data/json-table.test.ts",
+    name: "rejectionOf",
+    motive: "pure",
+    why: "the ApiError a table throws for some rows",
+  },
+  {
+    file: "tests/unit/arrow/result-buffer.tabular.test.ts",
+    name: "bufferOf",
+    motive: "pure",
+    why: "a ResultBuffer holding one column",
+  },
+  {
+    file: "tests/unit/grid/ResultsGrid.source.test.tsx",
+    name: "markupOf",
+    motive: "framework",
+    why: "renders the grid over a source with Testing Library and reads its markup",
   },
   {
     file: "tests/unit/grid/shown-status.test.ts",

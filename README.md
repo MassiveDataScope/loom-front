@@ -18,6 +18,7 @@ from which each product, or each client, assembles its own front end. It never i
 - [Install](#install)
 - [Entry points](#entry-points)
 - [Usage](#usage)
+- [Rows from JSON or Arrow](#rows-from-json-or-arrow)
 - [Styles, theme and branding](#styles-theme-and-branding)
 - [Notices](#notices)
 - [Locale-aware values](#locale-aware-values)
@@ -50,9 +51,10 @@ Each layer is a subpath export. Code that only speaks JSON installs neither Arro
 | `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices)) | nothing                                                |
 | `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                       | `openapi-fetch` (installed as a dependency)            |
 | `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                    | `apache-arrow` ^18.1                                   |
+| `data`                     | `TabularSource`, the one way the grid reads rows, and `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow))                                              | nothing                                                |
 | `react`                    | `useQuerySession`                                                                                                                                                                                  | `react` ^19                                            |
 | `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`                                                  | `react` ^19                                            |
-| `grid`                     | `ResultsGrid`, a virtualized table over a `ResultBuffer`                                                                                                                                           | `react` ^19, `@tanstack/react-virtual` ^3.14           |
+| `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                        | `react` ^19, `@tanstack/react-virtual` ^3.14           |
 | `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                    | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport` |
 | `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                   | `vitest` ^4, `apache-arrow` ^18.1                      |
 | `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                     | —                                                      |
@@ -122,6 +124,68 @@ class MyQueryTransport implements ArrowQueryTransport<MyQueryStatus> {
 // In the screen, once the execution has completed:
 if (execution.kind === "completed") show(execution.status.rows, execution.status.bytes);
 ```
+
+## Rows from JSON or Arrow
+
+`ResultsGrid` reads its rows from a `TabularSource`: typed columns, values and how far the result has got. The library
+brings two: `JsonTable` (`data`) for JSON rows and `ResultBuffer` (`arrow`) for Arrow batches. Moving a screen from
+one to the other changes only the line that creates the source, and JSON alone does not need `apache-arrow` installed.
+
+<!-- readme-json-example:start -->
+
+```tsx
+import { ApiError } from "@massivedatascope/loom-front/core";
+import { JsonTable, type JsonRow } from "@massivedatascope/loom-front/data";
+import { ResultsGrid } from "@massivedatascope/loom-front/grid";
+
+export const orders = new JsonTable({
+  columns: [
+    { name: "order_id", type: "int64", isNullable: false },
+    { name: "amount", type: "decimal" },
+    { name: "created_at", type: "timestamp" },
+  ],
+});
+
+export async function loadOrders(fetchRows: () => Promise<readonly JsonRow[]>) {
+  orders.open();
+  try {
+    orders.append(await fetchRows());
+    orders.close("complete");
+  } catch (failure) {
+    orders.fail(ApiError.from(failure, "request_failed"));
+  }
+}
+
+export function Orders() {
+  return <ResultsGrid buffer={orders} status={{ kind: "complete" }} />;
+}
+```
+
+<!-- readme-json-example:end -->
+
+This block is `tests/docs/readme-json-example.tsx`, which its test runs.
+
+Columns are declared, never guessed. Their types are:
+
+| Type        | What each row brings                                                                    |
+| ----------- | --------------------------------------------------------------------------------------- |
+| `int64`     | An integer. As a text past 2^53 - 1, where `JSON.parse` would already have changed it   |
+| `float64`   | A number, or `"NaN"`, `"Infinity"` or `"-Infinity"`                                     |
+| `decimal`   | A text such as `"10.50"`, so that no digit is lost                                      |
+| `utf8`      | A text                                                                                  |
+| `bool`      | `true` or `false`                                                                       |
+| `timestamp` | ISO 8601 with its zone, up to nanoseconds: `"2026-07-01T10:00:00Z"`. It is shown in UTC |
+| `date`      | `"2026-07-01"`                                                                          |
+| `json`      | Any JSON value, shown as its text                                                       |
+
+- **Nulls.** A null and a missing key read the same. With `isNullable: false`, either is refused.
+- **A value that does not fit.** `append` throws an `ApiError` with the code `invalid_row` that names the row and the
+  column (`rows[3].amount`), never the value. That batch does not go in; the rows before it stay, and the grid says that
+  the result failed.
+- **Exactness.** `cell(row, column).fullText()` is always the exact value. `numberAt(row, column)` is only its
+  position on an axis, rounded to the nearest double.
+- **Language.** `JsonTable` accepts the same `locale` and `timeZone` as `CellFormatter` (see
+  [Locale-aware values](#locale-aware-values)).
 
 ## Styles, theme and branding
 
@@ -299,6 +363,7 @@ for your adapter. The in-memory doubles live in `@massivedatascope/loom-front/te
 | `TokenSource` (bearer mode) | `describeTokenSourceContract(name, (token) => source)`               | `MemoryTokenSource`           |
 | `CsrfTokenSource`           | `describeCsrfTokenSourceContract(name, (token) => source)`           | `MemoryCsrfTokenSource`       |
 | `PreferenceStore`           | `describePreferenceStoreContract(name, () => store)`                 | `MemoryPreferenceStore`       |
+| `TabularSource`             | `describeTabularSourceContract(name, (columns) => harness)`          | `JsonTable`, which has no IO  |
 | `ArrowQueryTransport`       | `describeArrowQueryTransportContract(name, (scenario) => transport)` | `ScriptedArrowQueryTransport` |
 
 A custom `PreferenceStore` over `sessionStorage`, checked by its contract suite:

@@ -33,3 +33,7 @@
 .gridHost {
   block-size: 28rem;
 }
+
+.smallGridHost {
+  block-size: 12rem;
+}

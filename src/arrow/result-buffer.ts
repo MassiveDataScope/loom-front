@@ -1,9 +1,17 @@
 import type { Data, RecordBatch, Schema, Vector } from "apache-arrow";
-import { CellFormatter, type CellValue } from "./cell-formatter.js";
+import type { CellValue } from "../data/cell-value.js";
+import type { DataColumn, TabularCompleteness, TabularSource } from "../data/tabular-source.js";
+import { CellFormatter } from "./cell-formatter.js";
 
 export const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024;
 
-export const COMPLETENESS = ["idle", "open", "complete", "incomplete", "over_budget"] as const;
+export const COMPLETENESS = [
+  "idle",
+  "open",
+  "complete",
+  "incomplete",
+  "over_budget",
+] as const satisfies readonly TabularCompleteness[];
 export type Completeness = (typeof COMPLETENESS)[number];
 
 /** How a result ended, as its producer tells the sink. */
@@ -40,7 +48,7 @@ export interface ResultBufferOptions {
  * Holds the batches of one result within a byte budget, and formats the cells a view asks for.
  * `subscribe` and `getSnapshot` are bound, so they can be handed to `useSyncExternalStore` as they are.
  */
-export class ResultBuffer implements BatchSink {
+export class ResultBuffer implements BatchSink, TabularSource {
   private readonly budgetBytes: number;
   private readonly formatter: CellFormatter;
   private readonly listeners = new Set<() => void>();
@@ -50,6 +58,9 @@ export class ResultBuffer implements BatchSink {
   private columnVectors: (Vector | undefined)[][] = [];
   private offsets: number[] = [];
   private currentSchema: Schema | null = null;
+  /** The schema `describedColumns` describes: the same schema keeps the same columns, by reference. */
+  private describedSchema: Schema | null = null;
+  private describedColumns: readonly DataColumn[] = [];
   private rowCount = 0;
   private retained = 0;
   private isDisposed = false;
@@ -69,6 +80,18 @@ export class ResultBuffer implements BatchSink {
 
   get schema(): Schema | null {
     return this.currentSchema;
+  }
+
+  get columns(): readonly DataColumn[] {
+    if (this.describedSchema !== this.currentSchema) {
+      this.describedSchema = this.currentSchema;
+      this.describedColumns = (this.currentSchema?.fields ?? []).map(({ name, type, nullable }) => ({
+        name,
+        type: String(type),
+        isNullable: nullable,
+      }));
+    }
+    return this.describedColumns;
   }
 
   get retainedBytes(): number {
@@ -127,11 +150,14 @@ export class ResultBuffer implements BatchSink {
 
   /** @throws RangeError when the row or the column is out of range. */
   cell(row: number, column: number): CellValue {
-    if (!Number.isInteger(row) || row < 0 || row >= this.rowCount) throw new RangeError(`row ${row} is out of range`);
-    const index = this.batchIndexOf(row);
-    const vector = this.columnVector(index, column);
-    if (!vector) throw new RangeError(`column ${column} is out of range`);
-    return this.formatter.format(vector, row - (this.offsets[index] ?? 0));
+    const { vector, index } = this.locate(row, column);
+    return this.formatter.format(vector, index);
+  }
+
+  /** @throws RangeError when the row or the column is out of range. */
+  numberAt(row: number, column: number): number | null {
+    const { vector, index } = this.locate(row, column);
+    return this.formatter.position(vector, index);
   }
 
   /** Final: releases everything and turns every later call into a no-op. */
@@ -141,6 +167,15 @@ export class ResultBuffer implements BatchSink {
     this.listeners.clear();
     this.release();
     this.publish("idle");
+  }
+
+  /** The batch's vector that holds a cell, and the cell's index in it. */
+  private locate(row: number, column: number): { readonly vector: Vector; readonly index: number } {
+    if (!Number.isInteger(row) || row < 0 || row >= this.rowCount) throw new RangeError(`row ${row} is out of range`);
+    const batchIndex = this.batchIndexOf(row);
+    const vector = this.columnVector(batchIndex, column);
+    if (!vector) throw new RangeError(`column ${column} is out of range`);
+    return { vector, index: row - (this.offsets[batchIndex] ?? 0) };
   }
 
   private columnVector(batchIndex: number, column: number): Vector | undefined {
