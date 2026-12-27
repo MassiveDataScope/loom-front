@@ -10,13 +10,18 @@ export const orders = new JsonTable({
   ],
 });
 
+let lastRequest = 0;
+
 export async function loadOrders(fetchRows: () => Promise<readonly JsonRow[]>) {
+  const request = ++lastRequest;
   orders.open();
   try {
-    orders.append(await fetchRows());
+    const rows = await fetchRows();
+    if (request !== lastRequest) return; // A newer request owns the table now.
+    orders.append(rows);
     orders.close("complete");
   } catch (failure) {
-    orders.fail(ApiError.from(failure, "request_failed"));
+    if (request === lastRequest) orders.fail(ApiError.from(failure, "request_failed"));
   }
 }
 

@@ -30,7 +30,8 @@ const NO_COLUMNS: readonly DataColumn[] = [];
  * Holds the rows of one JSON result at a time, checked against the columns the product declares.
  *
  * Rows go in between `open` and the end of the result (`close`, `fail` or a rejected batch); any that arrive later
- * are ignored, so a late answer never lands in a result it does not belong to.
+ * are ignored. A table cannot tell which request its rows come from: once a newer request has opened a result, whoever
+ * feeds it has to drop the answer of an older one.
  */
 export class JsonTable implements TabularSource {
   private readonly readers: readonly JsonColumnReader[];

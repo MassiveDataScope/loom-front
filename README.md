@@ -146,13 +146,18 @@ export const orders = new JsonTable({
   ],
 });
 
+let lastRequest = 0;
+
 export async function loadOrders(fetchRows: () => Promise<readonly JsonRow[]>) {
+  const request = ++lastRequest;
   orders.open();
   try {
-    orders.append(await fetchRows());
+    const rows = await fetchRows();
+    if (request !== lastRequest) return; // A newer request owns the table now.
+    orders.append(rows);
     orders.close("complete");
   } catch (failure) {
-    orders.fail(ApiError.from(failure, "request_failed"));
+    if (request === lastRequest) orders.fail(ApiError.from(failure, "request_failed"));
   }
 }
 
@@ -178,6 +183,8 @@ Columns are declared, never guessed. Their types are:
 | `date`      | `"2026-07-01"`                                                                          |
 | `json`      | Any JSON value, shown as its text                                                       |
 
+- **Overlapping requests.** A table cannot tell which request its rows come from. When a newer request may start before
+  an older one ends, drop the older answer, as `loadOrders` does.
 - **Nulls.** A null and a missing key read the same. With `isNullable: false`, either is refused.
 - **A value that does not fit.** `append` throws an `ApiError` with the code `invalid_row` that names the row and the
   column (`rows[3].amount`), never the value. That batch does not go in; the rows before it stay, and the grid says that

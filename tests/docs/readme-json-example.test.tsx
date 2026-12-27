@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import type { JsonRow } from "../../src/data";
 import { stubJsdomLayout } from "../support/jsdom-layout";
 import { loadOrders, Orders, orders } from "./readme-json-example";
 
@@ -37,5 +38,16 @@ describe("the README JSON example", () => {
     render(<Orders />);
     await act(() => loadOrders(fetchRows));
     expect(screen.getByRole("status").textContent).toContain(reason);
+  });
+
+  it.each([
+    ["answers", async () => [{ ...ROW, order_id: 1 }]],
+    ["fails", () => Promise.reject(new Error("offline"))],
+  ] as const)("keeps the newer result when an older request %s after it started", async (_, fetchOlder) => {
+    const fetchNewer = () => new Promise<readonly JsonRow[]>((resolve) => setTimeout(() => resolve([ROW]), 5));
+    render(<Orders />);
+    await act(() => Promise.all([loadOrders(fetchOlder), loadOrders(fetchNewer)]));
+    expect(orders.getSnapshot()).toMatchObject({ rowCount: 1, completeness: "complete" });
+    expect(screen.getByText("9007199254740993")).toBeTruthy();
   });
 });
