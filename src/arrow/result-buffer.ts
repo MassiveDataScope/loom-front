@@ -1,4 +1,5 @@
 import type { Data, RecordBatch, Schema, Vector } from "apache-arrow";
+import { Listeners } from "../core/listeners.js";
 import type { CellValue } from "../data/cell-value.js";
 import type { DataColumn, TabularCompleteness, TabularSource } from "../data/tabular-source.js";
 import { CellFormatter } from "./cell-formatter.js";
@@ -51,7 +52,7 @@ export interface ResultBufferOptions {
 export class ResultBuffer implements BatchSink, TabularSource {
   private readonly budgetBytes: number;
   private readonly formatter: CellFormatter;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
   private readonly counted = new Set<ArrayBufferLike>();
   private batches: RecordBatch[] = [];
   /** Column vectors per batch, built on first read: `getChildAt` allocates a new `Vector` on every call. */
@@ -134,8 +135,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
 
   subscribe(listener: () => void): () => void {
     if (this.isDisposed) return () => undefined;
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.add(listener);
   }
 
   /** Same reference until something observable changes, as `useSyncExternalStore` requires. */
@@ -192,8 +192,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
 
   private publish(completeness: Completeness): void {
     this.snapshot = { revision: this.snapshot.revision + 1, rowCount: this.rowCount, completeness };
-    const listenersNow = [...this.listeners];
-    for (const listener of listenersNow) listener();
+    this.listeners.notify();
   }
 
   private batchIndexOf(row: number): number {

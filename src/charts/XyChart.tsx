@@ -56,10 +56,9 @@ export function XyChart({
       y: data.valueSpan(isFilled ? [0, ...rules] : rules),
       rules,
       formatNumber,
-      formatTime: formatTime ?? new TimeAxisFormat(xSpan[1] - xSpan[0]).format,
+      formatTime: TimeAxisFormat.of(xSpan, formatTime),
       lines: (width) => {
-        const perUnit = width / (xSpan[1] - xSpan[0] || 1);
-        const reduction = new PointReduction((value) => (value - xSpan[0]) * perUnit);
+        const reduction = PointReduction.across(xSpan, width);
         return styles.map(({ paint, dash }, index) => ({
           paint,
           dash,

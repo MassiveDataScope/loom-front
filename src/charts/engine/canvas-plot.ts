@@ -1,22 +1,11 @@
-import { areaY, dot, lineY, ruleX, ruleY } from "@tanstack/charts";
+import { ruleX, ruleY } from "@tanstack/charts";
 import { mountCanvasChart, type CanvasChartHost } from "@tanstack/charts/canvas";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
-import type { SeriesPoint } from "../point-reduction.js";
 import type { Span } from "../series-data.js";
-import { AREA_OPACITY, BandMarks, type PlotBand } from "./band-marks.js";
+import { BandMarks, type PlotBand } from "./band-marks.js";
+import { LineMarks, type PlotLine } from "./line-marks.js";
 import { ShapeMarks, type PlotShapes } from "./shape-painter.js";
-
-export interface PlotLine {
-  /** A CSS colour, custom properties included. */
-  readonly paint: string;
-  /** An SVG dash pattern; empty for a solid line. */
-  readonly dash: string;
-  /** In order of x. A null `y` breaks the line. */
-  readonly points: readonly SeriesPoint[];
-  /** Whether the ground between the line and zero is painted too. */
-  readonly isFilled?: boolean;
-}
 
 export interface PlotSize {
   readonly width: number;
@@ -57,6 +46,18 @@ export interface PlotScales {
   readonly width: number;
   /** Present in a horizontal plot, with its height in pixels. */
   readonly horizontal?: { readonly height: number };
+}
+
+/** What the theme and the person's settings say, as the host has them now. */
+interface PlotStyle {
+  readonly isForced: boolean;
+  readonly lineWidth: number;
+  readonly fontSize: number;
+  /** The colour of the labels and of the rules. */
+  readonly text: string;
+  readonly grid: string;
+  /** The colour a series or a mark is drawn with: forced colours leave one tone. */
+  paintOf(paint: string): string;
 }
 
 const FORCED_COLOURS = "(forced-colors: active)";
@@ -150,66 +151,67 @@ export class CanvasPlot {
   }
 
   private spec(size: PlotSize) {
-    const { width, height } = size;
     const content = this.content!;
+    const style = this.style();
+    const { fontSize, text, grid } = style;
+    const isHorizontal = content.isHorizontal === true;
+    return {
+      marks: this.marks(size, style),
+      scales: isHorizontal
+        ? { x: this.valueScale(style), y: this.sideScale(size.width, size.height, fontSize) }
+        : {
+            x: this.acrossScale(size.width, fontSize),
+            y: content.rows ? this.rowScale(size, fontSize) : this.valueScale(style),
+          },
+      theme: { foreground: text, muted: text, grid },
+    };
+  }
+
+  private style(): PlotStyle {
     const style = getComputedStyle(this.host);
-    const lineWidth = Number.parseFloat(style.strokeWidth) || FALLBACK_LINE_WIDTH;
-    const fontSize = Number.parseFloat(style.fontSize) || FALLBACK_FONT_SIZE;
     // Forced colours leave one tone: the patterns then tell the series apart.
     const isForced = window.matchMedia?.(FORCED_COLOURS).matches === true;
     const paintOf = (paint: string) => (isForced ? "CanvasText" : paint);
-    const text = paintOf("var(--nt-color-text-muted)");
-    const grid = isForced ? "GrayText" : "var(--nt-chart-grid-color)";
+    return {
+      isForced,
+      lineWidth: Number.parseFloat(style.strokeWidth) || FALLBACK_LINE_WIDTH,
+      fontSize: Number.parseFloat(style.fontSize) || FALLBACK_FONT_SIZE,
+      text: paintOf("var(--nt-color-text-muted)"),
+      grid: isForced ? "GrayText" : "var(--nt-chart-grid-color)",
+      paintOf,
+    };
+  }
+
+  /** From the bottom of the drawing up: bands, lines, shapes and the rules. */
+  private marks({ width, height }: PlotSize, { isForced, lineWidth, text, paintOf }: PlotStyle) {
+    const content = this.content!;
+    const isHorizontal = content.isHorizontal === true;
     const x = (value: number): number | Date => (content.isTime ? new Date(value) : value);
-    const lines = content.lines(width).flatMap(({ paint, dash, points, isFilled }, index) => {
-      const drawn = points.map((point) => ({ x: x(point.x), y: point.y }));
-      // A value with a gap on both sides has no segment: a dot keeps it in sight.
-      const alone = drawn.filter(
-        (point, at) => point.y !== null && (drawn[at - 1]?.y ?? null) === null && (drawn[at + 1]?.y ?? null) === null,
-      );
-      // Forced colours have one tone: areas would hide each other.
-      const area =
-        isFilled && !isForced
-          ? [areaY(drawn, { id: `area-${index}`, x: "x", y: "y", fill: paint, fillOpacity: AREA_OPACITY })]
-          : [];
-      return [
-        ...area,
-        lineY(drawn, {
-          id: `line-${index}`,
-          x: "x",
-          y: "y",
-          stroke: paintOf(paint),
-          strokeWidth: lineWidth,
-          ...(dash && { strokeDasharray: dash }),
-          lineCap: "butt",
-        }),
-        dot(alone, { id: `alone-${index}`, x: "x", y: "y", r: lineWidth * 1.5, fill: paintOf(paint) }),
-      ];
-    });
-    const number = (value: number) => content.formatNumber(value);
+    const look = { isForced, lineWidth, x, isHorizontal };
+    const painted = (paint: string) => ({ ...look, paint: paintOf(paint) });
+    const lines = content.lines(width).flatMap((line, index) => LineMarks.of(line, index, painted(line.paint)));
     const shapes = content.shapes?.({ width, height }) ?? [];
-    const look = { isForced, lineWidth, x, isHorizontal: content.isHorizontal === true };
-    const valueScale = () => ({
+    const bands = (content.bands?.(width) ?? []).flatMap((band, index) =>
+      BandMarks.of(band, index, painted(band.paint)),
+    );
+    const rule = { stroke: text, strokeWidth: 1, strokeDasharray: "2 3" };
+    return [
+      ...bands,
+      ...lines,
+      ...shapes.map((shape, index) => ShapeMarks.of(shape, index, painted(shape.paint))),
+      isHorizontal ? ruleX(content.rules, rule) : ruleY(content.rules, rule),
+    ];
+  }
+
+  /** The scale of the values: down the side, or along the foot of a horizontal plot. */
+  private valueScale({ fontSize, grid }: PlotStyle) {
+    const content = this.content!;
+    const number = (value: number) => content.formatNumber(value);
+    return {
       scale: scaleLinear().domain(content.y),
       nice: true,
       grid: { stroke: grid },
       axis: this.axis(fontSize, number),
-    });
-    const rule = { stroke: text, strokeWidth: 1, strokeDasharray: "2 3" };
-    const bands = (content.bands?.(width) ?? []).flatMap((band, index) =>
-      BandMarks.of(band, index, { ...look, paint: paintOf(band.paint) }),
-    );
-    return {
-      marks: [
-        ...bands,
-        ...lines,
-        ...shapes.map((shape, index) => ShapeMarks.of(shape, index, { ...look, paint: paintOf(shape.paint) })),
-        look.isHorizontal ? ruleX(content.rules, rule) : ruleY(content.rules, rule),
-      ],
-      scales: look.isHorizontal
-        ? { x: valueScale(), y: this.sideScale(width, height, fontSize) }
-        : { x: this.acrossScale(width, fontSize), y: content.rows ? this.rowScale(size, fontSize) : valueScale() },
-      theme: { foreground: text, muted: text, grid },
     };
   }
 

@@ -47,6 +47,12 @@ export class PointReduction {
   /** @param pixelOf - Where a value of x falls across the drawing, in pixels. */
   constructor(private readonly pixelOf: (x: number) => number) {}
 
+  /** The reduction of a drawing `width` pixels wide whose x runs over the span. */
+  static across([from, to]: readonly [number, number], width: number): PointReduction {
+    const perUnit = width / (to - from || 1);
+    return new PointReduction((value) => (value - from) * perUnit);
+  }
+
   /** @param points - In order of x. */
   reduce(points: readonly SeriesPoint[]): SeriesPoint[] {
     const reduced: SeriesPoint[] = [];

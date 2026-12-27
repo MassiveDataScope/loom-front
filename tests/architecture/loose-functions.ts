@@ -52,12 +52,6 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "builds the rangeExtractor callback @tanstack/react-virtual asks for",
   },
   {
-    file: "src/grid/ResultsGrid.tsx",
-    name: "clamp",
-    motive: "pure",
-    why: "bounds a number between two others",
-  },
-  {
     file: "src/testing/vitest/arrow-query-transport.contract.ts",
     name: "describeArrowQueryTransportContract",
     motive: "framework",
