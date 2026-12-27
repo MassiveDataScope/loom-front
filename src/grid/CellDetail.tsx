@@ -12,7 +12,7 @@ export interface CellDetailProps {
 }
 
 /** Non-modal view of the exact, unshortened value of one cell. */
-export function CellDetail({ column, text, labels, onCopy, onClose }: CellDetailProps) {
+export function CellDetail({ column, text, labels, onCopy, onClose }: Readonly<CellDetailProps>) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => closeRef.current?.focus(), []);
 

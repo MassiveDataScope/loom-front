@@ -40,7 +40,7 @@ export class LocalStoragePreferenceStore implements InlineReadablePreferenceStor
   inlineReadExpression(key: string): string {
     const literal = JSON.stringify(key).replace(
       SCRIPT_UNSAFE,
-      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+      (character) => String.raw`\u${(character.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}`,
     );
     return `localStorage.getItem(${literal})`;
   }

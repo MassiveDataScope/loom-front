@@ -32,7 +32,7 @@ class TabIds {
 }
 
 /** A tab list with one tab stop: arrows, Home and End move and select, as the ARIA pattern asks. */
-export function Tabs({ idPrefix, label, tabs, selected, onSelect }: TabsProps) {
+export function Tabs({ idPrefix, label, tabs, selected, onSelect }: Readonly<TabsProps>) {
   const listRef = useRef<HTMLDivElement>(null);
   const ids = new TabIds(idPrefix);
 

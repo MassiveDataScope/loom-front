@@ -2,7 +2,7 @@ import type { CsrfTokenSource } from "../core/index.js";
 
 const HOST_PREFIX = "__Host-";
 /** RFC 6265bis trims only spaces and tabs around a cookie pair; a Unicode space stays part of the name. */
-const COOKIE_PAIR_PADDING = /^[ \t]+|[ \t]+$/g;
+const COOKIE_PAIR_PADDING: ReadonlySet<string> = new Set([" ", "\t"]);
 
 /**
  * Reads the signed double-submit token the BFF emits as a script-readable cookie (architecture §4.5).
@@ -28,7 +28,7 @@ export class CookieCsrfTokenSource implements CsrfTokenSource {
   loadCsrfToken(): string | null {
     const values = document.cookie
       .split(";")
-      .map((pair) => pair.replace(COOKIE_PAIR_PADDING, ""))
+      .map((pair) => CookieCsrfTokenSource.#withoutPadding(pair))
       // `startsWith(name=)`, not a slice up to "=": a nameless pair has no "=" and its value could pose as the name.
       .filter((pair) => pair.startsWith(`${this.cookieName}=`))
       .map((pair) => pair.slice(this.cookieName.length + 1));
@@ -39,5 +39,14 @@ export class CookieCsrfTokenSource implements CsrfTokenSource {
     } catch {
       return null;
     }
+  }
+
+  /** `pair` without the spaces and tabs around it. */
+  static #withoutPadding(pair: string): string {
+    let start = 0;
+    let end = pair.length;
+    while (start < end && COOKIE_PAIR_PADDING.has(pair.charAt(start))) start++;
+    while (end > start && COOKIE_PAIR_PADDING.has(pair.charAt(end - 1))) end--;
+    return pair.slice(start, end);
   }
 }

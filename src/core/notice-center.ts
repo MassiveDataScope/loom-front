@@ -241,7 +241,8 @@ export class NoticeCenter {
     apply();
     this.scheduleNextExpiry();
     // A copy: a listener may subscribe or unsubscribe others while it is told.
-    for (const listener of [...this.listeners]) listener();
+    const listenersNow = [...this.listeners];
+    for (const listener of listenersNow) listener();
   }
 
   /** Wakes up to take away what has expired. It reads the clock again, so coming early or late does no harm. */

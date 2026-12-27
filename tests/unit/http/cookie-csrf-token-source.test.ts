@@ -46,6 +46,18 @@ describe("CookieCsrfTokenSource", () => {
     expect(new CookieCsrfTokenSource().loadCsrfToken()).toBe("real");
   });
 
+  it("trims spaces and tabs around each pair, and nothing inside it", () => {
+    withCookies(` \t${NAME}=a\t b \t;theme=dark`);
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBe("a\t b");
+  });
+
+  it("reads a cookie string with a long run of inner spaces without quadratic backtracking", () => {
+    withCookies(`x${" ".repeat(200_000)}x; ${NAME}=real`);
+    const startedAt = performance.now();
+    expect(new CookieCsrfTokenSource().loadCsrfToken()).toBe("real");
+    expect(performance.now() - startedAt).toBeLessThan(1_000);
+  });
+
   it("answers null when two cookies share the name: a tossed cookie may shadow the real one", () => {
     withCookies(`${NAME}=planted; ${NAME}=real`);
     expect(new CookieCsrfTokenSource().loadCsrfToken()).toBeNull();

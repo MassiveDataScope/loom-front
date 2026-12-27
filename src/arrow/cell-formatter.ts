@@ -1,4 +1,13 @@
-import { DateUnit, TimeUnit, Type, type DataType, type Decimal, type Timestamp, type Vector } from "apache-arrow";
+import {
+  DateUnit,
+  TimeUnit,
+  Type,
+  type DataType,
+  type Date_,
+  type Decimal,
+  type Timestamp,
+  type Vector,
+} from "apache-arrow";
 
 export const CELL_KINDS = ["null", "number", "text", "temporal", "nested", "binary", "unknown"] as const;
 export type CellKind = (typeof CELL_KINDS)[number];
@@ -150,16 +159,10 @@ export class CellFormatter {
       case Type.LargeUtf8:
       case Type.Bool:
         return { kind: "text", text: String(vector.get(index)) };
-      case Type.Timestamp: {
-        const raw = this.rawValue(vector, index);
-        if (typeof raw !== "bigint") return { kind: "unknown", text: String(vector.get(index)) };
-        return { kind: "temporal", text: this.timestampText(raw, type as Timestamp) };
-      }
-      case Type.Date: {
-        const iso = new Date(Number(vector.get(index))).toISOString();
-        const unit = (type as DataType & { unit: DateUnit }).unit;
-        return { kind: "temporal", text: unit === DateUnit.DAY ? iso.slice(0, 10) : iso };
-      }
+      case Type.Timestamp:
+        return this.exactTimestamp(vector, index, type as Timestamp);
+      case Type.Date:
+        return this.exactDate(vector, index, type as Date_);
       case Type.Time:
       case Type.Duration:
       case Type.Interval:
@@ -168,32 +171,49 @@ export class CellFormatter {
       case Type.LargeBinary:
       case Type.FixedSizeBinary:
         return { kind: "binary", text: this.hexOf(vector.get(index) as Uint8Array, budget) };
-      case Type.Dictionary: {
-        const value: unknown = vector.get(index);
-        if (typeof value === "string" || typeof value === "boolean") return { kind: "text", text: String(value) };
-        if (typeof value === "number" || typeof value === "bigint") return { kind: "number", text: String(value) };
-        return { kind: "unknown", text: String(value) };
-      }
+      case Type.Dictionary:
+        return this.exactDictionary(vector.get(index));
       case Type.List:
-      case Type.FixedSizeList: {
-        const items = vector.get(index) as Vector;
-        const parts = new BoundedParts(budget);
-        for (let item = 0; item < items.length && !parts.isFull; item++)
-          parts.add(this.nestedJson(items, item, budget));
-        return { kind: "nested", text: `[${parts.joined()}]` };
-      }
-      case Type.Struct: {
-        const parts = new BoundedParts(budget);
-        for (let child = 0; child < type.children.length && !parts.isFull; child++) {
-          const column = vector.getChildAt(child);
-          const name = JSON.stringify(type.children[child]?.name ?? "");
-          parts.add(`${name}:${column ? this.nestedJson(column, index, budget) : "null"}`);
-        }
-        return { kind: "nested", text: `{${parts.joined()}}` };
-      }
+      case Type.FixedSizeList:
+        return this.exactList(vector.get(index) as Vector, budget);
+      case Type.Struct:
+        return this.exactStruct(vector, index, type, budget);
       default:
         return { kind: "unknown", text: String(vector.get(index)) };
     }
+  }
+
+  private exactTimestamp(vector: Vector, index: number, type: Timestamp): Exact {
+    const raw = this.rawValue(vector, index);
+    if (typeof raw !== "bigint") return { kind: "unknown", text: String(vector.get(index)) };
+    return { kind: "temporal", text: this.timestampText(raw, type) };
+  }
+
+  private exactDate(vector: Vector, index: number, type: Date_): Exact {
+    const iso = new Date(Number(vector.get(index))).toISOString();
+    return { kind: "temporal", text: type.unit === DateUnit.DAY ? iso.slice(0, 10) : iso };
+  }
+
+  private exactDictionary(value: unknown): Exact {
+    if (typeof value === "string" || typeof value === "boolean") return { kind: "text", text: String(value) };
+    if (typeof value === "number" || typeof value === "bigint") return { kind: "number", text: String(value) };
+    return { kind: "unknown", text: String(value) };
+  }
+
+  private exactList(items: Vector, budget: number): Exact {
+    const parts = new BoundedParts(budget);
+    for (let item = 0; item < items.length && !parts.isFull; item++) parts.add(this.nestedJson(items, item, budget));
+    return { kind: "nested", text: `[${parts.joined()}]` };
+  }
+
+  private exactStruct(vector: Vector, index: number, type: DataType, budget: number): Exact {
+    const parts = new BoundedParts(budget);
+    for (let child = 0; child < type.children.length && !parts.isFull; child++) {
+      const column = vector.getChildAt(child);
+      const name = JSON.stringify(type.children[child]?.name ?? "");
+      parts.add(`${name}:${column ? this.nestedJson(column, index, budget) : "null"}`);
+    }
+    return { kind: "nested", text: `{${parts.joined()}}` };
   }
 
   private nestedJson(vector: Vector, index: number, budget: number): string {
@@ -277,7 +297,7 @@ export class CellFormatter {
       return format.format(this.timestampMilliseconds(raw, type as Timestamp));
     }
     if (type.typeId === Type.Date) {
-      const isDay = (type as DataType & { unit: DateUnit }).unit === DateUnit.DAY;
+      const isDay = (type as Date_).unit === DateUnit.DAY;
       return (isDay ? formats.day : formats.wallClock).format(Number(vector.get(index)));
     }
     return exact.text;

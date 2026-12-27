@@ -110,7 +110,7 @@ export class ArrowStreamReader {
         if (done) {
           if (signal?.aborted) throw ArrowStreamReader.abortError();
           finished = true;
-          if (!ArrowStreamReader.hasEndMarker(tail)) throw new ArrowStreamTruncatedError();
+          ArrowStreamReader.requireEndMarker(tail);
           return;
         }
         if (!value) continue;
@@ -129,6 +129,11 @@ export class ArrowStreamReader {
       if (!finished) await reader.cancel().catch(() => undefined);
       reader.releaseLock();
     }
+  }
+
+  /** @throws ArrowStreamTruncatedError when the stream ended without its end-of-stream marker. */
+  private static requireEndMarker(tail: Uint8Array): void {
+    if (!ArrowStreamReader.hasEndMarker(tail)) throw new ArrowStreamTruncatedError();
   }
 
   /** The last `END_MARKER_LENGTH` bytes of `tail` followed by `chunk`, copying only those bytes. */
