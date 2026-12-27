@@ -100,6 +100,17 @@ const SOURCE = {
   listeners: "tells its listeners of every change until they leave, with its methods detached from it",
   range: "refuses a row or a column out of range",
 } as const;
+const NOTIFIER = {
+  permission: "says the permission it has",
+  answer: "answers what the person decides, and then says so",
+  asksOnce: "never asks again once denied",
+  granted: "shows nothing until granted",
+  hidden: "shows nothing while the page is visible",
+  whole: "shows the text and tag when granted and hidden",
+  perTag: "keeps one notice per tag, the last one",
+  untagged: "keeps every notice that has no tag",
+  unavailable: "does nothing and never throws when unavailable",
+} as const;
 const EVENT_STREAM = {
   streams: "answers an event stream whose body carries what the server sends, before the response ends",
   headers: "sends the Accept and Last-Event-ID headers it is given",
@@ -148,6 +159,15 @@ const BREAKAGES: readonly (readonly [string, number, readonly string[]])[] = [
   ["NewSnapshotSource", 11, [SOURCE.isStable]],
   ["ClingySource", 11, [SOURCE.listeners]],
   ["LenientRangeSource", 11, [SOURCE.range]],
+  ["SaysDefaultNotifier", 9, [NOTIFIER.permission]],
+  ["StalePermissionNotifier", 9, [NOTIFIER.answer]],
+  ["AsksAgainNotifier", 9, [NOTIFIER.asksOnce]],
+  ["UngrantedShowNotifier", 9, [NOTIFIER.granted]],
+  ["VisiblePageNotifier", 9, [NOTIFIER.hidden]],
+  ["RenamedTagNotifier", 9, [NOTIFIER.whole]],
+  ["PilingNotifier", 9, [NOTIFIER.perTag]],
+  ["SharedTagNotifier", 9, [NOTIFIER.untagged]],
+  ["ThrowsUnavailableNotifier", 9, [NOTIFIER.unavailable]],
   ["BufferingStream", 6, [EVENT_STREAM.streams]],
   ["DroppedHeaderStream", 6, [EVENT_STREAM.headers]],
   ["InventedIdStream", 6, [EVENT_STREAM.noId]],

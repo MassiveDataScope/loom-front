@@ -40,6 +40,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "registers a Vitest contract battery any TabularSource runs",
   },
   {
+    file: "src/testing/vitest/system-notifier.contract.ts",
+    name: "describeSystemNotifierContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any SystemNotifier runs",
+  },
+  {
     file: "src/grid/ResultsGrid.tsx",
     name: "keepMounted",
     motive: "framework",
@@ -285,6 +291,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "loadOrders",
     motive: "composition",
     why: "the consumer's composition: feeds a request's rows to its table",
+  },
+  {
+    file: "tests/docs/readme-server-notices-example.tsx",
+    name: "announceJobs",
+    motive: "composition",
+    why: "the consumer's composition: joins its channel to its notices",
   },
   {
     file: "tests/unit/data/json-table.test.ts",

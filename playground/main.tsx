@@ -22,6 +22,7 @@ import { ChoiceGroup } from "./ChoiceGroup";
 import { GridDemo } from "./GridDemo";
 import { LiveDemo } from "./LiveDemo";
 import { NoticeDemo } from "./NoticeDemo";
+import { ServerNoticeDemo } from "./ServerNoticeDemo";
 import { SourceDemo } from "./SourceDemo";
 import styles from "./playground.module.css";
 
@@ -82,6 +83,8 @@ function Playground() {
       <LiveDemo />
 
       <NoticeDemo center={notices} />
+
+      <ServerNoticeDemo center={notices} />
 
       <Panel title="Tabs">
         <Tabs idPrefix="sections" label="Table sections" tabs={TABS} selected={tab} onSelect={setTab} />
