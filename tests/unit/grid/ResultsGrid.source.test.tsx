@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ApiError } from "../../../src/core";
 import type { JsonColumn, JsonRow } from "../../../src/data";
@@ -43,6 +43,25 @@ describe("ResultsGrid over any tabular source", () => {
     expect(screen.queryByRole("grid")).toBeNull();
     expect(screen.getByText("No results yet")).toBeTruthy();
   });
+
+  it.each([new JsonHarness(COLUMNS), new ArrowHarness(COLUMNS)])(
+    "closes the detail of a cell when the same source opens another result (%#)",
+    (harness) => {
+      harness.open();
+      harness.append(ROWS);
+      render(<ResultsGrid buffer={harness.source} status={{ kind: "complete" }} />);
+      fireEvent.doubleClick(screen.getByText("9007199254740993"));
+      expect(screen.getByRole("dialog").textContent).toContain("9007199254740993");
+
+      act(() => {
+        harness.open();
+        harness.append([{ order_id: 7, amount: "1.00", is_paid: true }]);
+      });
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByText("7")).toBeTruthy();
+    },
+  );
 
   it("says that the source failed, and why, whatever the host believes", () => {
     const { source } = new JsonHarness(COLUMNS);

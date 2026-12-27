@@ -123,6 +123,17 @@ export function describeTabularSourceContract(name: string, makeHarness: Tabular
       expect(harness.source.getSnapshot()).toMatchObject({ rowCount: 0, completeness: "open" });
     });
 
+    it("gives each result its own columns, so that a view can tell one result from the next", () => {
+      const harness = openHarness();
+      const columns = harness.source.columns;
+      harness.append([WHOLE_ROW]);
+      harness.close("complete");
+      expect(harness.source.columns).toBe(columns);
+      harness.open();
+      expect(harness.source.columns).not.toBe(columns);
+      expect(harness.source.columns).toEqual(columns);
+    });
+
     it("answers the same snapshot and the same columns until something changes", () => {
       const harness = openHarness();
       const { source } = harness;

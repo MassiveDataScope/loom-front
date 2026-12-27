@@ -31,7 +31,7 @@ export interface TabularSnapshot {
  * arrived stay readable however the result ended, until another one opens.
  */
 export interface TabularSource {
-  /** Empty before the first result; the same reference while they are the same columns. */
+  /** Empty before the first result. The same reference while a result lasts, and another one when the next opens. */
   readonly columns: readonly DataColumn[];
   /** Calls `listener` after every change, until the returned function is called. */
   subscribe(listener: () => void): () => void;

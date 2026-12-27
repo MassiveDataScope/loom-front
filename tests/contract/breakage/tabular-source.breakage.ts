@@ -19,9 +19,11 @@ class EagerColumnsSource extends JsonTable {
 /** Says every column may be null. */
 class AllNullableSource extends JsonTable {
   private described: readonly DataColumn[] = [];
+  private original: readonly DataColumn[] = [];
 
   override get columns(): readonly DataColumn[] {
-    if (this.described.length !== super.columns.length) {
+    if (this.original !== super.columns) {
+      this.original = super.columns;
       this.described = super.columns.map((column) => ({ ...column, isNullable: true }));
     }
     return this.described;
@@ -68,6 +70,16 @@ class KeepsRowsOnOpenSource extends JsonTable {
   }
 }
 
+/** Hands the same columns to every result, so a view goes on with what it showed of the previous one. */
+class SharedColumnsSource extends JsonTable {
+  private shared: readonly DataColumn[] = [];
+
+  override get columns(): readonly DataColumn[] {
+    if (this.shared.length === 0) this.shared = super.columns;
+    return this.shared;
+  }
+}
+
 /** Builds a new snapshot on every call, which sends React into a loop. */
 class NewSnapshotSource extends JsonTable {
   override getSnapshot(): TabularSnapshot {
@@ -102,6 +114,7 @@ for (const Source of [
   NotANumberSource,
   ForgetsPartialSource,
   KeepsRowsOnOpenSource,
+  SharedColumnsSource,
   NewSnapshotSource,
   ClingySource,
   LenientRangeSource,

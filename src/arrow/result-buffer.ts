@@ -58,7 +58,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
   private columnVectors: (Vector | undefined)[][] = [];
   private offsets: number[] = [];
   private currentSchema: Schema | null = null;
-  /** The schema `describedColumns` describes: the same schema keeps the same columns, by reference. */
+  /** The schema `describedColumns` describes: null once a new result opens, which gets its own. */
   private describedSchema: Schema | null = null;
   private describedColumns: readonly DataColumn[] = [];
   private rowCount = 0;
@@ -102,6 +102,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
     if (this.isDisposed) return;
     this.release();
     this.currentSchema = schema;
+    this.describedSchema = null;
     this.publish("open");
   }
 

@@ -32,12 +32,12 @@ describe("ResultBuffer as a tabular source", () => {
     expect([0, 1, 2].map((row) => buffer.numberAt(row, 0))).toEqual([1, 2, 3]);
   });
 
-  it("keeps the same columns when a new result opens with the same schema", () => {
+  it("gives a new result its own columns, even with the same schema", () => {
     const buffer = bufferOf(vectorFromArray([1], new Int32()));
     const { columns, schema } = buffer;
     if (!schema) throw new Error("the buffer has no schema");
     buffer.open(schema);
-    expect(buffer.columns).toBe(columns);
+    expect(buffer.columns).not.toBe(columns);
     expect(columns).toEqual([{ name: "value", type: "Int32", isNullable: true }]);
   });
 });

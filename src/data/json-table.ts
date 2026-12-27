@@ -38,6 +38,7 @@ export class JsonTable implements TabularSource {
   private readonly formats: LocaleFormats | undefined;
   private readonly listeners = new Set<() => void>();
   private rows: CheckedRow[] = [];
+  private resultColumns: readonly DataColumn[] = NO_COLUMNS;
   private snapshot: TabularSnapshot = { revision: 0, rowCount: 0, completeness: "idle" };
 
   /** @throws RangeError when `locale` or `timeZone` is not valid. */
@@ -50,12 +51,13 @@ export class JsonTable implements TabularSource {
   }
 
   get columns(): readonly DataColumn[] {
-    return this.snapshot.completeness === "idle" ? NO_COLUMNS : this.describedColumns;
+    return this.resultColumns;
   }
 
   /** Starts a new result, discarding the rows of the previous one. */
   open(): void {
     this.rows = [];
+    this.resultColumns = [...this.describedColumns];
     this.publish("open");
   }
 
@@ -92,6 +94,7 @@ export class JsonTable implements TabularSource {
   reset(): void {
     if (this.snapshot.completeness === "idle") return;
     this.rows = [];
+    this.resultColumns = NO_COLUMNS;
     this.publish("idle");
   }
 
