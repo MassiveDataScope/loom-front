@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { extname, join, relative, resolve, sep } from "node:path";
 import react from "@vitejs/plugin-react";
 import { build } from "vite";
 
@@ -37,23 +37,38 @@ export class StrictSite {
       logLevel: "error",
       build: { outDir: directory, emptyOutDir: true },
     });
+    const files = await StrictSite.filesIn(directory);
     const server = createServer((request, response) => {
       const path = request.url === "/" ? "/index.html" : (request.url ?? "");
-      readFile(join(directory, path)).then(
-        (body) => {
-          response.writeHead(200, {
-            "content-type": TYPES[extname(path)] ?? "application/octet-stream",
-            "content-security-policy": POLICY,
-          });
-          response.end(body);
-        },
-        () => response.writeHead(404).end(),
-      );
+      const body = files.get(path);
+      if (!body) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, {
+        "content-type": TYPES[extname(path)] ?? "application/octet-stream",
+        "content-security-policy": POLICY,
+      });
+      response.end(body);
     });
     await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
     const address = server.address();
     const port = typeof address === "object" && address ? address.port : 0;
     return new StrictSite(directory, server, `http://127.0.0.1:${port}/`);
+  }
+
+  /** Every file by its URL path, read beforehand so that no request ever names a path on disk. */
+  private static async filesIn(directory: string): Promise<ReadonlyMap<string, Buffer>> {
+    const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+    const paths = entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
+    return new Map(
+      await Promise.all(
+        paths.map(async (path) => {
+          const url = `/${relative(directory, path).split(sep).join("/")}`;
+          return [url, await readFile(path)] as const;
+        }),
+      ),
+    );
   }
 
   async stop(): Promise<void> {
