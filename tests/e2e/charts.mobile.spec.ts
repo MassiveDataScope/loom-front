@@ -41,6 +41,12 @@ const KINDS = {
   Bar: "Load by slot",
   Histogram: "Spread of API load",
   Scatter: "API against worker load",
+  Stacked: "Load piled by slot",
+  Percent: "Load shares by slot",
+  Horizontal: "Load by service",
+  Range: "Load range over time",
+  Heatmap: "Load by day and hour",
+  Timeline: "Job runs",
 };
 
 test("never covers with the detail the element it describes", async ({ page }) => {
@@ -63,5 +69,22 @@ test("never covers with the detail the element it describes", async ({ page }) =
       expect(covered, `${kind}, step ${step}`).toBe(false);
       await plot.press("ArrowRight");
     }
+  }
+});
+
+test("keeps a heatmap and a timeline with long names inside 360 pixels", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const chart = new ChartPanel(page);
+  await chart.show("Long names");
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+  for (const kind of ["Heatmap", "Timeline"] as const) {
+    await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: kind, exact: true }).click();
+    const plot = page.getByRole("application", { name: KINDS[kind] });
+    await plot.press("End");
+    await expect(chart.detail).toBeVisible();
+    expect(await overflow(), kind).toBeLessThanOrEqual(0);
   }
 });

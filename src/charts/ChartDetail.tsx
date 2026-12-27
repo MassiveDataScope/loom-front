@@ -12,25 +12,30 @@ export interface ChartDetailProps {
   readonly labels: ChartLabels;
 }
 
+/** A long instant breaks before its time, never inside its date. */
+function Unbroken({ text }: Readonly<{ text: string }>) {
+  return text.split(/(?=T\d)/).map((part) => (
+    <span className={styles.unbroken} key={part}>
+      {part}
+    </span>
+  ));
+}
+
 /** The exact values of an element. Seen only: the announcement and the table say the same to assistive technology. */
 export function ChartDetail({ anchor, content, references, labels }: Readonly<ChartDetailProps>) {
   return (
     <div
       className={styles.detail}
-      style={{ left: anchor.left }}
+      style={{ left: anchor.left, top: anchor.top }}
       data-side={anchor.side}
+      data-above={anchor.isAbove}
       data-testid="chart-detail"
       aria-hidden="true"
     >
       <p className={styles.detailTitle}>
         {content.name}{" "}
         <strong>
-          {/* A long instant breaks before its time, never inside its date. */}
-          {content.at.split(/(?=T\d)/).map((part) => (
-            <span className={styles.unbroken} key={part}>
-              {part}
-            </span>
-          ))}
+          <Unbroken text={content.at} />
         </strong>
       </p>
       <ul>
@@ -41,6 +46,20 @@ export function ChartDetail({ anchor, content, references, labels }: Readonly<Ch
             <strong className={styles.detailValue}>{value}</strong>
           </li>
         ))}
+        {content.facts?.map(({ label, value }) => (
+          <li key={`fact-${label}`}>
+            <span className={styles.detailName}>{label}</span>
+            <strong className={styles.detailValue}>
+              <Unbroken text={value} />
+            </strong>
+          </li>
+        ))}
+        {content.total === undefined ? null : (
+          <li>
+            <span className={styles.detailName}>{labels.total}</span>
+            <strong className={styles.detailValue}>{content.total}</strong>
+          </li>
+        )}
         {references.map(({ label, value }) => (
           <li key={`reference-${label}`}>
             <Swatch paint="var(--nt-color-text-muted)" dash="2 3" />

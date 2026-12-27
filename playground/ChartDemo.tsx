@@ -1,12 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   AreaChart,
   BarChart,
+  Figure,
+  Heatmap,
   Histogram,
   LineChart,
+  RangeChart,
   ScatterChart,
+  StateTimeline,
   type ChartSelection,
   type ChartSeries,
+  type ChartState,
   type ReferenceLine,
 } from "../src/charts";
 import { ApiError } from "../src/core";
@@ -26,10 +31,25 @@ const SAMPLES = [
   "Long names",
 ] as const;
 type Sample = (typeof SAMPLES)[number];
-const KINDS = ["Line", "Area", "Bar", "Histogram", "Scatter"] as const;
+const KINDS = [
+  "Line",
+  "Area",
+  "Bar",
+  "Stacked",
+  "Percent",
+  "Horizontal",
+  "Histogram",
+  "Scatter",
+  "Range",
+  "Heatmap",
+  "Timeline",
+  "Figure",
+] as const;
 type Kind = (typeof KINDS)[number];
 /** Few enough rows for each bar to be seen. */
 const BARS = 12;
+const BAR_KINDS: ReadonlySet<Kind> = new Set(["Bar", "Stacked", "Percent", "Horizontal"]);
+const SERVICES = ["billing-reconciliation-nightly", "public-interface", "search-indexer", "notifications"] as const;
 const REGIONS = ["North", "South", "East"] as const;
 
 const HOURS = 72;
@@ -42,6 +62,9 @@ const COLUMNS: readonly JsonColumn[] = [
   { name: "cron", type: "float64" },
   { name: "slot", type: "utf8" },
   { name: "region", type: "utf8" },
+  { name: "low", type: "float64" },
+  { name: "high", type: "float64" },
+  { name: "service", type: "utf8" },
 ];
 const API: ChartSeries = { column: "api", label: "API" };
 const THREE: readonly ChartSeries[] = [API, { column: "worker", label: "Worker" }, { column: "cron", label: "Cron" }];
@@ -50,6 +73,7 @@ const LONG: readonly ChartSeries[] = [
   { column: "worker", label: "Background jobs that were retried after a first attempt failed, all queues together" },
 ];
 const TARGET: readonly ReferenceLine[] = [{ label: "Target", value: 150 }];
+const HALF: readonly ReferenceLine[] = [{ label: "Half", value: 50 }];
 
 /** Invented load readings, the same on every visit. */
 class Readings {
@@ -59,9 +83,13 @@ class Readings {
 
   static row(hour: number): JsonRow {
     const wave = (period: number, height: number) => Math.round(height * Math.sin(hour / period) * 10) / 10;
+    const api = 120 + wave(6, 60) + (hour % 7);
     return {
       at: new Date(START + hour * 3_600_000).toISOString(),
-      api: 120 + wave(6, 60) + (hour % 7),
+      api,
+      low: Math.round((api - 25 - wave(4, 8)) * 10) / 10,
+      high: Math.round((api + 30 + wave(5, 12)) * 10) / 10,
+      service: SERVICES[hour % SERVICES.length]!,
       worker: 80 + wave(9, 30),
       cron: 40 + wave(3, 15),
       slot: `Slot ${hour + 1}`,
@@ -94,11 +122,98 @@ class Readings {
     return `from ${picked.from.toFixed(1)} to ${picked.to.toFixed(1)}, ${picked.count} rows`;
   }
 
-  /** Two stretches with no reading, and one reading alone between them. */
+  /**
+   * Two stretches with no reading, and one reading alone between them; a stretch with no minimum and one row whose
+   * minimum is above its maximum.
+   */
   private static withGaps(rows: readonly JsonRow[]): JsonRow[] {
-    return rows.map((row, hour) =>
-      (hour >= 20 && hour < 30) || (hour >= 31 && hour < 36) ? { ...row, api: null } : row,
+    return rows.map((row, hour) => ({
+      ...row,
+      ...(((hour >= 20 && hour < 30) || (hour >= 31 && hour < 36)) && { api: null }),
+      ...(hour >= 45 && hour < 52 && { low: null }),
+      ...(hour === 60 && { low: 400 }),
+    }));
+  }
+}
+
+const DAYS = ["Mon", "Tue", "Wed"] as const;
+const GRID_COLUMNS: readonly JsonColumn[] = [
+  { name: "hour", type: "utf8" },
+  { name: "day", type: "utf8" },
+  { name: "load", type: "float64" },
+];
+
+/** Readings by day and hour: one hour has no row and one a null. */
+class DayGrid {
+  static rows(sample: Sample): JsonRow[] {
+    if (sample === "Empty") return [];
+    const days = sample === "Long names" ? LONG.map(({ label }) => label) : DAYS;
+    const rows = days.flatMap((day, at) =>
+      Array.from({ length: 24 }, (_, hour) => ({
+        hour: `${String(hour).padStart(2, "0")}h`,
+        day,
+        load: sample === "With gaps" && hour % 5 === 0 ? null : Math.round(50 + 45 * Math.sin((hour + at * 3) / 4)),
+      })),
     );
+    return rows.filter((_, at) => at !== 27);
+  }
+
+  static sourceOf(sample: Sample): TabularSource {
+    const table = new JsonTable({ columns: GRID_COLUMNS });
+    table.open();
+    table.append(DayGrid.rows(sample));
+    if (sample === "Failed") table.fail(ApiError.fromClientFailure("network_error", "The connection was lost"));
+    else table.close("complete");
+    return table;
+  }
+}
+
+const STATES: readonly ChartState[] = [
+  { value: "ok", label: "Succeeded", tone: "success", texture: "solid" },
+  { value: "failed", label: "Failed", tone: "danger", texture: "diagonal" },
+  { value: "running", label: "Running", tone: "info", texture: "dots" },
+  { value: "retried", label: "Retried", tone: "warning", texture: "dense" },
+];
+const RUN_COLUMNS: readonly JsonColumn[] = [
+  { name: "job", type: "utf8" },
+  { name: "began", type: "timestamp" },
+  { name: "ended", type: "timestamp" },
+  { name: "status", type: "utf8" },
+];
+const NOW = START + 12 * 3_600_000;
+
+/**
+ * Job runs of a night: overlapping ones, one too short to see, one still running, one in a state nobody described
+ * and, among the gaps, one that ends before it starts.
+ */
+class JobRuns {
+  static rows(sample: Sample): JsonRow[] {
+    if (sample === "Empty") return [];
+    const run = (job: string, from: number, to: number | null, status: string): JsonRow => ({
+      job: sample === "Long names" ? `${job}-${LONG[0]!.label}` : job,
+      began: new Date(START + from * 3_600_000).toISOString(),
+      ended: to === null ? null : new Date(START + to * 3_600_000).toISOString(),
+      status,
+    });
+    return [
+      run("extract", 0, 2.5, "ok"),
+      run("transform", 2.5, 5, "failed"),
+      run("transform", 4, 6.5, "retried"),
+      run("publish", 6.5, 6.501, "ok"),
+      run("extract", 4, 7, "ok"),
+      run("publish", 7, 9, "skipped"),
+      run("transform", 8, null, "running"),
+      ...(sample === "With gaps" ? [run("publish", 11, 10, "ok")] : []),
+    ];
+  }
+
+  static sourceOf(sample: Sample): TabularSource {
+    const table = new JsonTable({ columns: RUN_COLUMNS });
+    table.open();
+    table.append(JobRuns.rows(sample));
+    if (sample === "Failed") table.fail(ApiError.fromClientFailure("network_error", "The connection was lost"));
+    else table.close("complete");
+    return table;
   }
 }
 
@@ -119,6 +234,27 @@ function useLiveReadings(isOn: boolean): LiveTable {
   return table;
 }
 
+/** The latest reading of a source as a figure, with the readings before it as its trend. */
+function LatestFigure({ source }: Readonly<{ source: TabularSource }>) {
+  const { rowCount } = useSyncExternalStore(source.subscribe, source.getSnapshot);
+  const column = source.columns.findIndex(({ name }) => name === "api");
+  const trend = Array.from({ length: rowCount }, (_, row) => source.numberAt(row, column));
+  const [now, before] = [trend.at(-1), trend.at(-2)];
+  const moved = typeof now === "number" && typeof before === "number" ? now - before : undefined;
+  return (
+    <Figure
+      label="API load now"
+      value={rowCount === 0 ? "No reading" : source.cell(rowCount - 1, column).fullText()}
+      {...(moved !== undefined && {
+        change: `${moved > 0 ? "+" : ""}${moved.toFixed(1)}`,
+        comparedTo: "against the hour before",
+        tone: moved > 0 ? "bad" : "good",
+      })}
+      trend={trend}
+    />
+  );
+}
+
 /** Every kind of chart over every kind of rows it has to cope with. */
 export function ChartDemo() {
   const [kind, setKind] = useState<Kind>("Line");
@@ -126,10 +262,13 @@ export function ChartDemo() {
   const [picked, setPicked] = useState<ChartSelection>();
   const live = useLiveReadings(sample === "Live");
   const [fixed] = useState(() => new Map<string, TabularSource>());
+  const [grids] = useState(() => new Map<Sample, TabularSource>());
+  const [runs] = useState(() => new Map<Sample, TabularSource>());
   const sourceOf = (): TabularSource => {
     if (sample === "Live") return live;
-    const key = `${kind === "Bar" ? BARS : HOURS}/${sample}`;
-    const source = fixed.get(key) ?? Readings.sourceOf(sample, kind === "Bar" ? BARS : HOURS);
+    const hours = BAR_KINDS.has(kind) ? BARS : HOURS;
+    const key = `${hours}/${sample}`;
+    const source = fixed.get(key) ?? Readings.sourceOf(sample, hours);
     fixed.set(key, source);
     return source;
   };
@@ -184,6 +323,79 @@ export function ChartDemo() {
             onSelect={setPicked}
           />
         );
+      case "Stacked":
+      case "Percent":
+        return (
+          <BarChart
+            key={key}
+            {...common}
+            label={kind === "Stacked" ? "Load piled by slot" : "Load shares by slot"}
+            category="slot"
+            series={series.length > 1 ? series : THREE}
+            layout={kind === "Stacked" ? "stacked" : "percent"}
+            references={kind === "Percent" && references.length > 0 ? HALF : references}
+            onSelect={setPicked}
+          />
+        );
+      case "Horizontal":
+        return (
+          <BarChart
+            key={key}
+            {...common}
+            label="Load by service"
+            category="service"
+            series={series}
+            orientation="horizontal"
+            height={360}
+            references={references}
+            onSelect={setPicked}
+          />
+        );
+      case "Range":
+        return (
+          <RangeChart
+            key={key}
+            {...common}
+            label="Load range over time"
+            x="at"
+            typical="api"
+            min="low"
+            max="high"
+            references={references}
+            onSelect={setPicked}
+          />
+        );
+      case "Heatmap":
+        return (
+          <Heatmap
+            key={key}
+            {...common}
+            source={grids.get(sample) ?? grids.set(sample, DayGrid.sourceOf(sample)).get(sample)!}
+            label="Load by day and hour"
+            x="hour"
+            y="day"
+            value="load"
+            onSelect={setPicked}
+          />
+        );
+      case "Timeline":
+        return (
+          <StateTimeline
+            key={key}
+            {...common}
+            source={runs.get(sample) ?? runs.set(sample, JobRuns.sourceOf(sample)).get(sample)!}
+            label="Job runs"
+            lane="job"
+            start="began"
+            end="ended"
+            state="status"
+            states={STATES}
+            now={NOW}
+            onSelect={setPicked}
+          />
+        );
+      case "Figure":
+        return <LatestFigure key={key} source={common.source} />;
       case "Histogram":
         return <Histogram key={key} {...common} label="Spread of API load" value="api" onSelect={setPicked} />;
       case "Scatter":

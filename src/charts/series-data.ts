@@ -137,6 +137,11 @@ export class SeriesData {
     return this.source.cell(this.rowAt(position), this.seriesIndexes[series]!).fullText();
   }
 
+  /** The numbers of a series, by position. */
+  valuesOf(series: number): readonly (number | null)[] {
+    return this.values[series] ?? [];
+  }
+
   pointsOf(series: number): SeriesPoint[] {
     return this.rows.map((row, position) => ({ row, x: this.xs[position]!, y: this.valueAt(series, position) }));
   }
@@ -154,11 +159,14 @@ export class SeriesData {
     return before !== undefined && x - before <= this.xs[low]! - x ? low - 1 : low;
   }
 
-  /** From the lowest to the highest value of any series or of `included`, widened when they are one and the same. */
-  valueSpan(included: readonly number[]): Span {
+  /**
+   * From the lowest to the highest value of any series, or of what is given as `drawn` instead, or of `included`,
+   * widened when they are one and the same.
+   */
+  valueSpan(included: readonly number[], drawn: readonly (readonly (number | null)[])[] = this.values): Span {
     let lowest = Math.min(Number.POSITIVE_INFINITY, ...included);
     let highest = Math.max(Number.NEGATIVE_INFINITY, ...included);
-    for (const values of this.values) {
+    for (const values of drawn) {
       for (const value of values) {
         if (value === null) continue;
         if (value < lowest) lowest = value;

@@ -1,4 +1,5 @@
 import type { GridLabels } from "../grid/labels.js";
+import { Duration } from "./duration.js";
 
 /** Every text of a chart's own. A product replaces any of them. */
 export interface ChartLabels {
@@ -20,6 +21,68 @@ export interface ChartLabels {
   readonly count: string;
   readonly intervals: string;
   readonly references: string;
+  /** The sum of a stacked bar. */
+  readonly total: string;
+  /** What is said, before what is drawn, when the rows cannot be drawn. */
+  readonly refused: string;
+  /** Said before the change of a figure the product judges good, or bad. */
+  readonly better: string;
+  readonly worse: string;
+  /** The names of the two things a range chart draws. */
+  readonly typical: string;
+  readonly range: string;
+  /** A minimum and a maximum, as their own texts. */
+  rangeOf(min: string, max: string): string;
+  /** Said where the range would be when its minimum is above its maximum. */
+  readonly invertedRange: string;
+  /** What is read out on reaching a point of a range chart: the typical value and then the range. */
+  withRange(value: string, range: string): string;
+  /** Said under a range chart with rows whose minimum is above their maximum. */
+  invertedRows(rows: number): string;
+  /** What the product is told of such a row. It must not carry the values. */
+  rangeInverted(row: number, column: string): string;
+  /** What is read out after a point of a stacked bar. */
+  announceTotal(announced: string, total: string): string;
+  /** A share of a whole, out of 100. */
+  formatShare(percent: number): string;
+  /** A value with its share of its bar. */
+  withShare(value: string, share: string): string;
+  /** The column of the table with the shares of a series. */
+  shareColumn(series: string): string;
+  /** Why stacked bars are refused. It must not carry the value. */
+  negativeInStack(row: number, column: string): string;
+  /** Why a pile whose total is past the largest number is refused. */
+  totalTooLarge(row: number, column: string): string;
+  /** The keyboard of a chart read cell by cell. */
+  readonly gridKeyboardHint: string;
+  /** The name of the list that says what each colour of a heatmap covers. */
+  readonly scale: string;
+  /** A cell with no row, or with no value. */
+  readonly noData: string;
+  /** Said under a heatmap with rows that have no column or no row to go in. */
+  leftOutOfGrid(rows: number): string;
+  /** Why a heatmap is refused: two rows for one cell. */
+  repeatedCell(row: number, column: string): string;
+  /** Why a heatmap is refused: its categories make more cells than can be drawn. */
+  tooManyCells(row: number, column: string): string;
+  /** The keyboard of a state timeline. */
+  readonly timelineKeyboardHint: string;
+  /** The names of what the detail of a span says of it. */
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly duration: string;
+  /** In place of the end of a span that has none yet. */
+  readonly stillRunning: string;
+  /** A length of time, in milliseconds. */
+  formatDuration(milliseconds: number): string;
+  /** What is read out of a span: its ends and, when it is known, how long it took. */
+  spanOf(start: string, end: string, duration?: string): string;
+  /** What the product is told of a span that ends before it starts. It must not carry the values. */
+  endsBeforeStart(row: number, column: string): string;
+  /** Said under a timeline with such rows. */
+  endBeforeStartRows(rows: number): string;
+  /** Said under a timeline with rows that have no lane or no start. */
+  timelineLeftOut(rows: number): string;
   /** What is read out on reaching a point. */
   announce(xName: string, x: string, series: string, value: string): string;
   /** An interval of values; its end belongs to it only when `includesTo`. */
@@ -35,6 +98,8 @@ export interface ChartLabels {
 }
 
 const NUMBERS = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
+
+const SHARES = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 
 export const DEFAULT_CHART_LABELS: ChartLabels = {
   roleDescription: "chart",
@@ -55,6 +120,40 @@ export const DEFAULT_CHART_LABELS: ChartLabels = {
   interval: (from, to, includesTo) => `[${NUMBERS.format(from)}, ${NUMBERS.format(to)}${includesTo ? "]" : ")"}`,
   excluded: (rows) => `Rows left out, with no number to count: ${NUMBERS.format(rows)}`,
   references: "Reference lines",
+  better: "Better",
+  worse: "Worse",
+  typical: "Typical",
+  range: "Range",
+  rangeOf: (min, max) => `${min} – ${max}`,
+  invertedRange: "minimum above maximum",
+  withRange: (value, range) => `${value}, range ${range}`,
+  invertedRows: (rows) => `Rows with a minimum above the maximum, drawn with no range: ${NUMBERS.format(rows)}`,
+  rangeInverted: (row, column) => `Row ${row}, column "${column}" holds a minimum above its maximum`,
+  total: "Total",
+  refused: "These rows cannot be drawn",
+  announceTotal: (announced, total) => `${announced}. Total: ${total}`,
+  formatShare: (percent) => SHARES.format(percent / 100),
+  withShare: (value, share) => `${value} (${share})`,
+  shareColumn: (series) => `${series}, share`,
+  negativeInStack: (row, column) => `Row ${row}, column "${column}" is negative, so the total of its bar would mislead`,
+  totalTooLarge: (row, column) => `Row ${row}, column "${column}" makes the total of its bar too large to draw`,
+  gridKeyboardHint: "The four arrows move by cell, Home and End go to the ends of a row, Enter selects.",
+  scale: "Scale",
+  noData: "No data",
+  leftOutOfGrid: (rows) => `Rows left out, with no place in the grid: ${NUMBERS.format(rows)}`,
+  repeatedCell: (row, column) => `Row ${row}, column "${column}" repeats a cell already given`,
+  tooManyCells: (row, column) => `Row ${row}, column "${column}" makes more cells than can be drawn`,
+  timelineKeyboardHint:
+    "Left and right arrows move along a lane, up and down to the nearest span of another lane, Enter selects.",
+  startsAt: "Start",
+  endsAt: "End",
+  duration: "Duration",
+  stillRunning: "Still running",
+  formatDuration: (milliseconds) => Duration.text(milliseconds),
+  spanOf: (start, end, duration) => `${start} to ${end}${duration === undefined ? "" : `, ${duration}`}`,
+  endsBeforeStart: (row, column) => `Row ${row}, column "${column}" ends before it starts`,
+  endBeforeStartRows: (rows) => `Rows that end before they start, not drawn: ${NUMBERS.format(rows)}`,
+  timelineLeftOut: (rows) => `Rows left out, with no lane or no start: ${NUMBERS.format(rows)}`,
   announce: (xName, x, series, value) => `${xName} ${x}. ${series}: ${value}`,
   formatNumber: (value) => NUMBERS.format(value),
 };

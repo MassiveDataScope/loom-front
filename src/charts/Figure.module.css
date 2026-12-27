@@ -1,0 +1,78 @@
+/* At the top, so that figures side by side line up however much each one says. */
+.figure {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nt-space-1);
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--nt-font-size-sm);
+  color: var(--nt-color-text);
+}
+
+.label,
+.change {
+  color: var(--nt-color-text-muted);
+}
+
+.value,
+.change {
+  margin: 0;
+}
+
+.value {
+  font-size: var(--nt-font-size-2xl);
+  font-weight: var(--nt-font-weight-strong);
+  font-feature-settings: var(--nt-font-features-data);
+  line-height: var(--nt-font-line-height-tight);
+}
+
+.delta {
+  color: var(--nt-color-text);
+  font-feature-settings: var(--nt-font-features-data);
+}
+
+/* In the line of text, so that the change and its period share a baseline. */
+.delta svg {
+  margin-inline-end: var(--nt-space-1);
+  vertical-align: text-bottom;
+}
+
+.delta[data-tone="good"] {
+  color: var(--nt-color-success);
+}
+
+.delta[data-tone="bad"] {
+  color: var(--nt-color-danger);
+}
+
+/* Stretched to the width; its strokes keep their thickness. */
+.trend {
+  inline-size: 100%;
+  block-size: var(--nt-space-8);
+  overflow: visible;
+  fill: none;
+  stroke: var(--nt-color-border-strong);
+  stroke-width: var(--nt-chart-line-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trend path {
+  vector-effect: non-scaling-stroke;
+}
+
+.end {
+  stroke: var(--nt-color-text);
+  stroke-width: var(--nt-chart-dot-size);
+}
+
+@media print, (forced-colors: active) {
+  .trend {
+    stroke: CanvasText;
+  }
+
+  .end {
+    stroke: CanvasText;
+  }
+}

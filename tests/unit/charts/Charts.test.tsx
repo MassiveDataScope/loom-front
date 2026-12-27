@@ -223,8 +223,8 @@ describe("Histogram", () => {
   it("says there is nothing to draw when no row has a number", () => {
     render(<Histogram source={tableOf([{ place: "x", a: null, b: 1, n: 0 }])} label="Readings" value="a" />);
 
-    screen.getByText("There is no data to draw");
-    screen.getByText("Rows left out, with no number to count: 1");
+    expect(screen.getByText("There is no data to draw")).toBeDefined();
+    expect(screen.getByText("Rows left out, with no number to count: 1")).toBeDefined();
   });
 });
 

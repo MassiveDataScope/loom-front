@@ -54,13 +54,9 @@ const recordDrawing = (page: Page) =>
     };
   });
 
-test("keeps every axis label inside the drawing and clear of the others at 360 pixels", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await recordDrawing(page);
-  await page.goto(`${site.url}#labels`);
-  await expect(page.getByRole("application")).toHaveCount(5);
-
-  const faults = await page.getByRole("application").evaluateAll((plots) =>
+/** What is wrong with the labels drawn: one outside its drawing, or over another. */
+const labelFaults = (page: Page) =>
+  page.getByRole("application").evaluateAll((plots) =>
     plots.flatMap((plot, chart) => {
       const found: string[] = [];
       let seen = 0;
@@ -85,7 +81,25 @@ test("keeps every axis label inside the drawing and clear of the others at 360 p
     }),
   );
 
+test("keeps every axis label inside the drawing and clear of the others at 360 pixels", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await recordDrawing(page);
+  await page.goto(`${site.url}#labels`);
+  await expect(page.getByRole("application")).toHaveCount(5);
+
+  const faults = await labelFaults(page);
+
   expect(faults).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("keeps the labels of the later kinds inside and clear of each other at 360 pixels", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await recordDrawing(page);
+  await page.goto(`${site.url}#morelabels`);
+  await expect(page.getByRole("application")).toHaveCount(4);
+
+  expect(await labelFaults(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
@@ -134,6 +148,35 @@ test("draws 100,000 rows in under a second and keeps both extremes", async ({ pa
   });
   expect(reach.top).toBeLessThan(0.12);
   expect(reach.bottom).toBeGreaterThan(0.75);
+});
+
+test("draws 10,000 cells in under a second and moves among them without stalling", async ({ page, browserName }) => {
+  await page.goto(`${site.url}#grid`);
+  await page.waitForFunction(() => "draw" in window);
+
+  const milliseconds = await page.evaluate(() => (window as unknown as { draw(): Promise<number> }).draw());
+  const plot = page.getByRole("application", { name: "Big" });
+  // Each step is timed from the key to the frame that shows it.
+  const steps = await plot.evaluate(async (element) => {
+    const times: number[] = [];
+    for (let step = 0; step < 60; step += 1) {
+      const start = performance.now();
+      const key = step % 3 === 0 ? "ArrowDown" : "ArrowRight";
+      element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+      times.push(performance.now() - start);
+    }
+    return times.sort((one, other) => one - other);
+  });
+
+  const [median, worst] = [steps[30]!, steps.at(-1)!];
+  console.log(
+    `10,000 cells drawn in ${milliseconds.toFixed(0)} ms; a step takes ${median.toFixed(0)} ms, ` +
+      `${worst.toFixed(0)} ms at worst (${browserName})`,
+  );
+  await expect(page.getByTestId("chart-detail")).toBeVisible();
+  expect(milliseconds).toBeLessThan(1000);
+  expect(worst).toBeLessThanOrEqual(LONGEST_BLOCK_MS);
 });
 
 for (const kind of ["line", "scatter"]) {

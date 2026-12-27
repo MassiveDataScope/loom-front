@@ -3,12 +3,13 @@ import type { ChartLabels } from "./labels.js";
 import { Hatch, Outline, type Glyph } from "./marks.js";
 import type { ReferenceLine } from "./series.js";
 import type { SeriesStyle } from "./series-palette.js";
+import { TileSwatch } from "./TileSwatch.js";
 import styles from "./Chart.module.css";
 
 export interface SwatchProps {
   readonly paint: string;
   readonly dash: string;
-  readonly glyph?: Glyph | undefined;
+  readonly glyph?: Glyph;
 }
 
 /** The sizes a swatch is drawn at, in its own units, which are pixels. */
@@ -16,6 +17,7 @@ const SWATCH = { width: 32, height: 12, point: 4.5 } as const;
 
 /** A small sample of how a series is drawn: its line, its textured bar or its shape of point. */
 export function Swatch({ paint, dash, glyph }: Readonly<SwatchProps>) {
+  if (glyph && "tile" in glyph) return <TileSwatch {...glyph.tile} />;
   return (
     <svg
       className={styles.swatch}
@@ -38,6 +40,14 @@ export function Swatch({ paint, dash, glyph }: Readonly<SwatchProps>) {
           data-shape={glyph.shape}
           points={Outline.of(glyph.shape, [SWATCH.width / 2, SWATCH.height / 2], SWATCH.point).join(" ")}
         />
+      ) : null}
+      {glyph && "isBand" in glyph ? (
+        <g data-band="true">
+          <rect className={styles.swatchBand} width={SWATCH.width} height={SWATCH.height} />
+          {[1, SWATCH.height - 1].map((y) => (
+            <line className={styles.swatchEdge} key={y} x1="0" x2={SWATCH.width} y1={y} y2={y} />
+          ))}
+        </g>
       ) : null}
       {glyph && "hatch" in glyph ? (
         <g data-hatch={glyph.hatch}>

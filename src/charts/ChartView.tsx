@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
+import type { TabularSource } from "../data/index.js";
 import type { ChartModel, ChartPointer, ChartSpot } from "./chart-model.js";
 import type { ChartProps } from "./chart-props.js";
 import { ChartDetail } from "./ChartDetail.js";
@@ -7,11 +8,11 @@ import { ChartFrame } from "./ChartFrame.js";
 import type { PlotContent, PlotScales } from "./engine/canvas-plot.js";
 import type { ChartLabels } from "./labels.js";
 import { PlotView } from "./PlotView.js";
+import { SpotMarker } from "./SpotMarker.js";
 import type { ChartSelection, ReferenceLine } from "./series.js";
 import type { SeriesStyle } from "./series-palette.js";
 import type { ChartSource } from "./use-chart-source.js";
 import { useChartFocus } from "./use-chart-focus.js";
-import styles from "./Chart.module.css";
 
 export interface ChartViewProps<Selection extends ChartSelection> extends Omit<ChartProps<Selection>, "labels"> {
   readonly labels: ChartLabels;
@@ -23,10 +24,16 @@ export interface ChartViewProps<Selection extends ChartSelection> extends Omit<C
   /** The series named in the legend. */
   readonly legend: readonly SeriesStyle[];
   readonly references: readonly ReferenceLine[];
+  /** Why these rows cannot be drawn: said in place of the drawing. */
+  readonly refusal?: string;
+  /** What the table lists, when it is more than the rows of `source`. */
+  readonly tableSource?: TabularSource;
   /** Said under the chart, such as what was left out of it. */
-  readonly note?: string | undefined;
+  readonly note?: string;
   /** Shown with the table of rows, such as what the chart made of them. */
   readonly summary?: ReactNode;
+  /** What the colours of the drawing stand for, when they are not series. */
+  readonly scaleKey?: ReactNode;
 }
 
 /** A chart of any kind: its drawing, the element being read with its detail and marks, and what surrounds them. */
@@ -43,13 +50,16 @@ export function ChartView<Selection extends ChartSelection>({
   content,
   legend,
   references,
+  refusal,
+  tableSource,
   note,
   summary,
+  scaleKey,
 }: Readonly<ChartViewProps<Selection>>) {
   const { snapshot, columns, firstRow } = rows;
   const isLoading = status ? status.kind === "running" : snapshot.completeness === "open";
   // With nothing to draw: kept while the next rows are on their way, cleared once there will be none.
-  const drawing = content ?? (isLoading ? undefined : null);
+  const drawing = content ?? (isLoading && refusal === undefined ? undefined : null);
   const [hasDrawing, setHasDrawing] = useState(false);
   if (drawing !== undefined && hasDrawing !== (drawing !== null)) setHasDrawing(drawing !== null);
 
@@ -60,16 +70,8 @@ export function ChartView<Selection extends ChartSelection>({
 
   const pick = (pointer: ChartPointer) => (model && scales ? model.pick(pointer, scales) : undefined);
 
-  const marker = (kind: string, { x, y, paint, series }: ChartSpot) =>
-    y === null || !scales ? null : (
-      <span
-        key={`${kind}-${series}`}
-        aria-hidden="true"
-        data-marker={kind}
-        className={styles.marker}
-        style={{ left: scales.x(x), top: scales.y(y), background: paint }}
-      />
-    );
+  const marker = (kind: string, spot: ChartSpot) =>
+    scales ? <SpotMarker key={`${kind}-${spot.series}`} kind={kind} spot={spot} scales={scales} /> : null;
 
   const anchor = place && model && scales ? DetailAnchor.of(model.spot(place), scales) : DetailAnchor.UNMEASURED;
 
@@ -86,8 +88,11 @@ export function ChartView<Selection extends ChartSelection>({
       series={legend}
       references={references}
       announcement={focus.announcement}
+      refusal={refusal}
+      tableSource={tableSource}
       note={note}
       summary={summary}
+      scaleKey={scaleKey}
       onKeyDown={focus.onKeyDown}
       onHover={(pointer) => {
         const at = pick(pointer);
@@ -104,10 +109,10 @@ export function ChartView<Selection extends ChartSelection>({
       onBlur={focus.close}
     >
       <PlotView label={label} content={drawing} onScales={onScales} />
+      {selected && model ? marker("selected", model.spot(selected)) : null}
       {place && model
         ? model.spots(place).map((spot) => marker(spot.series === place.series ? "active" : "focus", spot))
         : null}
-      {selected && model ? marker("selected", model.spot(selected)) : null}
       {place && model ? (
         <ChartDetail anchor={anchor} content={model.detail(place)} references={references} labels={labels} />
       ) : null}

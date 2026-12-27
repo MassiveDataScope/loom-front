@@ -282,7 +282,7 @@ describe("LineChart states", () => {
       />,
     );
 
-    screen.getByText("Aún sin datos");
+    expect(screen.getByText("Aún sin datos")).toBeDefined();
   });
 });
 

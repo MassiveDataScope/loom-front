@@ -18,6 +18,15 @@ export interface ChartSpot {
   readonly paint: string;
   /** Which series it belongs to. */
   readonly series: number;
+  /** The rectangle an element takes, in values, for one that is an area, such as a cell. */
+  readonly area?: {
+    readonly x1: number;
+    readonly x2: number;
+    readonly y1: number;
+    readonly y2: number;
+    /** Whether it lies in the lower half of the drawing, so that what describes it goes above. */
+    readonly isLow: boolean;
+  };
 }
 
 export interface ChartDetailValue extends SeriesStyle {
@@ -30,6 +39,10 @@ export interface ChartDetailContent {
   readonly name: string;
   readonly at: string;
   readonly values: readonly ChartDetailValue[];
+  /** Other things known of the element, which are no series and have no swatch. */
+  readonly facts?: readonly { readonly label: string; readonly value: string }[];
+  /** The sum the values are part of, in a chart that stacks them. */
+  readonly total?: string;
 }
 
 /** What is read out on reaching a place. */
@@ -38,6 +51,7 @@ export interface ChartReading {
   readonly at: string;
   readonly series: string;
   readonly value: string;
+  readonly total?: string;
 }
 
 /**
@@ -54,6 +68,8 @@ export interface ChartModel<Selection extends ChartSelection = ChartSelection> {
   idOf(place: ChartPlace): number;
   /** Where the element named `id` is now; the first position when it has left. */
   positionOf(id: number, series: number): number;
+  /** The series of the element named `id`, where the series themselves move as the source does. */
+  seriesOf?(id: number): number;
   read(place: ChartPlace): ChartReading;
   detail(place: ChartPlace): ChartDetailContent;
   spot(place: ChartPlace): ChartSpot;

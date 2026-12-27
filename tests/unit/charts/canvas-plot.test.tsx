@@ -5,18 +5,20 @@ import { CanvasPlot, type PlotContent, type PlotScales } from "../../../src/char
 const engine = vi.hoisted(() => {
   interface Axis {
     format?: (value: unknown) => string;
+    values?: number[];
   }
   interface Spec {
     marks: unknown[];
-    scales: { x: { axis: { ticks: Axis } }; y: { axis: { ticks: Axis } } };
+    scales: { x: { axis: { ticks: Axis } }; y: { axis: { ticks: Axis }; scale: { domain(): number[] } } };
     theme: { foreground: string; grid: string };
   }
   interface Scene {
     width: number;
+    height?: number;
     scales: Record<"x" | "y", { map(value: unknown): number; invert(pixel: number): number }>;
   }
   interface Options {
-    definition: { chart(size: { width: number }): Spec };
+    definition: { chart(size: { width: number; height?: number }): Spec };
     onRender(rendered: { scene: Scene }): void;
   }
   const host = { update: vi.fn<(options: Options) => void>(), destroy: vi.fn() };
@@ -124,6 +126,51 @@ describe("CanvasPlot", () => {
 
     expect([scales.x(1000), scales.y(2), scales.xValueAt(40), scales.width]).toEqual([40, 12, 7, 300]);
     expect(x.map).toHaveBeenCalledWith(isTime ? new Date(1000) : 1000);
+  });
+
+  it("puts the values across and the categories down, first on top, when horizontal", () => {
+    const categories = { count: 2, label: (place: number) => `c${place}` };
+    const { options } = mounted(content({ isHorizontal: true, categories, x: [-0.5, 1.5], y: [0, 5] }));
+
+    const spec = options.definition.chart({ width: 400 });
+    const x = { map: (value: number) => value * 10, invert: (pixel: number) => pixel / 10 };
+    const y = { map: (value: number) => value * 100, invert: (pixel: number) => pixel / 100 };
+    options.onRender({ scene: { width: 400, height: 250, scales: { x, y } } });
+    const scales = onScales.mock.calls[0]![0];
+
+    expect(spec.scales.x.axis.ticks.format?.(2)).toBe("n2");
+    expect(spec.scales.y.axis.ticks.format?.(1)).toBe("c1");
+    expect(spec.scales.y.scale.domain()).toEqual([1.5, -0.5]);
+    expect([scales.x(1), scales.y(2), scales.xValueAt(100), scales.horizontal]).toEqual([100, 20, 1, { height: 250 }]);
+  });
+
+  it.each([
+    ["a fill, its two edges and the whisker of a lone point", false, 4],
+    ["only the edges and the whisker under forced colours", true, 3],
+  ])("draws a band as %s", (_case, matches, marks) => {
+    vi.stubGlobal("matchMedia", () => ({ matches }));
+    const points = [
+      { x: 0, low: 1, high: 2 },
+      { x: 1, low: 1, high: 3 },
+      { x: 2, low: null, high: null },
+      { x: 3, low: 2, high: 4 },
+    ];
+    const { options } = mounted(
+      content({ lines: () => [], rules: [], bands: () => [{ paint: "var(--nt-color-text)", points }] }),
+    );
+
+    // The rules are a mark of their own even when there are none.
+    expect(options.definition.chart({ width: 100 }).marks).toHaveLength(marks + 1);
+  });
+
+  it("labels rows down the side, the first on top, at the places it is given", () => {
+    const rows = { places: [0.5, 2], label: (place: number) => `r${place}` };
+
+    const spec = mounted(content({ rows, y: [-0.5, 2.5] })).options.definition.chart({ width: 400, height: 200 });
+
+    expect(spec.scales.y.scale.domain()).toEqual([2.5, -0.5]);
+    expect(spec.scales.y.axis.ticks.values).toEqual([0.5, 2]);
+    expect(spec.scales.y.axis.ticks.format?.(2)).toBe("r2");
   });
 
   it("redraws once in the next frame when ancestors change, such as for a new theme", async () => {

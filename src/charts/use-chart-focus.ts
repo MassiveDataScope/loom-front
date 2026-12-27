@@ -39,7 +39,7 @@ export function useChartFocus<Selection extends ChartSelection>({
 
   const place = ((): ChartPlace | undefined => {
     if (!model || focus?.columns !== columns) return undefined;
-    const series = Math.min(focus.series, model.seriesCount - 1);
+    const series = Math.min(model.seriesOf?.(focus.id) ?? focus.series, model.seriesCount - 1);
     return model.countOf(series) === 0 ? undefined : { position: model.positionOf(focus.id, series), series };
   })();
 
@@ -51,8 +51,9 @@ export function useChartFocus<Selection extends ChartSelection>({
   function moveTo(next: ChartPlace): void {
     if (!model) return;
     show(next, false);
-    const { name, at, series, value } = model.read(next);
-    setAnnouncement(labels.announce(name, at, series, value));
+    const { name, at, series, value, total } = model.read(next);
+    const said = labels.announce(name, at, series, value);
+    setAnnouncement(total === undefined ? said : labels.announceTotal(said, total));
   }
 
   function select(at: ChartPlace): void {

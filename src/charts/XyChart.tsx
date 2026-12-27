@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
 import type { PlotContent } from "./engine/canvas-plot.js";
@@ -9,7 +9,7 @@ import type { ChartSeries, ReferenceLine, RowSelection } from "./series.js";
 import { SeriesData } from "./series-data.js";
 import { TimeAxisFormat } from "./time-axis-format.js";
 import { useByValue } from "./use-by-value.js";
-import { useChartSource, useSeriesStyles } from "./use-chart-source.js";
+import { useChartSource, useSeriesStyles, useSourceRead } from "./use-chart-source.js";
 
 export interface XyChartProps {
   /** The column along x: numbers, or dates and timestamps drawn as UTC time. */
@@ -34,16 +34,16 @@ export function XyChart({
   const series = useByValue(seriesProp);
   const references = useByValue(referencesProp);
   const rows = useChartSource(props.source);
-  const { snapshot, columns, firstRow } = rows;
+  const { firstRow } = rows;
   const styles = useByValue(useSeriesStyles(series));
-  // `snapshot` is a dependency although it is not read here: the rows change behind `source`.
-  const data = useMemo(() => {
-    void snapshot;
-    void columns;
-    const names = series.map(({ column }) => column);
-    const read = SeriesData.read(props.source, x, names);
-    return read?.hasValues ? read : undefined;
-  }, [props.source, snapshot, columns, x, series]);
+  const data = useSourceRead(
+    rows,
+    useCallback(() => {
+      const names = series.map(({ column }) => column);
+      const read = SeriesData.read(props.source, x, names);
+      return read?.hasValues ? read : undefined;
+    }, [props.source, x, series]),
+  );
   const model = useMemo(() => data && new LineModel(data, styles, firstRow), [data, styles, firstRow]);
 
   const content = useMemo((): PlotContent | undefined => {
