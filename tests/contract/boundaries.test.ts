@@ -24,6 +24,8 @@ describe("layer boundaries (constitution IV)", () => {
     ["src/http/x.ts", importOf("react")],
     ["src/http/x.ts", importOf("apache-arrow")],
     ["src/http/x.ts", importOf("../arrow")],
+    ["src/data/x.ts", importOf("apache-arrow")],
+    ["src/data/x.ts", importOf("react")],
     ["src/arrow/x.ts", importOf("react")],
     ["src/arrow/x.ts", importOf("../http")],
     ["src/react/x.ts", importOf("../arrow")],
@@ -80,12 +82,13 @@ describe("layer boundaries (constitution IV)", () => {
 const LAYER_TABLE = {
   core: { values: [], types: [] },
   http: { values: ["core"], types: [] },
-  arrow: { values: ["core"], types: [] },
+  data: { values: ["core"], types: [] },
+  arrow: { values: ["core", "data"], types: [] },
   react: { values: ["core"], types: ["arrow"] },
   ui: { values: [], types: ["core"] },
-  grid: { values: ["ui"], types: ["core", "arrow"] },
+  grid: { values: ["data", "ui"], types: ["core", "arrow"] },
   testing: { values: [], types: ["core", "arrow", "ui"] },
-  "testing/vitest": { values: [], types: ["core", "arrow", "ui", "testing"] },
+  "testing/vitest": { values: [], types: ["core", "data", "arrow", "ui", "testing"] },
 } as const satisfies Record<string, { values: readonly string[]; types: readonly string[] }>;
 type Layer = keyof typeof LAYER_TABLE;
 const LAYER_NAMES = Object.keys(LAYER_TABLE) as Layer[];

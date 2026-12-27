@@ -19,6 +19,7 @@ export const CLIENT_ERROR_CODES = [
   "query_running",
   "query_failed",
   "query_cancelled",
+  "invalid_row",
 ] as const;
 export type ClientErrorCode = (typeof CLIENT_ERROR_CODES)[number];
 

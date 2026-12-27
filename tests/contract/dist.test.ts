@@ -20,6 +20,7 @@ const JSX = ["react/jsx-runtime"];
 const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
   "core.js": [],
   "http.js": ["openapi-fetch"],
+  "data.js": [],
   "arrow.js": ["apache-arrow"],
   "react.js": ["react"],
   "ui.js": ["react", ...JSX],
@@ -129,7 +130,7 @@ describe("the built package", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets).toHaveLength(19);
+    expect(targets).toHaveLength(21);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 
@@ -154,6 +155,7 @@ const CONSUMER = join(ROOT, "tests", "contract", "__consumer__.ts");
 const CONSUMER_SOURCE = `
 import { ApiError } from "${PACKAGE.name}/core";
 import { LoomClient } from "${PACKAGE.name}/http";
+import { JsonTable, type TabularSource } from "${PACKAGE.name}/data";
 import { ResultBuffer } from "${PACKAGE.name}/arrow";
 import { useQuerySession } from "${PACKAGE.name}/react";
 import { Column, ColumnType, ErrorNotice, ThemePreference } from "${PACKAGE.name}/ui";
@@ -164,10 +166,11 @@ import { describeCsrfTokenSourceContract } from "${PACKAGE.name}/testing/vitest"
 const header: GridColumn = { index: 0, column: new Column("id", ColumnType.parse("int64")) };
 const status: number = ApiError.fromClientFailure("over_budget", "message").status;
 const csrf: string | null = new MemoryCsrfTokenSource("a-token").loadCsrfToken();
+const sources: TabularSource[] = [new JsonTable({ columns: [{ name: "id", type: "int64" }] }), new ResultBuffer()];
 // The one expected error: if types were lost to \`any\`, this would compile.
 const wrong: number = header.column.name;
 
-export { LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, describeCsrfTokenSourceContract, status, csrf, wrong };
+export { LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, describeCsrfTokenSourceContract, status, csrf, sources, wrong };
 `;
 
 function diagnosticsFor(options: ts.CompilerOptions): string[] {

@@ -21,6 +21,7 @@ import {
 import { ChoiceGroup } from "./ChoiceGroup";
 import { GridDemo } from "./GridDemo";
 import { NoticeDemo } from "./NoticeDemo";
+import { SourceDemo } from "./SourceDemo";
 import styles from "./playground.module.css";
 
 const THEME_OPTIONS: readonly Theme[] = ["system", "light", "dark"];
@@ -74,6 +75,8 @@ function Playground() {
       </div>
 
       <GridDemo />
+
+      <SourceDemo />
 
       <NoticeDemo center={notices} />
 

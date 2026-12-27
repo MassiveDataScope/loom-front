@@ -7,4 +7,9 @@
 export { describeCsrfTokenSourceContract, type CsrfSourceFactory } from "./csrf-token-source.contract.js";
 export { describePreferenceStoreContract, type PreferenceStoreFactory } from "./preference-store.contract.js";
 export { describeTokenSourceContract, type TokenSourceFactory } from "./token-source.contract.js";
+export {
+  describeTabularSourceContract,
+  type TabularSourceFactory,
+  type TabularSourceHarness,
+} from "./tabular-source.contract.js";
 export { describeArrowQueryTransportContract, type ArrowTransportFactory } from "./arrow-query-transport.contract.js";
