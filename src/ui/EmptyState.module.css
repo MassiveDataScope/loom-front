@@ -10,6 +10,7 @@
 
 .title {
   margin: 0;
+  font-family: var(--nt-font-family-heading);
   font-size: var(--nt-font-size-lg);
   font-weight: var(--nt-font-weight-strong);
 }

@@ -44,10 +44,9 @@ export interface ResultsGridProps {
 
 const HEADER_ROW = -1;
 const ROW_HEIGHT = 28;
-/** 32px of row plus the 2px family top rule (see ResultsGrid.module.css). */
-const HEADER_HEIGHT = 34;
+const HEADER_HEIGHT = 32;
 /** Row-number gutter: keeps the line under the eye while scrolling sideways through dozens of columns. */
-const GUTTER_WIDTH = 48;
+const GUTTER_WIDTH = 68;
 /** Column 0 is frozen right after the gutter: always keep it mounted regardless of horizontal scroll. */
 const FROZEN_COLUMN = 0;
 const DEFAULT_COLUMN_WIDTH = 160;

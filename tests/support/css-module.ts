@@ -5,6 +5,12 @@ const ROOT = join(import.meta.dirname, "..", "..");
 const COMMENT = /\/\*[\s\S]*?\*\//g;
 const REGEXP_SPECIALS = /[.*+?^${}()|[\]\\>]/g;
 
+export interface CssRule {
+  /** As written, with its line breaks folded into spaces. */
+  readonly selector: string;
+  readonly declarations: string;
+}
+
 /** A stylesheet of the library, without its comments, read for the rules a style test pins. */
 export class CssModule {
   private constructor(readonly text: string) {}
@@ -24,5 +30,13 @@ export class CssModule {
     const match = new RegExp(`(^|})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(this.text);
     if (match === null) throw new Error(`rule ${selector} not found`);
     return match[2] ?? "";
+  }
+
+  /** Every style rule, those inside an at-rule included, in source order. */
+  rules(): CssRule[] {
+    return [...this.text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector = "", declarations = ""]) => ({
+      selector: selector.trim().replace(/\s+/g, " "),
+      declarations,
+    }));
   }
 }

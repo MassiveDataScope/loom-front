@@ -4,10 +4,11 @@
   align-items: flex-start;
   gap: var(--nt-space-2);
   padding: var(--nt-space-3);
-  border: var(--nt-border-width) solid var(--nt-color-danger);
-  border-radius: var(--nt-radius-sm);
+  border: var(--nt-border-width) solid transparent; /* drawn only by forced colours, which drop the ground */
+  border-radius: var(--nt-radius-md);
   background: var(--nt-color-danger-surface);
   color: var(--nt-color-text);
+  overflow-wrap: anywhere;
 }
 
 .title {
@@ -22,7 +23,8 @@
 
 .meta {
   display: flex;
-  gap: var(--nt-space-3);
+  flex-wrap: wrap;
+  gap: 0 var(--nt-space-3);
   color: var(--nt-color-text-muted);
   font-size: var(--nt-font-size-sm);
 }

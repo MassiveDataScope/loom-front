@@ -11,7 +11,6 @@
   flex: 1;
   min-block-size: 0;
   overflow: auto;
-  margin: 0 var(--nt-space-3);
   border: var(--nt-border-width) solid var(--nt-color-border);
   border-radius: var(--nt-radius-md);
   background: var(--nt-color-bg);
@@ -63,7 +62,7 @@
   background: var(--nt-color-surface);
 }
 
-/* Row-number gutter: a sunken well, sticky under the same ruled paper as the data it counts. */
+/* Row-number gutter: quieter than the data it counts, and always in view. */
 .gutter {
   position: sticky;
   inset-inline-start: 0;
@@ -73,26 +72,32 @@
   align-items: center;
   justify-content: flex-end;
   block-size: 100%;
-  padding-inline-end: var(--nt-space-3);
+  padding-inline: var(--nt-space-1-5) var(--nt-space-2);
   border-inline-end: var(--nt-border-width) solid var(--nt-color-border);
-  background: var(--nt-color-surface-sunken);
+  background: var(--nt-color-surface);
   color: var(--nt-color-text-subtle);
   font-family: var(--nt-font-family-mono);
   font-size: var(--nt-font-size-xs);
 }
 
-.row .gutter {
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      var(--nt-color-rule) 0 var(--nt-border-width),
-      transparent var(--nt-border-width) var(--nt-space-1)
-    ),
-    var(--nt-color-surface-sunken);
+/* The row in use: a dot at the margin's start and its number in ink, which tells it apart without the colour. */
+.row[data-active="true"] .gutter {
+  justify-content: space-between;
+  color: var(--nt-color-text);
+  font-weight: var(--nt-font-weight-strong);
+}
+
+.row[data-active="true"] .gutter::before {
+  content: "";
+  flex: none;
+  inline-size: var(--nt-space-1-5);
+  block-size: var(--nt-space-1-5);
+  border-radius: var(--nt-radius-full);
+  background: var(--nt-color-brand);
 }
 
 /*
- * Frozen first data column, right after the 48px gutter: ResultsGrid.tsx keeps its transform in
+ * Frozen first data column, right after the gutter: ResultsGrid.tsx keeps its transform in
  * step with the horizontal scroll offset so it stays in view (position: sticky was tried and
  * rejected here — inherited from .cell's inset-block-start: 0, it reads as "stick to the
  * viewport's top", not "top of my own row", and misplaces the cell by a full row height).
@@ -115,37 +120,26 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
-  display: flex;
   box-sizing: border-box;
-  align-items: center;
   block-size: 100%;
   padding: 0 var(--nt-space-3);
   overflow: hidden;
   white-space: nowrap;
+}
+
+/* A block, not a flex box: only a block's own text ends in an ellipsis, and a number cut from the start would read as
+   another number. */
+.cell {
+  --nt-cell-bg: var(--nt-color-bg);
+  align-content: center;
+  background: var(--nt-cell-bg);
+  font-family: var(--nt-font-family-mono);
+  font-size: var(--nt-font-size-sm);
   text-overflow: ellipsis;
 }
 
-.headerCell[data-align="end"],
 .cell[data-align="end"] {
-  justify-content: flex-end;
-}
-
-/*
- * Ruled paper: a hairline every 4px behind every data cell, drawn per cell so rows align. The
- * solid layer is a custom property, not a second `background` declaration, so hovering a row only
- * repaints a colour, not the whole layered background.
- */
-.cell {
-  --nt-cell-bg: var(--nt-color-bg);
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      var(--nt-color-rule) 0 var(--nt-border-width),
-      transparent var(--nt-border-width) var(--nt-space-1)
-    ),
-    var(--nt-cell-bg);
-  font-family: var(--nt-font-family-mono);
-  font-size: var(--nt-font-size-sm);
+  text-align: end;
 }
 
 .row:hover .cell,
@@ -157,7 +151,7 @@
   color: var(--nt-color-null);
 }
 
-/* NULL as a hollow ring: the word stays in the DOM for assistive tech, painted away for sighted users. */
+/* NULL as a dash, never a ring, which a false already is: the word stays in the DOM for assistive tech, painted away for sighted users. */
 .cell[data-kind="null"] {
   font-size: 0;
   color: transparent;
@@ -165,14 +159,14 @@
 
 .cell[data-kind="null"]::before {
   content: "";
+  display: inline-block;
   box-sizing: border-box;
   inline-size: var(--nt-size-glyph);
-  block-size: var(--nt-size-glyph);
-  border: var(--nt-border-width) solid var(--nt-color-text-subtle);
-  border-radius: var(--nt-radius-full);
+  border-block-start: var(--nt-border-width-strong) solid var(--nt-color-text-subtle);
+  vertical-align: middle;
 }
 
-/* Booleans as glyphs only: a filled green dot for true, a hollow rust one for false. The word stays for AT. */
+/* Booleans as glyphs only: a filled green dot for true, a hollow teal one for false. The word stays for AT. */
 .cell[data-value="true"],
 .cell[data-value="false"] {
   gap: 0;
@@ -183,6 +177,7 @@
 .cell[data-value="true"]::before,
 .cell[data-value="false"]::before {
   content: "";
+  display: inline-block;
   box-sizing: border-box;
   inline-size: var(--nt-size-glyph);
   block-size: var(--nt-size-glyph);
@@ -199,35 +194,17 @@
   border-color: var(--nt-color-type-boolean);
 }
 
-/* An instrument-panel dial: a 2px top rule in the column's own data-type colour. */
+/* Opaque: the other headers scroll under the frozen one. */
 .headerCell {
+  display: flex;
+  align-items: center;
   gap: var(--nt-space-1-5);
-  border-block-start: var(--nt-focus-width) solid transparent;
+  background: var(--nt-color-surface);
   color: var(--nt-color-text-muted);
 }
 
-.headerCell[data-family="integer"] {
-  border-block-start-color: var(--nt-color-type-integer);
-}
-
-.headerCell[data-family="decimal"] {
-  border-block-start-color: var(--nt-color-type-decimal);
-}
-
-.headerCell[data-family="text"] {
-  border-block-start-color: var(--nt-color-type-text);
-}
-
-.headerCell[data-family="temporal"] {
-  border-block-start-color: var(--nt-color-type-temporal);
-}
-
-.headerCell[data-family="boolean"] {
-  border-block-start-color: var(--nt-color-type-boolean);
-}
-
-.headerCell[data-family="nested"] {
-  border-block-start-color: var(--nt-color-type-nested);
+.headerCell[data-align="end"] {
+  justify-content: flex-end;
 }
 
 .headerCell[data-active="true"] {
@@ -244,8 +221,9 @@
   text-overflow: ellipsis;
 }
 
+/* A cell shows it is in use however it was reached, by pointer too: it is the grid's place, not only a focus hint. */
 .headerCell:focus-visible,
-.cell:focus-visible {
+.cell:focus {
   outline: var(--nt-focus-width) solid var(--nt-color-focus);
   outline-offset: calc(-1 * var(--nt-focus-width));
   background: var(--nt-color-selection);
@@ -295,14 +273,13 @@
 .notice {
   margin-block-end: var(--nt-space-2);
   padding: var(--nt-space-2) var(--nt-space-3);
-  border: var(--nt-border-width) solid var(--nt-color-warning);
-  border-radius: var(--nt-radius-sm);
-  background: var(--nt-color-surface);
+  border: var(--nt-border-width) solid transparent; /* drawn only by forced colours, which drop the ground */
+  border-radius: var(--nt-radius-md);
+  background: var(--nt-color-warning-surface);
   font-size: var(--nt-font-size-sm);
 }
 
 .notice[data-kind="failed"] {
-  border-color: var(--nt-color-danger);
   background: var(--nt-color-danger-surface);
 }
 
@@ -313,7 +290,7 @@
   max-block-size: 40%;
   padding: var(--nt-space-3);
   border: var(--nt-border-width) solid var(--nt-color-border-strong);
-  border-radius: var(--nt-radius-sm);
+  border-radius: var(--nt-radius-md);
   background: var(--nt-color-surface);
 }
 
@@ -335,4 +312,17 @@
   font-family: var(--nt-font-family-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Forced colours drop backgrounds: the row's mark and a true keep one of the system's own. */
+@media (forced-colors: active) {
+  .row[data-active="true"] .gutter::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .cell[data-value="true"]::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
 }

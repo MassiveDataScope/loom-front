@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SourceTree } from "../../support/source-tree";
+import { EVERY_SURFACE, ThemeColours, THEMES } from "../../support/theme-colours";
 
 const SRC = join(import.meta.dirname, "..", "..", "..", "src");
 
@@ -19,125 +20,83 @@ describe("design tokens", () => {
   });
 
   it("declares every colour once, for both themes", () => {
-    const colours = [...tokens.matchAll(/(--nt-color-[a-z-]+)\s*:\s*([^;]+);/g)];
-    expect(colours.length).toBeGreaterThan(8);
-    expect(new Set(colours.map((match) => match[1])).size).toBe(colours.length);
-    expect(colours.filter((match) => !match[2]?.startsWith("light-dark("))).toEqual([]);
+    const declared = [...tokens.matchAll(/(--nt-color-[a-z-]+)\s*:\s*([^;]+);/g)];
+    expect(declared.length).toBeGreaterThan(8);
+    expect(new Set(declared.map((match) => match[1])).size).toBe(declared.length);
+    const single = declared.filter((match) => !match[2]?.startsWith("light-dark("));
+    expect(single.map((match) => [match[1], match[2]])).toEqual([["--nt-color-focus", "var(--nt-color-brand)"]]);
   });
 
-  const lightDark = (name: string): { light: string; dark: string } => {
-    const match = tokens.match(new RegExp(`${name}:\\s*light-dark\\(([^,]+),\\s*([^)]+)\\)`));
-    const [, light, dark] = match ?? [];
-    if (light === undefined || dark === undefined) throw new Error(`token ${name} not found`);
-    return { light: light.trim(), dark: dark.trim() };
-  };
-
-  const toRgb = (hex: string): readonly [number, number, number] => {
-    const value = hex.replace("#", "");
-    return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
-  };
-
-  const channelLuminance = (channel: number): number => {
-    const normalised = channel / 255;
-    return normalised <= 0.04045 ? normalised / 12.92 : ((normalised + 0.055) / 1.055) ** 2.4;
-  };
-
-  const relativeLuminance = (hex: string): number => {
-    const [r, g, b] = toRgb(hex);
-    return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
-  };
-
-  const contrastRatio = (a: string, b: string): number => {
-    const [la, lb] = [relativeLuminance(a), relativeLuminance(b)];
-    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-  };
-
-  const themes = ["light", "dark"] as const;
+  const colours = new ThemeColours(tokens);
 
   /** Every pair of `foreground` on each of `grounds`, in both themes, at `minimum`:1 or more. */
   const expectContrast = (foreground: string, grounds: readonly string[], minimum: number): void => {
-    const colour = lightDark(foreground);
-    for (const groundName of grounds) {
-      const ground = lightDark(groundName);
-      for (const theme of themes) {
+    for (const ground of grounds) {
+      for (const theme of THEMES) {
         expect(
-          contrastRatio(colour[theme], ground[theme]),
-          `${foreground} on ${groundName}, ${theme}`,
+          colours.contrast(foreground, ground, theme),
+          `${foreground} on ${ground}, ${theme}`,
         ).toBeGreaterThanOrEqual(minimum);
       }
     }
   };
 
-  /** The hue of a #rrggbb colour, in degrees (0 for a grey, which has none). */
-  const hueOf = (hex: string): number => {
-    const [r, g, b] = toRgb(hex).map((channel) => channel / 255);
-    if (r === undefined || g === undefined || b === undefined) throw new Error(`${hex} is not #rrggbb`);
-    const max = Math.max(r, g, b);
-    const delta = max - Math.min(r, g, b);
-    if (delta === 0) return 0;
-    const sector = max === r ? ((g - b) / delta + 6) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
-    return sector * 60;
-  };
-
   const TYPE_FAMILIES = ["integer", "decimal", "text", "temporal", "boolean", "nested"];
 
-  /** The shortest distance between two hues on the colour wheel. */
-  const hueDistance = (a: string, b: string): number => {
-    const distance = Math.abs(hueOf(a) - hueOf(b)) % 360;
-    return Math.min(distance, 360 - distance);
-  };
-
-  const ACCENT_GROUNDS = [
-    "--nt-color-bg",
-    "--nt-color-surface",
-    "--nt-color-surface-raised",
-    "--nt-color-surface-sunken",
-    "--nt-color-surface-hover",
-    "--nt-color-selection",
-    "--nt-color-accent-surface",
-  ];
-
   it("keeps the accent readable as text (>= 4.5:1) on every surface it can sit on, so links need no second token", () => {
-    expectContrast("--nt-color-accent", ACCENT_GROUNDS, 4.5);
+    expectContrast("--nt-color-accent", EVERY_SURFACE, 4.5);
   });
 
   it("keeps a label on the accent fill readable (>= 4.5:1)", () => {
     expectContrast("--nt-color-on-accent", ["--nt-color-accent", "--nt-color-accent-hover"], 4.5);
   });
 
-  it("keeps the focus ring visible (>= 3:1) on every surface", () => {
-    expectContrast("--nt-color-focus", ACCENT_GROUNDS, 3);
+  it.each(["--nt-color-brand", "--nt-color-focus"])("keeps %s visible (>= 3:1) on every surface", (name) => {
+    expectContrast(name, EVERY_SURFACE, 3);
   });
 
-  it("keeps danger readable as text (>= 4.5:1) on the page, the chrome and its own surface, and its label on its fill", () => {
-    expectContrast("--nt-color-danger", ["--nt-color-bg", "--nt-color-surface", "--nt-color-danger-surface"], 4.5);
+  it.each(["--nt-color-info", "--nt-color-success", "--nt-color-warning"])(
+    "keeps %s readable as text (>= 4.5:1) on every surface and on its own",
+    (name) => {
+      expectContrast(name, [...EVERY_SURFACE, `${name}-surface`], 4.5);
+    },
+  );
+
+  it("tells the page from what lies on it, in both themes", () => {
+    const [canvas, bg] = [colours.colour("--nt-color-canvas"), colours.colour("--nt-color-bg")];
+    for (const theme of THEMES) expect(canvas[theme], theme).not.toBe(bg[theme]);
+    expect(tokens).toMatch(/\nbody\s*\{[^}]*background:\s*var\(--nt-color-canvas\)/);
+  });
+
+  it("keeps danger readable as text (>= 4.5:1) on every surface and on its own, and its label on its fill", () => {
+    expectContrast("--nt-color-danger", [...EVERY_SURFACE, "--nt-color-danger-surface"], 4.5);
     expectContrast("--nt-color-on-danger", ["--nt-color-danger", "--nt-color-danger-hover"], 4.5);
   });
 
   it.each(["--nt-color-danger"])(
-    "keeps %s at least 30 degrees of hue away from the accent, so an error never reads as a link",
+    "keeps %s at least 30 degrees of hue away from the brand, so an error never reads as a mark of where you are",
     (name) => {
-      const accent = lightDark("--nt-color-accent");
-      const colour = lightDark(name);
-      for (const theme of themes)
-        expect(hueDistance(colour[theme], accent[theme]), `${name}, ${theme}`).toBeGreaterThanOrEqual(30);
+      for (const theme of THEMES)
+        expect(colours.hueDistance(name, "--nt-color-brand", theme), `${name}, ${theme}`).toBeGreaterThanOrEqual(30);
     },
   );
 
-  it.each(["--nt-color-accent", "--nt-color-danger"])(
-    "keeps every data-type family at least 25 degrees of hue away from %s, so a type never reads as an action or a failure",
+  it.each(["--nt-color-brand", "--nt-color-danger"])(
+    "keeps every data-type family at least 25 degrees of hue away from %s, so a type never reads as the brand or a failure",
     (name) => {
-      const other = lightDark(name);
       for (const family of TYPE_FAMILIES) {
-        const colour = lightDark(`--nt-color-type-${family}`);
-        for (const theme of themes)
-          expect(hueDistance(colour[theme], other[theme]), `${family}, ${theme}`).toBeGreaterThanOrEqual(25);
+        for (const theme of THEMES)
+          expect(
+            colours.hueDistance(`--nt-color-type-${family}`, name, theme),
+            `${family}, ${theme}`,
+          ).toBeGreaterThanOrEqual(25);
       }
     },
   );
 
-  it("styles a bare link in the accent", () => {
+  it("styles a bare link in the accent, always underlined: ink alone does not tell it from the text", () => {
     expect(tokens).toMatch(/:where\(a\)\s*\{[^}]*color:\s*var\(--nt-color-accent\)/);
+    expect(tokens).toMatch(/:where\(a\)\s*\{[^}]*text-decoration-line:\s*underline/);
   });
 
   it("keeps the strong border visible (>= 3:1) on bg, surface and surface-sunken", () => {
@@ -156,6 +115,17 @@ describe("design tokens", () => {
     expect(families).toHaveLength(2);
     for (const family of families) expect(family, family).toMatch(/^ui-(sans-serif|monospace),/);
     expect(tokens).not.toMatch(/@import|@font-face|url\(/);
+  });
+
+  it("sets titles in the interface face unless a product gives them their own", () => {
+    expect(tokens).toMatch(/--nt-font-family-heading:\s*var\(--nt-font-family\);/);
+  });
+
+  it("sizes text at 12, 13, 14 and 16 px", () => {
+    const sizes = ["xs", "sm", "md", "lg"].map((step) =>
+      Number(new RegExp(`--nt-font-size-${step}:\\s*([\\d.]+)rem;`).exec(tokens)?.[1]),
+    );
+    expect(sizes.map((rem) => rem * 16)).toEqual([12, 13, 14, 16]);
   });
 
   it("has no type size below 11px", () => {
@@ -185,15 +155,24 @@ describe("neutral tokens", () => {
 
   /** The chrome: every colour between the Surfaces heading and the Accent heading of tokens.css. */
   const chrome = tokens.slice(tokens.indexOf("── Surfaces"), tokens.indexOf("── Accent"));
-  /** Tinted on purpose: a selected row and the soft accent fill must read as selection and accent. */
-  const TINTED = new Set(["selection", "accent-surface"]);
+  /** Tinted on purpose: a selection must read as one. */
+  const TINTED = new Set(["selection"]);
   const chromeGreys = [
     ...chrome.matchAll(/--nt-color-([a-z-]+):\s*light-dark\(#([0-9a-f]{6}),\s*#([0-9a-f]{6})\)/g),
   ].filter((match) => !TINTED.has(match[1] ?? ""));
 
   it("finds every chrome colour of the surfaces, text and border sections", () => {
     expect(chromeGreys.map((match) => match[1])).toEqual(
-      expect.arrayContaining(["bg", "surface", "text", "text-subtle", "null", "border-subtle"]),
+      expect.arrayContaining([
+        "canvas",
+        "bg",
+        "surface",
+        "accent-surface",
+        "text",
+        "text-subtle",
+        "null",
+        "border-subtle",
+      ]),
     );
   });
 
@@ -229,5 +208,112 @@ describe("the three token tiers (FR-021)", () => {
       .join("\n");
     expect(names.length).toBeGreaterThan(0);
     expect(names.filter((name) => !sources.includes(`var(${name}`))).toEqual([]);
+  });
+});
+
+describe("the token names, which are the contract with every product", () => {
+  const css = readFileSync(join(SRC, "ui", "tokens.css"), "utf8");
+
+  /** The names of 0.1.1. A product may override any of them, so none may be dropped or renamed. */
+  const NAMES_OF_0_1 = [
+    "--nt-border-width",
+    "--nt-border-width-strong",
+    "--nt-color-accent",
+    "--nt-color-accent-hover",
+    "--nt-color-accent-surface",
+    "--nt-color-bg",
+    "--nt-color-border",
+    "--nt-color-border-strong",
+    "--nt-color-border-subtle",
+    "--nt-color-danger",
+    "--nt-color-danger-hover",
+    "--nt-color-danger-surface",
+    "--nt-color-focus",
+    "--nt-color-null",
+    "--nt-color-on-accent",
+    "--nt-color-on-danger",
+    "--nt-color-rule",
+    "--nt-color-selection",
+    "--nt-color-success",
+    "--nt-color-success-surface",
+    "--nt-color-surface",
+    "--nt-color-surface-hover",
+    "--nt-color-surface-raised",
+    "--nt-color-surface-sunken",
+    "--nt-color-text",
+    "--nt-color-text-muted",
+    "--nt-color-text-subtle",
+    "--nt-color-type-boolean",
+    "--nt-color-type-boolean-surface",
+    "--nt-color-type-decimal",
+    "--nt-color-type-decimal-surface",
+    "--nt-color-type-integer",
+    "--nt-color-type-integer-surface",
+    "--nt-color-type-nested",
+    "--nt-color-type-nested-surface",
+    "--nt-color-type-temporal",
+    "--nt-color-type-temporal-surface",
+    "--nt-color-type-text",
+    "--nt-color-type-text-surface",
+    "--nt-color-warning",
+    "--nt-color-warning-surface",
+    "--nt-focus-offset",
+    "--nt-focus-width",
+    "--nt-font-family",
+    "--nt-font-family-mono",
+    "--nt-font-features",
+    "--nt-font-features-data",
+    "--nt-font-line-height",
+    "--nt-font-line-height-tight",
+    "--nt-font-size-2xl",
+    "--nt-font-size-lg",
+    "--nt-font-size-md",
+    "--nt-font-size-sm",
+    "--nt-font-size-xl",
+    "--nt-font-size-xs",
+    "--nt-font-tracking-caps",
+    "--nt-font-tracking-wide",
+    "--nt-font-weight-medium",
+    "--nt-font-weight-regular",
+    "--nt-font-weight-strong",
+    "--nt-motion-ease",
+    "--nt-motion-fast",
+    "--nt-motion-medium",
+    "--nt-motion-slow",
+    "--nt-notice-gap",
+    "--nt-notice-inset-block",
+    "--nt-notice-inset-inline",
+    "--nt-notice-width",
+    "--nt-notice-z",
+    "--nt-radius-full",
+    "--nt-radius-md",
+    "--nt-radius-sm",
+    "--nt-shadow-overlay",
+    "--nt-shadow-raised",
+    "--nt-size-control",
+    "--nt-size-control-lg",
+    "--nt-size-control-xl",
+    "--nt-size-glyph",
+    "--nt-size-icon",
+    "--nt-size-icon-lg",
+    "--nt-size-progress",
+    "--nt-size-touch",
+    "--nt-size-type-badge",
+    "--nt-space-0-5",
+    "--nt-space-1",
+    "--nt-space-1-5",
+    "--nt-space-12",
+    "--nt-space-2",
+    "--nt-space-2-5",
+    "--nt-space-3",
+    "--nt-space-4",
+    "--nt-space-5",
+    "--nt-space-6",
+    "--nt-space-8",
+  ];
+
+  it("keeps every name a product may already override", () => {
+    const declared = new Set([...css.matchAll(/(--nt-[\w-]+)\s*:/g)].map((match) => match[1]));
+    expect(NAMES_OF_0_1.filter((name) => !declared.has(name))).toEqual([]);
   });
 });

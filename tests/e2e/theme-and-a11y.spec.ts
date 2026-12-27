@@ -15,16 +15,26 @@ test("follows the system preference when there is no explicit choice", async ({ 
   await page.goto("/");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(background).toBe("rgb(17, 17, 17)");
+  expect(background).toBe("rgb(16, 16, 16)");
 });
 
-for (const theme of ["light", "dark"] as const) {
-  test(`has no WCAG A/AA violations in the ${theme} theme, grid included`, async ({ page }) => {
+for (const { theme, isDetailOpen } of [
+  { theme: "light", isDetailOpen: false },
+  { theme: "dark", isDetailOpen: false },
+  { theme: "light", isDetailOpen: true },
+  { theme: "dark", isDetailOpen: true },
+]) {
+  const shown = isDetailOpen ? "grid and a cell's detail" : "grid";
+  test(`has no WCAG A/AA violations in the ${theme} theme, ${shown} included`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);
     await page.goto("/");
     await page.getByRole("button", { name: "Partial" }).click();
     await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "100001");
     await page.getByRole("gridcell").first().focus();
+    if (isDetailOpen) {
+      await page.getByRole("gridcell").first().dblclick();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    }
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(

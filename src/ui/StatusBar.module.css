@@ -1,25 +1,36 @@
 .bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: var(--nt-space-1) var(--nt-space-4);
-  padding: var(--nt-space-2) var(--nt-space-3);
-  border: var(--nt-border-width) solid var(--nt-color-border);
-  border-inline-start: var(--nt-size-progress) solid var(--nt-color-border-strong);
-  border-radius: var(--nt-radius-sm);
-  background: var(--nt-color-surface);
+  padding: var(--nt-space-1) 0;
   font-size: var(--nt-font-size-sm);
+  overflow-wrap: anywhere;
 }
 
-.bar[data-tone="success"] {
-  border-inline-start-color: var(--nt-color-success);
+/* The tone, beside the state in words. Browsers print no backgrounds unless asked, and this mark is one. */
+.bar::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  inline-size: var(--nt-space-1);
+  block-size: var(--nt-space-4);
+  margin-inline-end: calc(-1 * var(--nt-space-2));
+  border-radius: var(--nt-radius-full);
+  background: var(--nt-color-border-strong);
+  print-color-adjust: exact;
 }
 
-.bar[data-tone="warning"] {
-  border-inline-start-color: var(--nt-color-warning);
+.bar[data-tone="success"]::before {
+  background: var(--nt-color-success);
 }
 
-.bar[data-tone="danger"] {
-  border-inline-start-color: var(--nt-color-danger);
+.bar[data-tone="warning"]::before {
+  background: var(--nt-color-warning);
+}
+
+.bar[data-tone="danger"]::before {
+  background: var(--nt-color-danger);
 }
 
 .item {
@@ -32,6 +43,14 @@
 }
 
 .value {
-  font-family: var(--nt-font-family-mono);
-  font-weight: var(--nt-font-weight-strong);
+  font-weight: var(--nt-font-weight-medium);
+  font-feature-settings: var(--nt-font-features-data);
+}
+
+/* Forced colours drop backgrounds: the mark keeps one of the system's own. */
+@media (forced-colors: active) {
+  .bar[data-tone]::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
 }
