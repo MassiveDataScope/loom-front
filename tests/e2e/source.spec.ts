@@ -2,6 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("shows the same rows alike from JSON and from Arrow, and passes axe with both (SC-002)", async ({ page }) => {
+  // Axe reads colours as they are at that instant: a button half way through its transition reads as low contrast.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const grid = page.getByRole("grid", { name: "Sample rows" });
   const readings: string[] = [];

@@ -18,7 +18,7 @@ export interface AllowedLooseFunction {
 /**
  * Module-level functions allowed outside a class, each with its motive (constitution III).
  * A component (a function returning JSX) or a hook (one calling a hook) in `src/react`, `src/ui`, `src/grid`,
- * `tests/` or `playground/` needs no entry.
+ * `src/charts`, `tests/` or `playground/` needs no entry.
  */
 export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   {
@@ -371,6 +371,258 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "throws the SecurityError a blocked storage throws",
   },
   {
+    file: "src/charts/labels.ts",
+    name: "DEFAULT_CHART_LABELS.announce",
+    motive: "pure",
+    why: "the English wording of a point's announcement, a label the consumer replaces: joins four strings",
+  },
+  {
+    file: "src/charts/labels.ts",
+    name: "DEFAULT_CHART_LABELS.formatNumber",
+    motive: "pure",
+    why: "the default format of an axis number, a label the consumer replaces",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "tableOf",
+    motive: "pure",
+    why: "an open JsonTable holding some rows",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "plot",
+    motive: "framework",
+    why: "the focusable plot of the rendered chart",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "press",
+    motive: "framework",
+    why: "fires a key on the plot with Testing Library",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "announced",
+    motive: "framework",
+    why: "the text of the live region",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "detail",
+    motive: "framework",
+    why: "the detail box, if shown",
+  },
+  {
+    file: "tests/unit/charts/LineChart.test.tsx",
+    name: "latest",
+    motive: "framework",
+    why: "the last drawing the engine double recorded",
+  },
+  {
+    file: "tests/unit/charts/canvas-plot.test.tsx",
+    name: "content",
+    motive: "pure",
+    why: "what a plot draws, with the parts a case changes",
+  },
+  {
+    file: "tests/unit/charts/canvas-plot.test.tsx",
+    name: "mounted",
+    motive: "framework",
+    why: "puts a plot in the document and gives what it handed the engine",
+  },
+  {
+    file: "src/charts/labels.ts",
+    name: "DEFAULT_CHART_LABELS.interval",
+    motive: "pure",
+    why: "default text of an interval, replaceable as every label",
+  },
+  {
+    file: "src/charts/labels.ts",
+    name: "DEFAULT_CHART_LABELS.excluded",
+    motive: "pure",
+    why: "default text for rows left out, replaceable as every label",
+  },
+  {
+    file: "tests/e2e/chart-lab/main.tsx",
+    name: "rowAt",
+    motive: "pure",
+    why: "one invented row",
+  },
+  {
+    file: "tests/e2e/chart-lab/main.tsx",
+    name: "tableOf",
+    motive: "pure",
+    why: "a whole JsonTable of some rows",
+  },
+  {
+    file: "tests/e2e/chart-lab/main.tsx",
+    name: "show",
+    motive: "framework",
+    why: "renders into the lab page at once",
+  },
+  {
+    file: "tests/e2e/chart-lab/main.tsx",
+    name: "hasSeriesPixels",
+    motive: "framework",
+    why: "reads the canvas of the page",
+  },
+  {
+    file: "tests/e2e/chart-lab/main.tsx",
+    name: "drawBig",
+    motive: "framework",
+    why: "entry point of the lab page",
+  },
+  {
+    file: "tests/e2e/chart-lab/main.tsx",
+    name: "runLive",
+    motive: "framework",
+    why: "entry point of the lab page",
+  },
+  {
+    file: "tests/e2e/chart-lab/main.tsx",
+    name: "showLabels",
+    motive: "framework",
+    why: "entry point of the lab page",
+  },
+  {
+    file: "tests/e2e/chart-lab/main.tsx",
+    name: "showSample",
+    motive: "framework",
+    why: "entry point of the lab page",
+  },
+  {
+    file: "tests/e2e/charts.limits.spec.ts",
+    name: "recordDrawing",
+    motive: "framework",
+    why: "Playwright init script that records canvas calls",
+  },
+  {
+    file: "tests/unit/charts/Charts.test.tsx",
+    name: "tableOf",
+    motive: "pure",
+    why: "a closed JsonTable of some rows",
+  },
+  {
+    file: "tests/unit/charts/Charts.test.tsx",
+    name: "plot",
+    motive: "framework",
+    why: "the focusable plot of the rendered chart",
+  },
+  {
+    file: "tests/unit/charts/Charts.test.tsx",
+    name: "press",
+    motive: "framework",
+    why: "fires a key on the plot with Testing Library",
+  },
+  {
+    file: "tests/unit/charts/Charts.test.tsx",
+    name: "announced",
+    motive: "framework",
+    why: "the text of the live region",
+  },
+  {
+    file: "tests/unit/charts/Charts.test.tsx",
+    name: "detail",
+    motive: "framework",
+    why: "the detail box, if shown",
+  },
+  {
+    file: "tests/unit/charts/Charts.test.tsx",
+    name: "latest",
+    motive: "framework",
+    why: "the last drawing the engine double recorded",
+  },
+  {
+    file: "tests/unit/charts/Charts.test.tsx",
+    name: "boxes",
+    motive: "pure",
+    why: "the bars of the last drawing",
+  },
+  {
+    file: "tests/unit/charts/histogram-bins.test.ts",
+    name: "tableOf",
+    motive: "pure",
+    why: "an open JsonTable of one column",
+  },
+  {
+    file: "tests/unit/charts/histogram-bins.test.ts",
+    name: "countsOf",
+    motive: "pure",
+    why: "the counts of some bins",
+  },
+  {
+    file: "tests/unit/charts/histogram-bins.test.ts",
+    name: "edgesOf",
+    motive: "pure",
+    why: "the edges of some bins",
+  },
+  {
+    file: "tests/unit/charts/scatter-model.test.ts",
+    name: "PIXELS.x",
+    motive: "framework",
+    why: "the engine scales a model takes, as identity",
+  },
+  {
+    file: "tests/unit/charts/scatter-model.test.ts",
+    name: "PIXELS.y",
+    motive: "framework",
+    why: "the engine scales a model takes, as identity",
+  },
+  {
+    file: "tests/unit/charts/scatter-model.test.ts",
+    name: "PIXELS.xValueAt",
+    motive: "framework",
+    why: "the engine scales a model takes, as identity",
+  },
+  {
+    file: "tests/unit/charts/scatter-model.test.ts",
+    name: "rowsOf",
+    motive: "pure",
+    why: "scatter rows read from a table of some rows",
+  },
+  {
+    file: "tests/unit/charts/scatter-model.test.ts",
+    name: "modelOf",
+    motive: "pure",
+    why: "a model over some scatter rows",
+  },
+  {
+    file: "tests/unit/charts/chart-keys.test.ts",
+    name: "at",
+    motive: "pure",
+    why: "a place from a position and a series",
+  },
+  {
+    file: "tests/unit/charts/point-reduction.test.ts",
+    name: "pointsOf",
+    motive: "pure",
+    why: "points from a list of values",
+  },
+  {
+    file: "tests/unit/charts/point-reduction.test.ts",
+    name: "rowsOf",
+    motive: "pure",
+    why: "the rows of some points",
+  },
+  {
+    file: "tests/unit/charts/series-data.test.ts",
+    name: "tableOf",
+    motive: "pure",
+    why: "an open JsonTable holding some rows",
+  },
+  {
+    file: "tests/unit/charts/series-palette.test.ts",
+    name: "series",
+    motive: "pure",
+    why: "series named after their columns",
+  },
+  {
+    file: "tests/unit/charts/series-palette.test.ts",
+    name: "paints",
+    motive: "pure",
+    why: "the colours a palette hands out",
+  },
+  {
     file: "playground/GridDemo.tsx",
     name: "syntheticBatch",
     motive: "pure",
@@ -397,7 +649,7 @@ export interface ModuleFunction {
 /** The scanned trees: the library, its tests and the playground. */
 const SCANNED_ROOTS = ["src", "tests", "playground"] as const;
 /** Where a component or a hook may live without an entry: React's own layers, test fixtures and the playground. */
-const FRAMEWORK_SCOPES = ["src/react/", "src/ui/", "src/grid/", "tests/", "playground/"] as const;
+const FRAMEWORK_SCOPES = ["src/react/", "src/ui/", "src/grid/", "src/charts/", "tests/", "playground/"] as const;
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const HOOK_NAME = /^use[A-Z][A-Za-z0-9]*$/;
 const HOOK_CALL = /^use([A-Z]|$)/;

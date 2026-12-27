@@ -1,0 +1,241 @@
+.chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nt-space-2);
+  font-size: var(--nt-font-size-sm);
+  color: var(--nt-color-text);
+}
+
+.plot {
+  position: relative;
+  block-size: 16rem;
+  min-block-size: var(--nt-chart-min-height);
+  border-radius: var(--nt-radius-sm);
+}
+
+.plot:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
+/* The engine reads its line width and its label size from here. It takes no pointer: the plot around it does. */
+.canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-size: var(--nt-font-size-xs);
+  font-feature-settings: var(--nt-font-features-data);
+  stroke-width: var(--nt-chart-line-width);
+  transition: opacity var(--nt-motion-medium) var(--nt-motion-ease);
+}
+
+.plot[data-stale="true"] .canvas {
+  opacity: 0.45;
+}
+
+/* Over the drawing, never beside it, so that a change of state moves nothing. */
+.overlay {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: grid;
+  gap: var(--nt-space-1);
+  pointer-events: none;
+}
+
+.notice {
+  padding: var(--nt-space-1) var(--nt-space-2);
+  border-radius: var(--nt-radius-sm);
+  background: var(--nt-color-warning-surface);
+  color: var(--nt-color-warning);
+}
+
+.notice[data-kind="failed"] {
+  background: var(--nt-color-danger-surface);
+  color: var(--nt-color-danger);
+}
+
+.marker {
+  position: absolute;
+  box-sizing: border-box;
+  inline-size: var(--nt-chart-dot-size);
+  block-size: var(--nt-chart-dot-size);
+  border-radius: var(--nt-radius-full);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.marker[data-marker="active"] {
+  outline: var(--nt-border-width-strong) solid var(--nt-color-text);
+  outline-offset: var(--nt-border-width-strong);
+}
+
+/* The brand marks the chosen point, with a wider ring than the focused one's ink. */
+.marker[data-marker="selected"] {
+  outline: var(--nt-focus-width) solid var(--nt-color-brand);
+  outline-offset: var(--nt-space-1-5);
+}
+
+.detail {
+  position: absolute;
+  inset-block-start: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: min(18rem, calc(50% - var(--nt-space-3)));
+  padding: var(--nt-space-2);
+  overflow-wrap: anywhere;
+  border: var(--nt-border-width) solid var(--nt-color-border);
+  border-radius: var(--nt-radius-sm);
+  background: var(--nt-color-bg);
+  box-shadow: var(--nt-shadow-overlay);
+  pointer-events: none;
+  transform: translateX(var(--nt-space-3));
+}
+
+.detail[data-side="end"] {
+  transform: translateX(calc(-100% - var(--nt-space-3)));
+}
+
+.detail ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--nt-space-2);
+}
+
+.detail li[data-active="true"] {
+  background: var(--nt-color-selection);
+}
+
+.detailTitle {
+  margin: 0 0 var(--nt-space-1);
+  color: var(--nt-color-text-muted);
+}
+
+.unbroken {
+  display: inline-block;
+}
+
+.detailName {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--nt-color-text-muted);
+}
+
+.detailValue {
+  font-size: var(--nt-font-size-md);
+  font-feature-settings: var(--nt-font-features-data);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nt-space-1) var(--nt-space-4);
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+  color: var(--nt-color-text-muted);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--nt-space-1-5);
+  min-inline-size: 0;
+}
+
+.swatch {
+  flex: none;
+  align-self: center;
+  inline-size: var(--nt-space-8);
+  block-size: var(--nt-space-3);
+  stroke: var(--nt-chart-paint);
+  stroke-width: var(--nt-chart-line-width);
+}
+
+.swatchPoint,
+.swatchBox {
+  fill: var(--nt-chart-paint);
+  stroke: none;
+}
+
+/* A texture is cut into its fill in the colour of the ground, as the drawing does. */
+.swatchHatch {
+  stroke: var(--nt-color-bg);
+  stroke-width: var(--nt-border-width-strong);
+}
+
+.note {
+  margin: 0;
+  color: var(--nt-color-text-muted);
+}
+
+.summary {
+  border-collapse: collapse;
+  font-feature-settings: var(--nt-font-features-data);
+}
+
+.summary th,
+.summary td {
+  padding: var(--nt-space-1) var(--nt-space-3);
+  border-block-end: var(--nt-border-width) solid var(--nt-color-border);
+  text-align: start;
+}
+
+.tableArea {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nt-space-2);
+  justify-items: start;
+}
+
+.tableRegion {
+  justify-self: stretch;
+}
+
+.table {
+  block-size: 16rem;
+}
+
+/* Forced colours leave the system's tones: the dash patterns tell the series apart. */
+@media (forced-colors: active) {
+  .swatch {
+    stroke: CanvasText;
+  }
+
+  .swatchPoint,
+  .swatchBox {
+    fill: CanvasText;
+  }
+
+  .swatchBox[data-hollow="true"] {
+    fill: none;
+    stroke: CanvasText;
+    stroke-width: var(--nt-border-width);
+  }
+
+  .swatchHatch {
+    stroke: CanvasText;
+  }
+
+  .marker {
+    background: CanvasText !important;
+    forced-color-adjust: none;
+  }
+
+  .marker[data-marker="active"] {
+    outline-color: CanvasText;
+  }
+
+  /* The system's own colour for what is chosen. */
+  .marker[data-marker="selected"] {
+    outline-color: Highlight;
+  }
+}

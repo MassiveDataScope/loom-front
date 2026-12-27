@@ -18,6 +18,7 @@ import {
   ThemePreference,
   type Theme,
 } from "../src/ui";
+import { ChartDemo } from "./ChartDemo";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { GridDemo } from "./GridDemo";
 import { LiveDemo } from "./LiveDemo";
@@ -81,6 +82,8 @@ function Playground() {
       <SourceDemo />
 
       <LiveDemo />
+
+      <ChartDemo />
 
       <NoticeDemo center={notices} />
 

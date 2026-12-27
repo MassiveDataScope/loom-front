@@ -64,6 +64,10 @@
       "types": "./dist/types/grid/index.d.ts",
       "import": "./dist/grid.js"
     },
+    "./charts": {
+      "types": "./dist/types/charts/index.d.ts",
+      "import": "./dist/charts.js"
+    },
     "./testing": {
       "types": "./dist/types/testing/index.d.ts",
       "import": "./dist/testing.js"
@@ -99,12 +103,16 @@
     "openapi-fetch": "0.17.0"
   },
   "peerDependencies": {
+    "@tanstack/charts": "^1.5.1",
     "@tanstack/react-virtual": "^3.14.13",
     "apache-arrow": "^18.1.0",
     "react": "^19.0.0",
     "vitest": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "@tanstack/charts": {
+      "optional": true
+    },
     "@tanstack/react-virtual": {
       "optional": true
     },
@@ -128,6 +136,7 @@
     "@eslint/js": "^10.0.1",
     "@fontsource/dinish-expanded": "^5.2.1",
     "@playwright/test": "^1.63.0",
+    "@tanstack/charts": "^1.5.1",
     "@tanstack/react-virtual": "^3.14.13",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.4",

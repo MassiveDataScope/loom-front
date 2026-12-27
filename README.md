@@ -19,6 +19,7 @@ from which each product, or each client, assembles its own front end. It never i
 - [Entry points](#entry-points)
 - [Usage](#usage)
 - [Rows from JSON or Arrow](#rows-from-json-or-arrow)
+- [Charts](#charts)
 - [Live data](#live-data)
 - [Styles, theme and branding](#styles-theme-and-branding)
 - [Notices](#notices)
@@ -47,19 +48,20 @@ Requirements:
 
 Each layer is a subpath export. Code that only speaks JSON installs neither Arrow nor React.
 
-| Subpath                    | Provides                                                                                                                                                                                           | Requires                                               |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices)) | nothing                                                |
-| `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                       | `openapi-fetch` (installed as a dependency)            |
-| `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                    | `apache-arrow` ^18.1                                   |
-| `data`                     | `TabularSource`, the one way the grid reads rows, `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow)), and `LiveTable`, for rows that keep arriving    | nothing                                                |
-| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))          | nothing                                                |
-| `react`                    | `useQuerySession`                                                                                                                                                                                  | `react` ^19                                            |
-| `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`                                                  | `react` ^19                                            |
-| `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                        | `react` ^19, `@tanstack/react-virtual` ^3.14           |
-| `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                    | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport` |
-| `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                   | `vitest` ^4, `apache-arrow` ^18.1                      |
-| `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                     | —                                                      |
+| Subpath                    | Provides                                                                                                                                                                                           | Requires                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices)) | nothing                                                                 |
+| `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                       | `openapi-fetch` (installed as a dependency)                             |
+| `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                    | `apache-arrow` ^18.1                                                    |
+| `data`                     | `TabularSource`, the one way the grid reads rows, `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow)), and `LiveTable`, for rows that keep arriving    | nothing                                                                 |
+| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))          | nothing                                                                 |
+| `react`                    | `useQuerySession`                                                                                                                                                                                  | `react` ^19                                                             |
+| `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`                                                  | `react` ^19                                                             |
+| `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                        | `react` ^19, `@tanstack/react-virtual` ^3.14                            |
+| `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `Histogram` and `ScatterChart` over any `TabularSource` (see [Charts](#charts))                                                                              | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
+| `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                    | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport`                  |
+| `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                   | `vitest` ^4, `apache-arrow` ^18.1                                       |
+| `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                     | —                                                                       |
 
 The library ships no product vocabulary. `Icon` draws the SVG path it receives in `path`; each product keeps its
 own icons and components.
@@ -196,6 +198,77 @@ Columns are declared, never guessed. Their types are:
 - **Language.** `JsonTable` accepts the same `locale` and `timeZone` as `CellFormatter` (see
   [Locale-aware values](#locale-aware-values)).
 
+## Charts
+
+The charts read the same `TabularSource` as the grid: a `JsonTable`, a `LiveTable` or a `ResultBuffer`. The columns to
+draw are named; the rows are never copied into another shape by the product.
+
+<!-- readme-charts-example:start -->
+
+```tsx
+import { useState } from "react";
+import { LineChart, type RowSelection } from "@massivedatascope/loom-front/charts";
+import { JsonTable } from "@massivedatascope/loom-front/data";
+
+const latency = new JsonTable({
+  columns: [
+    { name: "hour", type: "timestamp" },
+    { name: "api", type: "float64" },
+    { name: "worker", type: "float64" },
+  ],
+});
+latency.open();
+latency.append([
+  { hour: "2026-07-01T10:00:00Z", api: 120.5, worker: 80 },
+  { hour: "2026-07-01T11:00:00Z", api: 157.9, worker: null },
+  { hour: "2026-07-01T12:00:00Z", api: 141, worker: 86.2 },
+]);
+latency.close("complete");
+
+export function Latency() {
+  const [picked, setPicked] = useState<RowSelection>();
+  return (
+    <>
+      <LineChart
+        source={latency}
+        label="Response time by hour"
+        x="hour"
+        series={[
+          { column: "api", label: "API" },
+          { column: "worker", label: "Worker" },
+        ]}
+        references={[{ label: "Target", value: 150 }]}
+        onSelect={setPicked}
+        {...(picked && { selection: picked })}
+      />
+      {picked && <p>Picked: {latency.cell(picked.row, 0).fullText()}</p>}
+    </>
+  );
+}
+```
+
+<!-- readme-charts-example:end -->
+
+This block is `tests/docs/readme-charts-example.tsx`, which its test runs.
+
+| Component                | Draws                                  | Columns                                      |
+| ------------------------ | -------------------------------------- | -------------------------------------------- |
+| `LineChart`, `AreaChart` | Values over numbers, dates or instants | `x`, `series`                                |
+| `BarChart`               | A group of bars per row, from zero     | `category`, `series`                         |
+| `Histogram`              | How the values of one column spread    | `value`, and `binCount` to fix the intervals |
+| `ScatterChart`           | A point per row, by two measures       | `x`, `y`, and `group` to tell them apart     |
+
+- **What a person can do.** Point, touch or use the arrow keys to read exact values, Enter to select, and "Show table"
+  to see the same rows as a grid. Series also differ by dash, texture or shape, never by colour alone.
+- **Selection.** `onSelect` gives the row of the source as it is numbered then, or the interval in a histogram. Pass it
+  back as `selection` to mark it. Copy what you need from the row at once if the source is live: old rows leave it.
+- **Nulls.** A null breaks a line and leaves out a bar or a point. A histogram says how many rows it could not count.
+- **Many rows.** A line or a scatter chart draws the points its pixels can show, extremes and gaps included. Bars are
+  not reduced: aggregate before drawing thousands of them.
+- **Bars.** Every row is a bar group, in the order of the rows. A repeated category appears twice.
+- **Texts and formats.** `labels` replaces any text, `formatNumber` and `formatTime` included. Time axes are in UTC.
+- **Content Security Policy.** Charts work under a strict one, with Trusted Types and no inline script.
+
 ## Live data
 
 `EventChannel` (`live`) keeps a Server-Sent Events stream connected, and `LiveTable` (`data`) is a `TabularSource`
@@ -295,15 +368,16 @@ The token names (`--nt-color-*`, `--nt-space-*`…) are the contract; class name
 version. The defaults are pure greys and system fonts, with ink for the main action and one warm brand colour that only
 says where you are: the active tab, row and cell, the focus and the progress.
 
-| To change                                               | Set                                                                     |
-| ------------------------------------------------------- | ----------------------------------------------------------------------- |
-| The brand: active tab, row and cell, focus and progress | `--nt-color-brand`                                                      |
-| The focus ring alone                                    | `--nt-color-focus`                                                      |
-| Main button and links                                   | `--nt-color-accent`, `--nt-color-accent-hover`, `--nt-color-on-accent`  |
-| Grounds: the page, its panels, their bands              | `--nt-color-canvas`, `--nt-color-bg`, `--nt-color-surface*`             |
-| Informative notices                                     | `--nt-color-info`, `--nt-color-info-surface`                            |
-| Faces: interface, data and titles                       | `--nt-font-family`, `--nt-font-family-mono`, `--nt-font-family-heading` |
-| Corners and sizes                                       | `--nt-radius-*`, `--nt-size-*`, `--nt-font-size-*`                      |
+| To change                                                | Set                                                                      |
+| -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| The brand: active tab, row and cell, focus and progress  | `--nt-color-brand`                                                       |
+| The focus ring alone                                     | `--nt-color-focus`                                                       |
+| Main button and links                                    | `--nt-color-accent`, `--nt-color-accent-hover`, `--nt-color-on-accent`   |
+| Grounds: the page, its panels, their bands               | `--nt-color-canvas`, `--nt-color-bg`, `--nt-color-surface*`              |
+| Informative notices                                      | `--nt-color-info`, `--nt-color-info-surface`                             |
+| Faces: interface, data and titles                        | `--nt-font-family`, `--nt-font-family-mono`, `--nt-font-family-heading`  |
+| Corners and sizes                                        | `--nt-radius-*`, `--nt-size-*`, `--nt-font-size-*`                       |
+| Charts: the eight series colours, the lines and the grid | `--nt-color-series-1` to `-8`, `--nt-color-series-other`, `--nt-chart-*` |
 
 Give each colour for both themes, with `light-dark()`. The library's tests cover the contrast of its own values; a
 product checks its own. `playground/brands/massivedata.css` is a whole theme, and `invented.css` changes one value.

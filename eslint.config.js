@@ -34,6 +34,7 @@ const LAYERS = {
   react: { packages: ["react"], typePackages: ["apache-arrow"], layers: ["core"], typeLayers: ["arrow"] },
   ui: { packages: ["react"], typeLayers: ["core"] },
   grid: { packages: ["react", "@tanstack/react-virtual"], layers: ["data", "ui"], typeLayers: ["core", "arrow"] },
+  charts: { packages: ["react"], layers: ["data", "ui", "grid"], typeLayers: ["core"] },
   // Loaded only by tests: doubles that run anywhere, and the batteries a consumer runs under Vitest.
   testing: { packages: ["apache-arrow"], typeLayers: ["core", "arrow", "ui", "live"] },
   "testing/vitest": {
@@ -42,9 +43,13 @@ const LAYERS = {
   },
 };
 
+/** The one folder that imports the drawing engine, so that no other file depends on it. */
+const CHART_ENGINE = { folder: "charts/engine", package: "@tanstack/charts" };
+
 /** The `no-restricted-imports` patterns that refuse everything `LAYERS[name]` does not allow. */
-function patternsFor(name) {
-  const { packages = [], typePackages = [], layers = [], typeLayers = [] } = LAYERS[name];
+function patternsFor(name, extraPackages = []) {
+  const { packages: own = [], typePackages = [], layers = [], typeLayers = [] } = LAYERS[name];
+  const packages = [...own, ...extraPackages];
   const refusedLayers = Object.keys(LAYERS).filter(
     (other) => other !== name && !layers.includes(other) && !typeLayers.includes(other),
   );
@@ -77,6 +82,8 @@ function patternsFor(name) {
 
 const LAYER_RULES = [
   ...Object.keys(LAYERS).map((name) => ({ files: [`src/${name}/**`], patterns: patternsFor(name) })),
+  // After its layer's own entry, which it replaces.
+  { files: [`src/${CHART_ENGINE.folder}/**`], patterns: patternsFor("charts", [CHART_ENGINE.package]) },
   { files: ["tests/**", "playground/**"], patterns: [] },
 ];
 

@@ -1,0 +1,177 @@
+import { expect, test, type Page } from "@playwright/test";
+import { StrictSite } from "../support/strict-site";
+
+/** The spec asks for a minute; the suite runs a shorter stretch unless told otherwise. */
+const SECONDS = Number(process.env.CHART_SOAK_SECONDS ?? 15);
+const LONGEST_BLOCK_MS = 100;
+
+let site: StrictSite;
+test.beforeAll(async () => {
+  site = await StrictSite.start("tests/e2e/chart-lab");
+});
+test.afterAll(async () => {
+  await site.stop();
+});
+
+/** Keeps, for each canvas, the texts and the dash patterns of its latest drawing. */
+const recordDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    interface Text {
+      text: string;
+      left: number;
+      right: number;
+      top: number;
+      bottom: number;
+    }
+    type Recorded = HTMLCanvasElement & { texts?: Text[]; dashes?: Set<string> };
+    const context = CanvasRenderingContext2D.prototype;
+    const { clearRect, fillText, setLineDash } = context;
+    context.clearRect = function (...args) {
+      const canvas = this.canvas as Recorded;
+      canvas.texts = [];
+      canvas.dashes = new Set();
+      clearRect.apply(this, args);
+    };
+    context.setLineDash = function (dash) {
+      const lengths = Array.from(dash);
+      if (lengths.length > 0) (this.canvas as Recorded).dashes?.add(lengths.join(" "));
+      setLineDash.call(this, dash);
+    };
+    context.fillText = function (text, x, y, ...rest) {
+      const { a, d, e, f } = this.getTransform();
+      const width = this.measureText(text).width;
+      const shift = this.textAlign === "center" ? width / 2 : ["right", "end"].includes(this.textAlign) ? width : 0;
+      const size = parseFloat(/(\d+(\.\d+)?)px/.exec(this.font)?.[1] ?? "12");
+      const middle = this.textBaseline === "middle" ? 0 : this.textBaseline === "hanging" ? size / 2 : -size / 2;
+      (this.canvas as Recorded).texts?.push({
+        text,
+        left: (x - shift) * a + e,
+        right: (x - shift + width) * a + e,
+        top: (y + middle - size * 0.4) * d + f,
+        bottom: (y + middle + size * 0.4) * d + f,
+      });
+      fillText.call(this, text, x, y, ...rest);
+    };
+  });
+
+test("keeps every axis label inside the drawing and clear of the others at 360 pixels", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await recordDrawing(page);
+  await page.goto(`${site.url}#labels`);
+  await expect(page.getByRole("application")).toHaveCount(5);
+
+  const faults = await page.getByRole("application").evaluateAll((plots) =>
+    plots.flatMap((plot, chart) => {
+      const found: string[] = [];
+      let seen = 0;
+      for (const canvas of plot.querySelectorAll("canvas")) {
+        const texts =
+          (
+            canvas as unknown as {
+              texts?: { text: string; left: number; right: number; top: number; bottom: number }[];
+            }
+          ).texts ?? [];
+        seen += texts.length;
+        texts.forEach((one, index) => {
+          if (one.left < -1 || one.right > canvas.width + 1) found.push(`${chart}: "${one.text}" overflows`);
+          for (const other of texts.slice(index + 1)) {
+            const across = Math.min(one.right, other.right) - Math.max(one.left, other.left);
+            const down = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top);
+            if (across > 0 && down > 0) found.push(`${chart}: "${one.text}" over "${other.text}"`);
+          }
+        });
+      }
+      return seen === 0 ? [`${chart}: no label was recorded`] : found;
+    }),
+  );
+
+  expect(faults).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("prints the drawing with its dash patterns", async ({ page }) => {
+  await recordDrawing(page);
+  await page.goto("/");
+  const plot = page.getByRole("application", { name: "Load over time" });
+  await page.getByRole("group", { name: "Sample" }).getByRole("button", { name: "Three series" }).click();
+  await page.emulateMedia({ media: "print" });
+  await page.setViewportSize({ width: 800, height: 700 });
+
+  await expect(plot.locator("canvas").first()).toBeVisible();
+  await expect
+    .poll(() =>
+      plot
+        .locator("canvas")
+        .evaluateAll((canvases) => [
+          ...new Set(canvases.flatMap((canvas) => [...((canvas as unknown as { dashes?: Set<string> }).dashes ?? [])])),
+        ]),
+    )
+    .toEqual(expect.arrayContaining(["6 4", "2 3"]));
+});
+
+test("draws 100,000 rows in under a second and keeps both extremes", async ({ page }) => {
+  await page.goto(`${site.url}#big`);
+  await page.waitForFunction(() => "draw" in window);
+
+  const milliseconds = await page.evaluate(() => (window as unknown as { draw(): Promise<number> }).draw());
+
+  console.log(`100,000 rows drawn in ${milliseconds.toFixed(0)} ms (${test.info().project.name})`);
+  expect(milliseconds).toBeLessThan(1000);
+  // The series is blue: its pixels have to reach from near the top to near the bottom.
+  const reach = await page.getByRole("application", { name: "Big" }).evaluate((plot) => {
+    let [top, bottom] = [1, 0];
+    for (const canvas of plot.querySelectorAll("canvas")) {
+      if (canvas.width === 0) continue;
+      const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      for (let at = 0; at < data.length; at += 4) {
+        if (data[at + 3]! < 100 || data[at + 2]! - data[at]! < 80) continue;
+        const height = Math.floor(at / 4 / canvas.width) / canvas.height;
+        top = Math.min(top, height);
+        bottom = Math.max(bottom, height);
+      }
+    }
+    return { top, bottom };
+  });
+  expect(reach.top).toBeLessThan(0.12);
+  expect(reach.bottom).toBeGreaterThan(0.75);
+});
+
+for (const kind of ["line", "scatter"]) {
+  test(`stays responsive with 5,000 points and 100 events a second, ${kind}`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Only Chromium reports long tasks.");
+    test.setTimeout((SECONDS + 30) * 1000);
+    await page.goto(`${site.url}#live-${kind}`);
+    await page.waitForFunction(() => "start" in window);
+    await page.evaluate(() => {
+      const long: number[] = [];
+      Object.assign(window, { long });
+      new PerformanceObserver((list) => long.push(...list.getEntries().map(({ duration }) => duration))).observe({
+        type: "longtask",
+      });
+      return (window as unknown as { start(): Promise<unknown> }).start();
+    });
+
+    const picture = () =>
+      page
+        .locator("canvas")
+        .evaluateAll((canvases) => canvases.map((canvas) => (canvas as HTMLCanvasElement).toDataURL()));
+    const before = await picture();
+
+    await page.waitForTimeout(SECONDS * 1000);
+
+    const result = await page.evaluate(() => {
+      const scope = window as unknown as { stop(): { events: number; mostRows: number }; long: number[] };
+      return { ...scope.stop(), long: scope.long };
+    });
+    const longest = Math.max(0, ...result.long);
+    console.log(
+      `${kind}: ${result.events} events in ${SECONDS} s, ${result.mostRows} rows at most, ` +
+        `${result.long.length} tasks over 50 ms, longest ${longest.toFixed(0)} ms`,
+    );
+    // It went on drawing what arrived.
+    expect(await picture()).not.toEqual(before);
+    expect(result.events).toBeGreaterThan(SECONDS * 90);
+    expect(result.mostRows).toBeLessThanOrEqual(5000);
+    expect(longest).toBeLessThanOrEqual(LONGEST_BLOCK_MS);
+  });
+}
