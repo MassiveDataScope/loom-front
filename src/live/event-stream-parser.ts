@@ -11,7 +11,7 @@ export type StreamRecord =
   | { readonly kind: "oversized" };
 
 export interface EventStreamParserOptions {
-  /** The most bytes one event block may take, not counting line endings: a safe integer of 1 or more. */
+  /** The most bytes one event block may take, not counting line endings or comments: a safe integer of 1 or more. */
   readonly maxEventBytes: number;
   /** The last event id an earlier connection left, which this stream starts with. */
   readonly lastEventId?: string | null;
@@ -19,6 +19,7 @@ export interface EventStreamParserOptions {
 
 const LINE_FEED = 0x0a;
 const CARRIAGE_RETURN = 0x0d;
+const COLON = 0x3a;
 const BYTE_ORDER_MARK = new Uint8Array([0xef, 0xbb, 0xbf]);
 const DIGITS = /^\d+$/;
 
@@ -35,6 +36,7 @@ export class EventStreamParser {
   private markBytesSeen = 0;
   private isAfterCarriageReturn = false;
   private isDropping = false;
+  private isComment = false;
   /** The unfinished line, as it arrived: joining it on each chunk would be quadratic. */
   private pieces: Uint8Array[] = [];
   private lineBytes = 0;
@@ -96,8 +98,10 @@ export class EventStreamParser {
 
   private take(piece: Uint8Array, records: StreamRecord[]): void {
     if (piece.length === 0) return;
+    if (this.lineBytes === 0) this.isComment = piece[0] === COLON;
     this.lineBytes += piece.length;
-    if (this.isDropping) return;
+    // A comment is neither stored nor counted: keep-alives must not add up, however long.
+    if (this.isDropping || this.isComment) return;
     if (this.blockBytes + this.lineBytes > this.maxEventBytes) {
       this.isDropping = true;
       this.pieces = [];
@@ -115,12 +119,9 @@ export class EventStreamParser {
     this.lineBytes = 0;
     this.pieces = [];
     if (length === 0) return this.endBlock(records);
-    if (this.isDropping) return;
-    const line = this.decode(pieces, length);
-    // A comment is not stored, so it does not count against the block: keep-alives must not add up.
-    if (line.startsWith(":")) return;
+    if (this.isDropping || this.isComment) return;
     this.blockBytes += length;
-    this.readField(line, records);
+    this.readField(this.decode(pieces, length), records);
   }
 
   private decode(pieces: readonly Uint8Array[], length: number): string {

@@ -62,7 +62,8 @@ const IMF_FIXDATE = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \
  * - A 204 closes the channel; any other refusal, or an answer that is not `text/event-stream`, fails it.
  * - Each attempt resumes with `Last-Event-ID`, also after `close` or a failure followed by `connect`.
  * - An event whose id is among the last 1,000 seen is discarded.
- * - After `close` nothing of the old connection is delivered or changes the snapshot.
+ * - After `close` nothing of the old connection is delivered or changes the snapshot. Only the event being delivered
+ *   when a listener closes still reaches the other listeners: it counts as seen and would not come again.
  */
 export class EventChannel implements ServerEventSource {
   private readonly open: OpenEventStream;

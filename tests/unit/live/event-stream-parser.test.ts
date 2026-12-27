@@ -190,6 +190,16 @@ describe("EventStreamParser", () => {
       expect(feed.oversizedCount).toBe(0);
     });
 
+    it.each([
+      ["whole", [`:${"x".repeat(50)}\n`]],
+      ["cut in parts", [":", "x".repeat(50), "x".repeat(50), "\n"]],
+    ])("does not charge the event for a comment line longer than the limit: %s", (_, comment) => {
+      const feed = new Feed(10).push("id: 1\n", ...comment, "data:\n\n");
+
+      expect(feed.events).toEqual([{ type: "message", data: "", id: "1" }]);
+      expect(feed.oversizedCount).toBe(0);
+    });
+
     it("starts each block from zero", () => {
       expect(new Feed(10).push("data: a\n\n".repeat(5)).events).toHaveLength(5);
     });
