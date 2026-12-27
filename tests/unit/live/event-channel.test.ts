@@ -593,6 +593,14 @@ describe("EventChannel", () => {
       expect(harness.time.pendingDelays).toEqual([1_000]);
     });
 
+    it("resumes from the last id the server sent, even one it repeated", async () => {
+      const harness = await new Harness().connect();
+      await harness.send("id: 1\ndata: a\n\nid: 2\ndata: b\n\nid: 1\ndata: a\n\n");
+
+      expect(harness.data).toEqual(["a", "b"]);
+      expect(harness.snapshot.lastEventId).toBe("1");
+    });
+
     it("never discards events without an id", async () => {
       const harness = await new Harness().connect();
 

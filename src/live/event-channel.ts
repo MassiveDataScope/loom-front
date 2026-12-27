@@ -60,7 +60,8 @@ const IMF_FIXDATE = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \
  * - A stream that breaks or ends, a network failure and a 408, 425, 429 or 5xx are retried, waiting longer each
  *   time until an event arrives, and never less than the server asks with `retry:` or `Retry-After`.
  * - A 204 closes the channel; any other refusal, or an answer that is not `text/event-stream`, fails it.
- * - Each attempt resumes with `Last-Event-ID`, also after `close` or a failure followed by `connect`.
+ * - Each attempt resumes with `Last-Event-ID`, the last id the server sent even if repeated, also after `close` or a
+ *   failure followed by `connect`.
  * - An event whose id is among the last 1,000 seen is discarded.
  * - After `close` nothing of the old connection is delivered or changes the snapshot. Only the event being delivered
  *   when a listener closes still reaches the other listeners: it counts as seen and would not come again.
@@ -290,7 +291,7 @@ export class EventChannel implements ServerEventSource {
   }
 
   private receiveEvent(connection: AbortController, event: ServerEvent, lastEventId: string | null): void {
-    if (event.id !== undefined && !this.remember(event.id)) return;
+    if (event.id !== undefined && !this.remember(event.id)) return this.publish({ lastEventId });
     this.policy.reset();
     // Stored before delivery and announced after: a subscriber that closes cannot lose an event already counted.
     const isNewId = this.store({ lastEventId });
