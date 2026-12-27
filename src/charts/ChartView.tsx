@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import type { ChartModel, ChartPointer, ChartSpot } from "./chart-model.js";
 import type { ChartProps } from "./chart-props.js";
 import { ChartDetail } from "./ChartDetail.js";
+import { DetailAnchor } from "./detail-anchor.js";
 import { ChartFrame } from "./ChartFrame.js";
 import type { PlotContent, PlotScales } from "./engine/canvas-plot.js";
 import type { ChartLabels } from "./labels.js";
@@ -70,8 +71,7 @@ export function ChartView<Selection extends ChartSelection>({
       />
     );
 
-  // Before the first drawing is measured the point has no pixel: the box then sits at the start.
-  const left = place && model && scales ? scales.x(model.spot(place).x) : 0;
+  const anchor = place && model && scales ? DetailAnchor.of(model.spot(place), scales) : DetailAnchor.UNMEASURED;
 
   return (
     <ChartFrame
@@ -109,13 +109,7 @@ export function ChartView<Selection extends ChartSelection>({
         : null}
       {selected && model ? marker("selected", model.spot(selected)) : null}
       {place && model ? (
-        <ChartDetail
-          left={left}
-          side={scales && left > scales.width / 2 ? "end" : "start"}
-          content={model.detail(place)}
-          references={references}
-          labels={labels}
-        />
+        <ChartDetail anchor={anchor} content={model.detail(place)} references={references} labels={labels} />
       ) : null}
     </ChartFrame>
   );

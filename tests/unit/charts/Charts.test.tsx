@@ -170,6 +170,19 @@ describe("Histogram", () => {
     expect(plot().querySelector<HTMLElement>('[data-marker="selected"]')!.style.left).toBe("7px");
   });
 
+  it.each([
+    ["to the right of a bar in the left half", [4, 8], "Home", "6px"],
+    ["to the left of a bar in the right half", [150, 170], "End", "160px"],
+    ["by its centre when there is no room beside it", [0, 190], "End", "142.5px"],
+  ])("sets the detail %s", (_case, values, key, left) => {
+    const table = tableOf(values.map((a, n) => ({ place: "x", a, b: 0, n })));
+    render(<Histogram source={table} label="Readings" value="a" binCount={2} />);
+
+    press(key);
+
+    expect(detail()!.style.left).toBe(left);
+  });
+
   it("lists the intervals and their counts beside the rows", async () => {
     render(<Histogram source={tableOf(rows)} label="Readings" value="a" binCount={2} />);
 

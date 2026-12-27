@@ -23,6 +23,17 @@ describe("PointReduction", () => {
     expect(reduced.map((point) => point.y)).toEqual([1, null, 1, null, 2, 2]);
   });
 
+  it("follows x, not the rows, when the two run in different orders", () => {
+    const points = pointsOf([1, 9, 0, 5]).map((point) => ({ ...point, row: 3 - point.row }));
+    expect(new PointReduction(() => 0).reduce(points)).toEqual(points);
+  });
+
+  it("keeps every break between the values it leaves in a column of pixels", () => {
+    const points = pointsOf([null, 5, null, 5, null, 1, null, null, 9, null, 5, null]);
+    const reduced = new PointReduction(() => 0).reduce(points);
+    expect(rowsOf(reduced)).toEqual([0, 1, 2, 5, 6, 8, 9, 10, 11]);
+  });
+
   it("answers nothing for nothing", () => {
     expect(new PointReduction((x) => x).reduce([])).toEqual([]);
   });
@@ -49,6 +60,11 @@ describe("PointReduction", () => {
             expect(Math.max(...kept)).toBe(Math.max(...numbers));
           }
           expect(reduced.some((point) => point.y === null)).toBe(values.includes(null));
+          reduced.forEach((point, at) => {
+            const next = reduced[at + 1];
+            if (!next || point.y === null || next.y === null) return;
+            expect(values.slice(point.row, next.row)).not.toContain(null);
+          });
         },
       ),
     );

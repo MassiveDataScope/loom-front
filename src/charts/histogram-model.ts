@@ -50,7 +50,7 @@ export class HistogramModel implements ChartModel<IntervalSelection> {
 
   spot({ position }: ChartPlace): ChartSpot {
     const { from, to, count } = this.binAt(position);
-    return { x: (from + to) / 2, y: count, paint: this.style.paint, series: 0 };
+    return { x: (from + to) / 2, halfWidth: (to - from) / 2, y: count, paint: this.style.paint, series: 0 };
   }
 
   spots(place: ChartPlace): readonly ChartSpot[] {

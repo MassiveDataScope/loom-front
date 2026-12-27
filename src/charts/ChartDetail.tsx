@@ -1,23 +1,27 @@
 import type { ChartDetailContent } from "./chart-model.js";
+import type { DetailAnchor } from "./detail-anchor.js";
 import { Swatch } from "./ChartLegend.js";
 import type { ChartLabels } from "./labels.js";
 import type { ReferenceLine } from "./series.js";
 import styles from "./Chart.module.css";
 
 export interface ChartDetailProps {
-  /** Where the element is, in pixels from the left of the plot. */
-  readonly left: number;
-  /** Which side of the element the box sits on, so that it stays inside the plot. */
-  readonly side: "start" | "end";
+  readonly anchor: DetailAnchor;
   readonly content: ChartDetailContent;
   readonly references: readonly ReferenceLine[];
   readonly labels: ChartLabels;
 }
 
 /** The exact values of an element. Seen only: the announcement and the table say the same to assistive technology. */
-export function ChartDetail({ left, side, content, references, labels }: Readonly<ChartDetailProps>) {
+export function ChartDetail({ anchor, content, references, labels }: Readonly<ChartDetailProps>) {
   return (
-    <div className={styles.detail} style={{ left }} data-side={side} data-testid="chart-detail" aria-hidden="true">
+    <div
+      className={styles.detail}
+      style={{ left: anchor.left }}
+      data-side={anchor.side}
+      data-testid="chart-detail"
+      aria-hidden="true"
+    >
       <p className={styles.detailTitle}>
         {content.name}{" "}
         <strong>

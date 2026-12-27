@@ -34,3 +34,34 @@ test("fits a phone's width with long names, a point shown and the table open", a
   await expect(page.getByRole("grid", { name: "Load over time" })).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
+
+const KINDS = {
+  Line: "Load over time",
+  Area: "Load volume",
+  Bar: "Load by slot",
+  Histogram: "Spread of API load",
+  Scatter: "API against worker load",
+};
+
+test("never covers with the detail the element it describes", async ({ page }) => {
+  await page.goto("/");
+  for (const [kind, name] of Object.entries(KINDS)) {
+    await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: kind, exact: true }).click();
+    const plot = page.getByRole("application", { name });
+    await plot.press("Home");
+    for (let step = 0; step < 14; step += 1) {
+      await expect(plot.locator('[data-marker="active"]')).toBeAttached();
+      const covered = await plot.evaluate((element) => {
+        const box = element.querySelector('[data-testid="chart-detail"]')!.getBoundingClientRect();
+        const mark = element.querySelector('[data-marker="active"]')!.getBoundingClientRect();
+        const bounds = element.getBoundingClientRect();
+        const across = Math.min(box.right, mark.right) - Math.max(box.left, mark.left);
+        const down = Math.min(box.bottom, mark.bottom) - Math.max(box.top, mark.top);
+        const isOutside = box.left < bounds.left - 1 || box.right > bounds.right + 1;
+        return (across > 0 && down > 0) || isOutside;
+      });
+      expect(covered, `${kind}, step ${step}`).toBe(false);
+      await plot.press("ArrowRight");
+    }
+  }
+});

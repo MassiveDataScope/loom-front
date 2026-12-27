@@ -1,5 +1,5 @@
 import type { ChartPlace } from "./chart-keys.js";
-import type { ChartPointer } from "./chart-model.js";
+import type { ChartPointer, ChartSpot } from "./chart-model.js";
 import type { PlotScales } from "./engine/canvas-plot.js";
 import { SeriesModel } from "./series-model.js";
 
@@ -25,6 +25,10 @@ export class BarModel extends SeriesModel {
       boxes.push({ x1, x2: x1 + this.barWidth, y });
     }
     return boxes;
+  }
+
+  override spot(place: ChartPlace): ChartSpot {
+    return { ...super.spot(place), halfWidth: this.barWidth / 2 };
   }
 
   protected detailSeries({ series }: ChartPlace): readonly number[] {

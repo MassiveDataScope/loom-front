@@ -551,6 +551,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "the counts of some bins",
   },
   {
+    file: "tests/unit/charts/histogram-bins.test.ts",
+    name: "edgesOf",
+    motive: "pure",
+    why: "the edges of some bins",
+  },
+  {
     file: "tests/unit/charts/scatter-model.test.ts",
     name: "PIXELS.x",
     motive: "framework",

@@ -13,7 +13,10 @@ import { useChartSource, useSeriesStyles } from "./use-chart-source.js";
 export type HistogramProps = ChartProps<IntervalSelection> & {
   /** The column whose values are counted, unaggregated. */
   readonly value: string;
-  /** How many intervals; by default Sturges' rule, one more than log2 of the number of values, rounded up. */
+  /**
+   * How many equal intervals from the lowest value to the highest. By default the edges are round numbers, in about
+   * as many intervals as Sturges' rule gives: one more than log2 of the number of values, rounded up.
+   */
   readonly binCount?: number;
 };
 

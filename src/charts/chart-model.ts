@@ -13,6 +13,8 @@ export interface ChartPointer {
 export interface ChartSpot {
   readonly x: number;
   readonly y: number | null;
+  /** How far the element reaches to each side of `x`, for one that has a width, such as a bar. */
+  readonly halfWidth?: number;
   readonly paint: string;
   /** Which series it belongs to. */
   readonly series: number;
