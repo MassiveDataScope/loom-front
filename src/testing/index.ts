@@ -21,3 +21,4 @@ export {
   type ScriptedTransportOptions,
   type TransportScenario,
 } from "./arrow-doubles.js";
+export { MemoryPersonActivity, MemorySessionClock, type MemorySessionClockOptions } from "./session-time-doubles.js";

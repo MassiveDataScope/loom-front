@@ -16,6 +16,21 @@ export class Listeners<Listener extends () => void = () => void> {
     for (const listener of [...this.members]) deliver(listener);
   }
 
+  get size(): number {
+    return this.members.size;
+  }
+
+  /** Calls each one; one that throws is reported and does not stop the others. */
+  tell(this: Listeners): void {
+    this.notify((listener) => {
+      try {
+        listener();
+      } catch (error) {
+        globalThis.reportError?.(error);
+      }
+    });
+  }
+
   clear(): void {
     this.members.clear();
   }

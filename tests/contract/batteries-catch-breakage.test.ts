@@ -137,6 +137,21 @@ const TABS = {
   oneTurn: "never runs two turns at once, in any tab",
   released: "gives the turn back when the task fails, and passes its failure on",
 } as const;
+const CLOCK = {
+  answers: "answers the seconds left, by use and at most",
+  reads: "extends nothing when it only reads",
+  extends: "starts the idle time over on extending, and leaves the maximum where it was",
+  ended: "answers null to both once the session has ended",
+  unknown: "rejects what it cannot know, rather than answering null",
+  aborted: "rejects a call whose signal has already aborted, sending nothing",
+} as const;
+const ACTIVITY = {
+  says: "says each time that there was activity, and nothing about it",
+  returns: "says that the person came back, which is not activity, and leaving is neither",
+  visible: "says whether the page can be seen",
+  left: "stops calling a listener that left",
+  throwing: "tells the other listeners when one throws",
+} as const;
 const EVENT_STREAM = {
   streams: "answers an event stream whose body carries what the server sends, before the response ends",
   headers: "sends the Accept and Last-Event-ID headers it is given",
@@ -216,6 +231,17 @@ const BREAKAGES: readonly (readonly [string, number, readonly string[]])[] = [
   ["LosesValueTabs", 7, [TABS.value]],
   ["NoTurnTabs", 7, [TABS.oneTurn]],
   ["KeepsTurnTabs", 7, [TABS.released]],
+  ["NoMaximumClock", 6, [CLOCK.answers, CLOCK.extends]],
+  ["ReadingExtendsClock", 6, [CLOCK.reads, CLOCK.aborted]],
+  ["NeverExtendsClock", 6, [CLOCK.extends]],
+  ["OutlivesEndClock", 6, [CLOCK.ended]],
+  ["OfflineMeansOverClock", 6, [CLOCK.unknown]],
+  ["DeafToAbortClock", 6, [CLOCK.aborted]],
+  ["TellsMoreActivity", 5, [ACTIVITY.says]],
+  ["ReturnIsActivity", 5, [ACTIVITY.returns]],
+  ["AlwaysVisibleActivity", 5, [ACTIVITY.visible]],
+  ["ClingyActivity", 5, [ACTIVITY.left]],
+  ["FragileActivity", 5, [ACTIVITY.throwing]],
   ["BufferingStream", 6, [EVENT_STREAM.streams]],
   ["DroppedHeaderStream", 6, [EVENT_STREAM.headers]],
   ["InventedIdStream", 6, [EVENT_STREAM.noId]],

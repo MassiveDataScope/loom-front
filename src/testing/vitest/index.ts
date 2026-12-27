@@ -36,3 +36,13 @@ export {
   type SessionTabsFactory,
   type SessionTabsHarness,
 } from "./session-tabs.contract.js";
+export {
+  describeSessionClockContract,
+  type SessionClockFactory,
+  type SessionClockHarness,
+} from "./session-clock.contract.js";
+export {
+  describePersonActivityContract,
+  type PersonActivityFactory,
+  type PersonActivityHarness,
+} from "./person-activity.contract.js";

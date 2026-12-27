@@ -24,3 +24,13 @@ export {
   type SessionState,
   type SignOutState,
 } from "./session-snapshot.js";
+export type { SessionClock, SessionTime } from "./session-clock.js";
+export type { PersonActivity } from "./person-activity.js";
+export { WebPersonActivity, type BrowserPage } from "./web-person-activity.js";
+export type { SessionExpirySnapshot } from "./expiry-watch.js";
+export {
+  DEFAULT_EXTEND_EVERY_SECONDS,
+  DEFAULT_WARN_SECONDS,
+  SessionExpiry,
+  type SessionExpiryOptions,
+} from "./session-expiry.js";

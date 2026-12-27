@@ -141,6 +141,18 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     motive: "pure",
     why: "default English text the consumer replaces: the sentence around a duration",
   },
+  {
+    file: "src/testing/vitest/session-clock.contract.ts",
+    name: "describeSessionClockContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any SessionClock runs",
+  },
+  {
+    file: "src/testing/vitest/person-activity.contract.ts",
+    name: "describePersonActivityContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any PersonActivity runs",
+  },
   // Tests and playground: fixtures, builders and runner steps; anything with state of its own is a class.
   {
     file: "tests/contract/arrow.test.ts",
@@ -1203,6 +1215,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "sticksOut",
     motive: "framework",
     why: "reads the page for what overflows its sides",
+  },
+  {
+    file: "tests/e2e/session-notice.spec.ts",
+    name: "warning",
+    motive: "framework",
+    why: "the expiry dialog of a page",
   },
 ];
 
