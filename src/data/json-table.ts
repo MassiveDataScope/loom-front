@@ -1,7 +1,7 @@
-import { ApiError, Violation } from "../core/index.js";
-import { DEFAULT_MAX_CELL_LENGTH, NULL_CELL, shortenedText, type CellValue } from "./cell-value.js";
-import { JsonColumnReader, type JsonCell, type JsonColumn } from "./json-column.js";
-import { LocaleFormats } from "./locale-formats.js";
+import { ApiError } from "../core/index.js";
+import type { CellValue } from "./cell-value.js";
+import type { JsonColumn } from "./json-column.js";
+import { JsonRows, type CheckedRow } from "./json-rows.js";
 import type {
   DataColumn,
   TabularCloseReason,
@@ -22,8 +22,6 @@ export interface JsonTableOptions {
   readonly timeZone?: string;
 }
 
-type CheckedRow = readonly (JsonCell | null)[];
-
 const NO_COLUMNS: readonly DataColumn[] = [];
 
 /**
@@ -34,9 +32,7 @@ const NO_COLUMNS: readonly DataColumn[] = [];
  * feeds it has to drop the answer of an older one.
  */
 export class JsonTable implements TabularSource {
-  private readonly readers: readonly JsonColumnReader[];
-  private readonly describedColumns: readonly DataColumn[];
-  private readonly formats: LocaleFormats | undefined;
+  private readonly jsonRows: JsonRows;
   private readonly listeners = new Set<() => void>();
   private rows: CheckedRow[] = [];
   private resultColumns: readonly DataColumn[] = NO_COLUMNS;
@@ -44,9 +40,7 @@ export class JsonTable implements TabularSource {
 
   /** @throws RangeError when `locale` or `timeZone` is not valid. */
   constructor({ columns, locale, timeZone }: JsonTableOptions) {
-    this.readers = columns.map((column) => new JsonColumnReader(column));
-    this.describedColumns = columns.map(({ name, type, isNullable = true }) => ({ name, type, isNullable }));
-    this.formats = LocaleFormats.from(locale, timeZone);
+    this.jsonRows = new JsonRows({ columns, locale, timeZone });
     this.subscribe = this.subscribe.bind(this);
     this.getSnapshot = this.getSnapshot.bind(this);
   }
@@ -58,7 +52,7 @@ export class JsonTable implements TabularSource {
   /** Starts a new result, discarding the rows of the previous one. */
   open(): void {
     this.rows = [];
-    this.resultColumns = [...this.describedColumns];
+    this.resultColumns = [...this.jsonRows.columns];
     this.publish("open");
   }
 
@@ -73,7 +67,7 @@ export class JsonTable implements TabularSource {
     if (!this.isOpen) return;
     let checked: CheckedRow[];
     try {
-      checked = rows.map((row, index) => this.checkedRow(row, this.rows.length + index));
+      checked = this.jsonRows.checkBatch(rows, this.rows.length);
     } catch (error) {
       this.fail(ApiError.from(error, "invalid_row"));
       throw error;
@@ -109,52 +103,21 @@ export class JsonTable implements TabularSource {
   }
 
   numberAt(row: number, column: number): number | null {
-    return this.checkedCell(row, column)?.number ?? null;
+    return this.jsonRows.numberIn(this.rowAt(row), column);
   }
 
   cell(row: number, column: number): CellValue {
-    const cell = this.checkedCell(row, column);
-    const reader = this.readers[column];
-    if (!cell || !reader) return NULL_CELL;
-    const shown = reader.shownText(cell, this.formats);
-    return { kind: reader.kind, ...shortenedText(shown, DEFAULT_MAX_CELL_LENGTH), fullText: () => cell.text };
+    return this.jsonRows.textIn(this.rowAt(row), column);
   }
 
   private get isOpen(): boolean {
     return this.snapshot.completeness === "open";
   }
 
-  private checkedCell(row: number, column: number): JsonCell | null {
+  private rowAt(row: number): CheckedRow {
     const cells = this.rows[row];
     if (!cells) throw new RangeError(`row ${row} is out of range`);
-    const cell = cells[column];
-    if (cell === undefined) throw new RangeError(`column ${column} is out of range`);
-    return cell;
-  }
-
-  private checkedRow(row: unknown, position: number): CheckedRow {
-    if (typeof row !== "object" || row === null) throw this.rejection(`rows[${position}]`, "must be an object");
-    return this.readers.map((reader) => {
-      const value: unknown = Object.hasOwn(row, reader.name) ? (row as JsonRow)[reader.name] : undefined;
-      const field = `rows[${position}].${reader.name}`;
-      if (value === null || value === undefined) {
-        if (!reader.isNullable) throw this.rejection(field, "must not be null");
-        return null;
-      }
-      const cell = reader.read(value);
-      if (!cell) throw this.rejection(field, reader.expected);
-      return cell;
-    });
-  }
-
-  private rejection(field: string, expected: string): ApiError {
-    return new ApiError({
-      status: 0,
-      code: "invalid_row",
-      message: `A row does not fit its columns: ${field} ${expected}`,
-      violations: [new Violation(field, expected)],
-      isRetryable: false,
-    });
+    return cells;
   }
 
   private publish(completeness: TabularCompleteness, error?: ApiError): void {

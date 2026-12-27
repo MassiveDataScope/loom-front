@@ -83,12 +83,13 @@ const LAYER_TABLE = {
   core: { values: [], types: [] },
   http: { values: ["core"], types: [] },
   data: { values: ["core"], types: [] },
+  live: { values: ["core"], types: [] },
   arrow: { values: ["core", "data"], types: [] },
   react: { values: ["core"], types: ["arrow"] },
   ui: { values: [], types: ["core"] },
   grid: { values: ["data", "ui"], types: ["core", "arrow"] },
-  testing: { values: [], types: ["core", "arrow", "ui"] },
-  "testing/vitest": { values: [], types: ["core", "data", "arrow", "ui", "testing"] },
+  testing: { values: [], types: ["core", "arrow", "ui", "live"] },
+  "testing/vitest": { values: [], types: ["core", "data", "live", "arrow", "ui", "testing"] },
 } as const satisfies Record<string, { values: readonly string[]; types: readonly string[] }>;
 type Layer = keyof typeof LAYER_TABLE;
 const LAYER_NAMES = Object.keys(LAYER_TABLE) as Layer[];

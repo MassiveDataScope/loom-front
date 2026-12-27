@@ -19,6 +19,8 @@ export interface TabularSnapshot {
   /** Grows with every change. */
   readonly revision: number;
   readonly rowCount: number;
+  /** How many rows have already left from the front since the result opened; 0 when absent. */
+  readonly firstRow?: number;
   readonly completeness: TabularCompleteness;
   /** Why it ended as `failed`, when the source knows. */
   readonly error?: ApiError;

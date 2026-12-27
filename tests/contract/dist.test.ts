@@ -21,6 +21,7 @@ const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
   "core.js": [],
   "http.js": ["openapi-fetch"],
   "data.js": [],
+  "live.js": [],
   "arrow.js": ["apache-arrow"],
   "react.js": ["react"],
   "ui.js": ["react", ...JSX],
@@ -130,7 +131,7 @@ describe("the built package", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets).toHaveLength(21);
+    expect(targets).toHaveLength(23);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 

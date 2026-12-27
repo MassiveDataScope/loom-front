@@ -1,5 +1,6 @@
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import {
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -16,6 +17,7 @@ import { Column, ColumnType, EmptyState, TypeBadge } from "../ui/index.js";
 import { CellDetail } from "./CellDetail.js";
 import { GridStatus } from "./GridStatus.js";
 import { DEFAULT_GRID_LABELS, type GridLabels } from "./labels.js";
+import { PlaceKeeper } from "./PlaceKeeper.js";
 import { ShownStatus, type GridStatusInput } from "./shown-status.js";
 import styles from "./ResultsGrid.module.css";
 
@@ -95,6 +97,7 @@ export function ResultsGrid({
   const fields = buffer.columns;
   const columnCount = fields.length;
   const rowCount = snapshot.rowCount;
+  const firstRow = snapshot.firstRow ?? 0;
   const shownColumns = useMemo(
     () => fields.map((field) => new Column(field.name, ColumnType.parse(field.type))),
     [fields],
@@ -104,13 +107,23 @@ export function ResultsGrid({
   const [widths, setWidths] = useState<Record<number, number>>({});
   const [focus, setFocus] = useState<Position>({ row: 0, column: 0 });
   const [detail, setDetail] = useState<(Position & { text: string }) | null>(null);
+  // `focus` and `detail` store the row's place in the whole result, which stays put when older rows leave; everything
+  // else counts from the oldest row held. A row that has left reads as that oldest one.
+  const toHeld = ({ row, column }: Position): Position => ({
+    row: row === HEADER_ROW ? row : Math.max(0, row - firstRow),
+    column,
+  });
+  const toResult = ({ row, column }: Position): Position => ({
+    row: row === HEADER_ROW ? row : firstRow + row,
+    column,
+  });
   const clampToResult = (position: Position): Position => ({
     row: clamp(position.row, HEADER_ROW, Math.max(rowCount - 1, HEADER_ROW)),
     column: clamp(position.column, 0, Math.max(columnCount - 1, 0)),
   });
   // A new result may be smaller than the old one: the focus actually used is always inside it,
   // otherwise no cell would be a tab stop and the grid would be unreachable by keyboard.
-  const focused = clampToResult(focus);
+  const focused = clampToResult(toHeld(focus));
   const widthOf = (column: number) => widths[column] ?? DEFAULT_COLUMN_WIDTH;
   const withWidth = (current: Record<number, number>, column: number, width: number) => ({
     ...current,
@@ -128,12 +141,17 @@ export function ResultsGrid({
     setDetail(null);
   }, [fields]);
 
+  // Keyed by the place in the result, so a row keeps its DOM node, and its DOM focus, when older rows leave.
+  const rowKey = useCallback((index: number) => firstRow + index, [firstRow]);
+  const [, setShiftedTo] = useState(0);
+
   // TanStack Virtual cannot be memoized by the React Compiler, which this build does not use.
   // eslint-disable-next-line react-hooks/incompatible-library
   const rows = useVirtualizer({
     count: rowCount,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
+    getItemKey: rowKey,
     overscan: 8,
     paddingStart: HEADER_HEIGHT,
     rangeExtractor: keepMounted(() => [focusRef.current.row], rowCount),
@@ -161,7 +179,7 @@ export function ResultsGrid({
     const next = clampToResult({ row, column });
     if (next.row >= 0) rows.scrollToIndex(next.row);
     columns.scrollToIndex(next.column);
-    setFocus(next);
+    setFocus(toResult(next));
     setFocusRequest((current) => current + 1);
   }
 
@@ -170,6 +188,12 @@ export function ResultsGrid({
       if (Number.isInteger(index) && index >= 0 && index < columnCount) moveTo(HEADER_ROW, index);
     },
   }));
+
+  // The scroll event that reports the new offset can come after the next paint, which would then show the old rows.
+  function followScroll(offset: number): void {
+    rows.scrollOffset = offset;
+    setShiftedTo(offset);
+  }
 
   function resize(column: number, delta: number): void {
     setWidths((current) => withWidth(current, column, (current[column] ?? DEFAULT_COLUMN_WIDTH) + delta));
@@ -195,7 +219,7 @@ export function ResultsGrid({
     }
     if (!isOnHeader && event.key === "Enter") {
       event.preventDefault();
-      return setDetail({ row, column, text: buffer.cell(row, column).fullText() });
+      return setDetail({ ...toResult({ row, column }), text: buffer.cell(row, column).fullText() });
     }
 
     const isEdgeJump = event.ctrlKey || event.metaKey;
@@ -326,7 +350,7 @@ export function ResultsGrid({
               }}
             >
               <div aria-hidden="true" className={styles.gutter} style={{ inlineSize: GUTTER_WIDTH }}>
-                {rowItem.index + 1}
+                {firstRow + rowItem.index + 1}
               </div>
               {visibleColumns.map((columnItem) => {
                 const cell = buffer.cell(rowItem.index, columnItem.index);
@@ -345,9 +369,12 @@ export function ResultsGrid({
                     data-value={column?.type.family === "boolean" ? cell.text : undefined}
                     className={styles.cell}
                     style={{ inlineSize: columnItem.size, transform: `translateX(${columnX(columnItem)}px)` }}
-                    onFocus={() => setFocus({ row: rowItem.index, column: columnItem.index })}
+                    onFocus={() => setFocus(toResult({ row: rowItem.index, column: columnItem.index }))}
                     onDoubleClick={() =>
-                      setDetail({ row: rowItem.index, column: columnItem.index, text: cell.fullText() })
+                      setDetail({
+                        ...toResult({ row: rowItem.index, column: columnItem.index }),
+                        text: cell.fullText(),
+                      })
                     }
                   >
                     {isEmpty ? '""' : cell.text}
@@ -367,10 +394,19 @@ export function ResultsGrid({
           onCopy={() => copy(detail.text)}
           onClose={() => {
             setDetail(null);
-            moveTo(detail.row, detail.column);
+            const { row, column } = toHeld(detail);
+            moveTo(row, column);
           }}
         />
       ) : null}
+      <PlaceKeeper
+        firstRow={firstRow}
+        result={fields}
+        scrollRef={scrollRef}
+        rowHeight={ROW_HEIGHT}
+        fallback={`[data-row="${focused.row}"][data-column="${focused.column}"]`}
+        onScroll={followScroll}
+      />
     </div>
   );
 }

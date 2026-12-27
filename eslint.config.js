@@ -29,15 +29,16 @@ const LAYERS = {
   core: { packages: [], layers: [] },
   http: { packages: ["openapi-fetch"], layers: ["core"] },
   data: { packages: [], layers: ["core"] },
+  live: { packages: [], layers: ["core"] },
   arrow: { packages: ["apache-arrow"], layers: ["core", "data"] },
   react: { packages: ["react"], typePackages: ["apache-arrow"], layers: ["core"], typeLayers: ["arrow"] },
   ui: { packages: ["react"], typeLayers: ["core"] },
   grid: { packages: ["react", "@tanstack/react-virtual"], layers: ["data", "ui"], typeLayers: ["core", "arrow"] },
   // Loaded only by tests: doubles that run anywhere, and the batteries a consumer runs under Vitest.
-  testing: { packages: ["apache-arrow"], typeLayers: ["core", "arrow", "ui"] },
+  testing: { packages: ["apache-arrow"], typeLayers: ["core", "arrow", "ui", "live"] },
   "testing/vitest": {
     packages: ["vitest", "apache-arrow"],
-    typeLayers: ["core", "data", "arrow", "ui", "testing"],
+    typeLayers: ["core", "data", "live", "arrow", "ui", "testing"],
   },
 };
 

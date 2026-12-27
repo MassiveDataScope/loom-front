@@ -20,6 +20,9 @@ export const CLIENT_ERROR_CODES = [
   "query_failed",
   "query_cancelled",
   "invalid_row",
+  "event_too_large",
+  "event_rejected",
+  "event_stream_rejected",
 ] as const;
 export type ClientErrorCode = (typeof CLIENT_ERROR_CODES)[number];
 

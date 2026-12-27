@@ -70,6 +70,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "registers a Vitest contract battery any PreferenceStore runs",
   },
   {
+    file: "src/testing/vitest/event-stream.contract.ts",
+    name: "describeEventStreamContract",
+    motive: "framework",
+    why: "registers a Vitest contract battery any OpenEventStream runs",
+  },
+  {
     file: "src/ui/class-names.ts",
     name: "classNames",
     motive: "pure",

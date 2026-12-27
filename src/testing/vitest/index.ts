@@ -5,6 +5,12 @@
  * @packageDocumentation
  */
 export { describeCsrfTokenSourceContract, type CsrfSourceFactory } from "./csrf-token-source.contract.js";
+export {
+  describeEventStreamContract,
+  type EventStreamFactory,
+  type EventStreamHarness,
+  type EventStreamScenario,
+} from "./event-stream.contract.js";
 export { describePreferenceStoreContract, type PreferenceStoreFactory } from "./preference-store.contract.js";
 export { describeTokenSourceContract, type TokenSourceFactory } from "./token-source.contract.js";
 export {
