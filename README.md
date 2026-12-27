@@ -377,7 +377,7 @@ export function Readings() {
         Connection: {state}
         {mayHaveGap ? " (some readings may be missing)" : null}
       </p>
-      <ResultsGrid buffer={readings} status={{ kind: "running" }} />
+      <ResultsGrid buffer={readings} status={{ kind: "complete" }} isFollowing />
     </>
   );
 }
@@ -396,6 +396,9 @@ This block is `tests/docs/readme-live-example.tsx`, which its test runs.
 - **Nothing missing, nothing twice.** When events carry an `id`, the channel resumes with `Last-Event-ID` and drops the
   ones it has already seen (the last 1,000). When they do not, `mayHaveGap` turns true after a cut: load the data again
   and call `acknowledgeGap()`.
+- **Following.** `isFollowing` keeps the newest rows in view. It lets go while a person has scrolled back or is on a row
+  in view, and takes up again at the end. The status is `complete` because the rows held are all there are: `running`
+  would show a progress bar for as long as the page is open.
 - **Limits.** The table keeps the most recent `maxRows` (10,000 by default) and repaints at most once a frame. An event
   over `maxEventBytes` (1 MiB by default) is dropped and reported to `onProblem`, as is a listener that throws; the
   channel stays open.
