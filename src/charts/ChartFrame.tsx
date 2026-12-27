@@ -4,7 +4,7 @@ import type { GridStatusInput } from "../grid/shown-status.js";
 import { EmptyState, Progress } from "../ui/index.js";
 import { ChartLegend } from "./ChartLegend.js";
 import type { ChartPointer } from "./chart-model.js";
-import { ChartState } from "./chart-state.js";
+import { FrameState } from "./frame-state.js";
 import { ChartTable } from "./ChartTable.js";
 import type { ChartLabels } from "./labels.js";
 import type { ReferenceLine } from "./series.js";
@@ -32,6 +32,8 @@ export interface ChartFrameProps {
   readonly tableSource: TabularSource | undefined;
   /** Shown with the table of rows. */
   readonly summary: ReactNode;
+  /** What the colours of the drawing stand for, when they are not series. */
+  readonly scaleKey: ReactNode;
   /** The canvas, its marks and its detail. */
   readonly children: ReactNode;
   onKeyDown(event: KeyboardEvent): void;
@@ -61,6 +63,7 @@ export function ChartFrame({
   refusal,
   tableSource,
   summary,
+  scaleKey,
   children,
   onKeyDown,
   onHover,
@@ -69,7 +72,7 @@ export function ChartFrame({
   onBlur,
 }: Readonly<ChartFrameProps>) {
   const hintId = useId();
-  const state = new ChartState({ snapshot, status, labels, hasData, hasDrawing, refusal });
+  const state = new FrameState({ snapshot, status, labels, hasData, hasDrawing, refusal });
   const { notice, emptyText, isStale, isBusy } = state;
 
   const pointerOf = (event: MouseEvent<HTMLDivElement>): ChartPointer => {
@@ -119,6 +122,7 @@ export function ChartFrame({
         {announcement}
       </span>
       <ChartLegend series={series} references={references} labels={labels} />
+      {scaleKey}
       {note === undefined ? null : <p className={styles.note}>{note}</p>}
       {snapshot.rowCount > 0 ? (
         <ChartTable

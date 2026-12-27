@@ -24,6 +24,7 @@ export class DetailAnchor {
   ) {}
 
   static of(spot: ChartSpot, scales: PlotScales): DetailAnchor {
+    if (spot.area) return DetailAnchor.clearOfArea(spot.x, spot.area, scales);
     return scales.horizontal
       ? DetailAnchor.clearOfRow(spot, scales, scales.horizontal.height)
       : DetailAnchor.clearOfColumn(spot, scales);
@@ -39,6 +40,12 @@ export class DetailAnchor {
     const edge = scales.x(side === "end" ? x - halfWidth : x + halfWidth);
     const room = side === "end" ? edge : scales.width - edge;
     return new DetailAnchor(room >= Math.min(scales.width / 2, WIDEST_BOX) ? edge : centre, side);
+  }
+
+  /** Below the area, or above it in the lower half, from its x towards the middle. */
+  private static clearOfArea(x: number, { y1, y2, isLow }: NonNullable<ChartSpot["area"]>, scales: PlotScales) {
+    const left = scales.x(x);
+    return new DetailAnchor(left, left > scales.width / 2 ? "end" : "start", scales.y(isLow ? y1 : y2), isLow);
   }
 
   /** For bars that run across: at the far end, below the row of the element, or above it in the lower half. */

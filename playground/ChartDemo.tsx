@@ -3,12 +3,15 @@ import {
   AreaChart,
   BarChart,
   Figure,
+  Heatmap,
   Histogram,
   LineChart,
   RangeChart,
   ScatterChart,
+  StateTimeline,
   type ChartSelection,
   type ChartSeries,
+  type ChartState,
   type ReferenceLine,
 } from "../src/charts";
 import { ApiError } from "../src/core";
@@ -38,6 +41,8 @@ const KINDS = [
   "Histogram",
   "Scatter",
   "Range",
+  "Heatmap",
+  "Timeline",
   "Figure",
 ] as const;
 type Kind = (typeof KINDS)[number];
@@ -131,6 +136,87 @@ class Readings {
   }
 }
 
+const DAYS = ["Mon", "Tue", "Wed"] as const;
+const GRID_COLUMNS: readonly JsonColumn[] = [
+  { name: "hour", type: "utf8" },
+  { name: "day", type: "utf8" },
+  { name: "load", type: "float64" },
+];
+
+/** Readings by day and hour: one hour has no row and one a null. */
+class DayGrid {
+  static rows(sample: Sample): JsonRow[] {
+    if (sample === "Empty") return [];
+    const days = sample === "Long names" ? LONG.map(({ label }) => label) : DAYS;
+    const rows = days.flatMap((day, at) =>
+      Array.from({ length: 24 }, (_, hour) => ({
+        hour: `${String(hour).padStart(2, "0")}h`,
+        day,
+        load: sample === "With gaps" && hour % 5 === 0 ? null : Math.round(50 + 45 * Math.sin((hour + at * 3) / 4)),
+      })),
+    );
+    return rows.filter((_, at) => at !== 27);
+  }
+
+  static sourceOf(sample: Sample): TabularSource {
+    const table = new JsonTable({ columns: GRID_COLUMNS });
+    table.open();
+    table.append(DayGrid.rows(sample));
+    if (sample === "Failed") table.fail(ApiError.fromClientFailure("network_error", "The connection was lost"));
+    else table.close("complete");
+    return table;
+  }
+}
+
+const STATES: readonly ChartState[] = [
+  { value: "ok", label: "Succeeded", tone: "success", texture: "solid" },
+  { value: "failed", label: "Failed", tone: "danger", texture: "diagonal" },
+  { value: "running", label: "Running", tone: "info", texture: "dots" },
+  { value: "retried", label: "Retried", tone: "warning", texture: "dense" },
+];
+const RUN_COLUMNS: readonly JsonColumn[] = [
+  { name: "job", type: "utf8" },
+  { name: "began", type: "timestamp" },
+  { name: "ended", type: "timestamp" },
+  { name: "status", type: "utf8" },
+];
+const NOW = START + 12 * 3_600_000;
+
+/**
+ * Job runs of a night: overlapping ones, one too short to see, one still running, one in a state nobody described
+ * and, among the gaps, one that ends before it starts.
+ */
+class JobRuns {
+  static rows(sample: Sample): JsonRow[] {
+    if (sample === "Empty") return [];
+    const run = (job: string, from: number, to: number | null, status: string): JsonRow => ({
+      job: sample === "Long names" ? `${job}-${LONG[0]!.label}` : job,
+      began: new Date(START + from * 3_600_000).toISOString(),
+      ended: to === null ? null : new Date(START + to * 3_600_000).toISOString(),
+      status,
+    });
+    return [
+      run("extract", 0, 2.5, "ok"),
+      run("transform", 2.5, 5, "failed"),
+      run("transform", 4, 6.5, "retried"),
+      run("publish", 6.5, 6.501, "ok"),
+      run("extract", 4, 7, "ok"),
+      run("publish", 7, 9, "skipped"),
+      run("transform", 8, null, "running"),
+      ...(sample === "With gaps" ? [run("publish", 11, 10, "ok")] : []),
+    ];
+  }
+
+  static sourceOf(sample: Sample): TabularSource {
+    const table = new JsonTable({ columns: RUN_COLUMNS });
+    table.open();
+    table.append(JobRuns.rows(sample));
+    if (sample === "Failed") table.fail(ApiError.fromClientFailure("network_error", "The connection was lost"));
+    else table.close("complete");
+    return table;
+  }
+}
+
 /** A table that receives one reading at a time while it is on screen. */
 function useLiveReadings(isOn: boolean): LiveTable {
   const [table] = useState(() => {
@@ -176,6 +262,8 @@ export function ChartDemo() {
   const [picked, setPicked] = useState<ChartSelection>();
   const live = useLiveReadings(sample === "Live");
   const [fixed] = useState(() => new Map<string, TabularSource>());
+  const [grids] = useState(() => new Map<Sample, TabularSource>());
+  const [runs] = useState(() => new Map<Sample, TabularSource>());
   const sourceOf = (): TabularSource => {
     if (sample === "Live") return live;
     const hours = BAR_KINDS.has(kind) ? BARS : HOURS;
@@ -274,6 +362,35 @@ export function ChartDemo() {
             min="low"
             max="high"
             references={references}
+            onSelect={setPicked}
+          />
+        );
+      case "Heatmap":
+        return (
+          <Heatmap
+            key={key}
+            {...common}
+            source={grids.get(sample) ?? grids.set(sample, DayGrid.sourceOf(sample)).get(sample)!}
+            label="Load by day and hour"
+            x="hour"
+            y="day"
+            value="load"
+            onSelect={setPicked}
+          />
+        );
+      case "Timeline":
+        return (
+          <StateTimeline
+            key={key}
+            {...common}
+            source={runs.get(sample) ?? runs.set(sample, JobRuns.sourceOf(sample)).get(sample)!}
+            label="Job runs"
+            lane="job"
+            start="began"
+            end="ended"
+            state="status"
+            states={STATES}
+            now={NOW}
             onSelect={setPicked}
           />
         );

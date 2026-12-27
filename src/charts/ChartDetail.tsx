@@ -12,6 +12,15 @@ export interface ChartDetailProps {
   readonly labels: ChartLabels;
 }
 
+/** A long instant breaks before its time, never inside its date. */
+function Unbroken({ text }: Readonly<{ text: string }>) {
+  return text.split(/(?=T\d)/).map((part) => (
+    <span className={styles.unbroken} key={part}>
+      {part}
+    </span>
+  ));
+}
+
 /** The exact values of an element. Seen only: the announcement and the table say the same to assistive technology. */
 export function ChartDetail({ anchor, content, references, labels }: Readonly<ChartDetailProps>) {
   return (
@@ -26,12 +35,7 @@ export function ChartDetail({ anchor, content, references, labels }: Readonly<Ch
       <p className={styles.detailTitle}>
         {content.name}{" "}
         <strong>
-          {/* A long instant breaks before its time, never inside its date. */}
-          {content.at.split(/(?=T\d)/).map((part) => (
-            <span className={styles.unbroken} key={part}>
-              {part}
-            </span>
-          ))}
+          <Unbroken text={content.at} />
         </strong>
       </p>
       <ul>
@@ -40,6 +44,14 @@ export function ChartDetail({ anchor, content, references, labels }: Readonly<Ch
             <Swatch paint={paint} dash={dash} glyph={glyph} />
             <span className={styles.detailName}>{label}</span>
             <strong className={styles.detailValue}>{value}</strong>
+          </li>
+        ))}
+        {content.facts?.map(({ label, value }) => (
+          <li key={`fact-${label}`}>
+            <span className={styles.detailName}>{label}</span>
+            <strong className={styles.detailValue}>
+              <Unbroken text={value} />
+            </strong>
           </li>
         ))}
         {content.total === undefined ? null : (

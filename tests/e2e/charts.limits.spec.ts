@@ -150,6 +150,35 @@ test("draws 100,000 rows in under a second and keeps both extremes", async ({ pa
   expect(reach.bottom).toBeGreaterThan(0.75);
 });
 
+test("draws 10,000 cells in under a second and moves among them without stalling", async ({ page, browserName }) => {
+  await page.goto(`${site.url}#grid`);
+  await page.waitForFunction(() => "draw" in window);
+
+  const milliseconds = await page.evaluate(() => (window as unknown as { draw(): Promise<number> }).draw());
+  const plot = page.getByRole("application", { name: "Big" });
+  // Each step is timed from the key to the frame that shows it.
+  const steps = await plot.evaluate(async (element) => {
+    const times: number[] = [];
+    for (let step = 0; step < 60; step += 1) {
+      const start = performance.now();
+      const key = step % 3 === 0 ? "ArrowDown" : "ArrowRight";
+      element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+      times.push(performance.now() - start);
+    }
+    return times.sort((one, other) => one - other);
+  });
+
+  const [median, worst] = [steps[30]!, steps.at(-1)!];
+  console.log(
+    `10,000 cells drawn in ${milliseconds.toFixed(0)} ms; a step takes ${median.toFixed(0)} ms, ` +
+      `${worst.toFixed(0)} ms at worst (${browserName})`,
+  );
+  await expect(page.getByTestId("chart-detail")).toBeVisible();
+  expect(milliseconds).toBeLessThan(1000);
+  expect(worst).toBeLessThanOrEqual(LONGEST_BLOCK_MS);
+});
+
 for (const kind of ["line", "scatter"]) {
   test(`stays responsive with 5,000 points and 100 events a second, ${kind}`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "Only Chromium reports long tasks.");

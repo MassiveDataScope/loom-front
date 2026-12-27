@@ -9,6 +9,16 @@ export interface ChartSeries {
   readonly color?: ChartColor;
 }
 
+/** A state a span of a timeline may be in, as the product describes it. */
+export interface ChartState {
+  /** As the rows hold it. */
+  readonly value: string;
+  readonly label: string;
+  readonly tone: "neutral" | "info" | "success" | "warning" | "danger";
+  /** Tells the state apart without colour. */
+  readonly texture: "solid" | "diagonal" | "dense" | "dots";
+}
+
 /** A named value drawn across the chart, such as a target or a limit. */
 export interface ReferenceLine {
   readonly label: string;
@@ -17,7 +27,8 @@ export interface ReferenceLine {
 
 /** Rows a chart cannot draw as they are, told to the product without any of their values. */
 export interface ChartProblem {
-  readonly kind: "negative_in_stack" | "range_inverted";
+  readonly kind:
+    "negative_in_stack" | "total_overflow" | "range_inverted" | "repeated_cell" | "too_many_cells" | "end_before_start";
   /** The row, counted from 0 in the whole result, rows that already left a live source included. */
   readonly row: number;
   /** The column at fault; for an inverted range, its minimum. */

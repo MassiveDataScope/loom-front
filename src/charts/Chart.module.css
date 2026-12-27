@@ -65,15 +65,25 @@
   transform: translate(-50%, -50%);
 }
 
+/* A ground of its own under each ring, which a filled bar of a like colour would swallow. */
+
 .marker[data-marker="active"] {
   outline: var(--nt-border-width-strong) solid var(--nt-color-text);
   outline-offset: var(--nt-border-width-strong);
+  box-shadow: 0 0 0 var(--nt-space-1-5) var(--nt-color-bg);
 }
 
 /* The brand marks the chosen point, with a wider ring than the focused one's ink. */
 .marker[data-marker="selected"] {
   outline: var(--nt-focus-width) solid var(--nt-color-brand);
   outline-offset: var(--nt-space-1-5);
+  box-shadow: 0 0 0 var(--nt-space-2-5) var(--nt-color-bg);
+}
+
+/* Around an area, whose size the marker takes. */
+.marker[data-shape="box"] {
+  border-radius: 0;
+  transform: none;
 }
 
 .detail {
@@ -100,6 +110,10 @@
 /* Above what it describes, when that lies in the lower half of horizontal bars. */
 .detail[data-above="true"] {
   transform: translate(calc(-100% - var(--nt-space-3)), -100%);
+}
+
+.detail[data-above="true"][data-side="start"] {
+  transform: translate(var(--nt-space-3), -100%);
 }
 
 .detail ul {
@@ -180,6 +194,37 @@
   stroke: none;
 }
 
+.tileSwatch {
+  flex: none;
+  inline-size: var(--nt-space-8);
+  block-size: var(--nt-space-3);
+  fill: var(--nt-chart-paint);
+  stroke-width: var(--nt-border-width-strong);
+}
+
+.tileSwatch rect[data-hollow="true"] {
+  fill: none;
+  stroke: var(--nt-chart-paint);
+}
+
+.tileSwatch g {
+  fill: var(--nt-color-bg);
+  stroke: var(--nt-color-bg);
+}
+
+.tileSwatch g[data-part="always"] {
+  fill: var(--nt-chart-paint);
+  stroke: var(--nt-chart-paint);
+}
+
+.tileSwatch circle {
+  stroke: none;
+}
+
+.tileSwatch g[data-part="forced"] {
+  display: none;
+}
+
 /* Dashed as the edges of the band are drawn. */
 .swatchEdge {
   stroke-width: var(--nt-border-width);
@@ -254,7 +299,6 @@
     forced-color-adjust: none;
   }
 
-  /* A ground of its own under each ring, which would be lost on a filled bar. */
   .marker[data-marker="active"] {
     outline-color: CanvasText;
     box-shadow: 0 0 0 var(--nt-space-1-5) Canvas;
@@ -263,6 +307,34 @@
   /* The system's own colour for what is chosen. */
   .marker[data-marker="selected"] {
     outline-color: Highlight;
-    box-shadow: 0 0 0 var(--nt-space-3) Canvas;
+    box-shadow: 0 0 0 var(--nt-space-2-5) Canvas;
+  }
+
+  .marker[data-shape="box"] {
+    background: transparent !important;
+  }
+
+  .tileSwatch rect {
+    fill: none;
+    stroke: CanvasText;
+  }
+
+  .tileSwatch rect[data-forced="solid"] {
+    fill: CanvasText;
+  }
+
+  .tileSwatch g {
+    fill: CanvasText;
+    stroke: CanvasText;
+  }
+
+  /* Over a solid fill the texture is cut in the ground's colour. */
+  .tileSwatch rect[data-forced="solid"] ~ g {
+    fill: Canvas;
+    stroke: Canvas;
+  }
+
+  .tileSwatch g[data-part="forced"] {
+    display: inline;
   }
 }

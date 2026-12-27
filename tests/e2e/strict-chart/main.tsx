@@ -1,6 +1,16 @@
 import { createRoot } from "react-dom/client";
 import "../../../src/ui/tokens.css";
-import { AreaChart, BarChart, Figure, Histogram, LineChart, RangeChart, ScatterChart } from "../../../src/charts";
+import {
+  AreaChart,
+  BarChart,
+  Figure,
+  Heatmap,
+  Histogram,
+  LineChart,
+  RangeChart,
+  ScatterChart,
+  StateTimeline,
+} from "../../../src/charts";
 import { JsonTable } from "../../../src/data";
 
 /** A name that would run if it were ever read as markup. */
@@ -14,6 +24,8 @@ const table = new JsonTable({
     { name: "name", type: "utf8" },
     { name: "low", type: "float64" },
     { name: "high", type: "float64" },
+    { name: "began", type: "timestamp" },
+    { name: "ended", type: "timestamp" },
   ],
 });
 table.open();
@@ -25,6 +37,8 @@ table.append(
     name: step % 2 ? "Beta" : HOSTILE,
     low: (step % 17) - 2,
     high: (step % 17) + 3,
+    began: new Date(Date.UTC(2026, 0, 1) + step * 60_000).toISOString(),
+    ended: step % 40 === 39 ? null : new Date(Date.UTC(2026, 0, 1) + (step + (step % 5)) * 60_000).toISOString(),
   })),
 );
 table.close("complete");
@@ -42,6 +56,17 @@ const CHARTS = {
   bar: <BarChart {...common} category="name" series={series} references={references} />,
   histogram: <Histogram {...common} value="b" />,
   scatter: <ScatterChart {...common} x="a" y="b" group="name" />,
+  timeline: (
+    <StateTimeline
+      {...common}
+      lane="name"
+      start="began"
+      end="ended"
+      state="name"
+      states={[{ value: HOSTILE, label: HOSTILE, tone: "danger", texture: "diagonal" }]}
+    />
+  ),
+  heatmap: <Heatmap {...common} x="name" y="step" value="a" />,
   stacked: <BarChart {...common} category="name" series={series} layout="stacked" />,
   percent: <BarChart {...common} category="name" series={series} layout="percent" />,
   horizontal: <BarChart {...common} category="name" series={series} orientation="horizontal" />,

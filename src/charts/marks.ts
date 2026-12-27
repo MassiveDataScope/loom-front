@@ -1,3 +1,5 @@
+import type { TileLook } from "./textures.js";
+
 /** The outlines that tell points apart without colour, in the order series take them. */
 export const POINT_SHAPES = [
   "circle",
@@ -14,6 +16,9 @@ export type PointShape = (typeof POINT_SHAPES)[number];
 export type Vertex = readonly [number, number];
 export type Segment = readonly [Vertex, Vertex];
 
+/** Pixels a tile keeps across however short it is, to be seen and pointed at. */
+export const MIN_TILE_WIDTH = 4;
+
 export interface Box {
   readonly x: number;
   readonly y: number;
@@ -25,7 +30,8 @@ export interface Box {
  * How a series looks besides its colour when it is not a line: the texture of a bar, the shape of a point or the two
  * edges of a band.
  */
-export type Glyph = { readonly hatch: number } | { readonly shape: PointShape } | { readonly isBand: true };
+export type Glyph =
+  { readonly hatch: number } | { readonly shape: PointShape } | { readonly isBand: true } | { readonly tile: TileLook };
 
 /** Corners on a circle of radius 1, as turns from the top; a plus and a cross reach in between their arms. */
 export class Outline {

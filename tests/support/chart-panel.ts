@@ -6,8 +6,11 @@ export class ChartPanel {
   readonly detail: Locator;
   readonly announcement: Locator;
 
-  constructor(private readonly page: Page) {
-    this.plot = page.getByRole("application", { name: "Load over time" });
+  constructor(
+    private readonly page: Page,
+    name = "Load over time",
+  ) {
+    this.plot = page.getByRole("application", { name });
     this.detail = page.getByTestId("chart-detail");
     this.announcement = page.getByTestId("chart-announcement");
   }

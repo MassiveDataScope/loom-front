@@ -5,6 +5,7 @@ import { CanvasPlot, type PlotContent, type PlotScales } from "../../../src/char
 const engine = vi.hoisted(() => {
   interface Axis {
     format?: (value: unknown) => string;
+    values?: number[];
   }
   interface Spec {
     marks: unknown[];
@@ -17,7 +18,7 @@ const engine = vi.hoisted(() => {
     scales: Record<"x" | "y", { map(value: unknown): number; invert(pixel: number): number }>;
   }
   interface Options {
-    definition: { chart(size: { width: number }): Spec };
+    definition: { chart(size: { width: number; height?: number }): Spec };
     onRender(rendered: { scene: Scene }): void;
   }
   const host = { update: vi.fn<(options: Options) => void>(), destroy: vi.fn() };
@@ -160,6 +161,16 @@ describe("CanvasPlot", () => {
 
     // The rules are a mark of their own even when there are none.
     expect(options.definition.chart({ width: 100 }).marks).toHaveLength(marks + 1);
+  });
+
+  it("labels rows down the side, the first on top, at the places it is given", () => {
+    const rows = { places: [0.5, 2], label: (place: number) => `r${place}` };
+
+    const spec = mounted(content({ rows, y: [-0.5, 2.5] })).options.definition.chart({ width: 400, height: 200 });
+
+    expect(spec.scales.y.scale.domain()).toEqual([2.5, -0.5]);
+    expect(spec.scales.y.axis.ticks.values).toEqual([0.5, 2]);
+    expect(spec.scales.y.axis.ticks.format?.(2)).toBe("r2");
   });
 
   it("redraws once in the next frame when ancestors change, such as for a new theme", async () => {

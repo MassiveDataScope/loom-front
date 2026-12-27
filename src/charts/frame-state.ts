@@ -9,7 +9,7 @@ const SOURCE_KINDS: Partial<Record<TabularSnapshot["completeness"], GridStatusIn
   open: "running",
 };
 
-export interface ChartStateOptions {
+export interface FrameStateOptions {
   readonly snapshot: TabularSnapshot;
   /** The host's view of the execution. */
   readonly status: GridStatusInput | undefined;
@@ -23,12 +23,12 @@ export interface ChartStateOptions {
 }
 
 /** What a chart says about its rows around the drawing. */
-export class ChartState {
+export class FrameState {
   /** The execution as the table of rows is told it. */
   readonly host: GridStatusInput;
   private readonly status: ShownStatus;
 
-  constructor(private readonly options: ChartStateOptions) {
+  constructor(private readonly options: FrameStateOptions) {
     const { snapshot, status } = options;
     this.host = status ?? { kind: SOURCE_KINDS[snapshot.completeness] ?? "complete" };
     const { refusal } = options;

@@ -1,5 +1,7 @@
+/* At the top, so that figures side by side line up however much each one says. */
 .figure {
   display: grid;
+  align-content: start;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--nt-space-1);
   margin: 0;

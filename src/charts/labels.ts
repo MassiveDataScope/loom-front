@@ -1,4 +1,5 @@
 import type { GridLabels } from "../grid/labels.js";
+import { Duration } from "./duration.js";
 
 /** Every text of a chart's own. A product replaces any of them. */
 export interface ChartLabels {
@@ -50,6 +51,38 @@ export interface ChartLabels {
   shareColumn(series: string): string;
   /** Why stacked bars are refused. It must not carry the value. */
   negativeInStack(row: number, column: string): string;
+  /** Why a pile whose total is past the largest number is refused. */
+  totalTooLarge(row: number, column: string): string;
+  /** The keyboard of a chart read cell by cell. */
+  readonly gridKeyboardHint: string;
+  /** The name of the list that says what each colour of a heatmap covers. */
+  readonly scale: string;
+  /** A cell with no row, or with no value. */
+  readonly noData: string;
+  /** Said under a heatmap with rows that have no column or no row to go in. */
+  leftOutOfGrid(rows: number): string;
+  /** Why a heatmap is refused: two rows for one cell. */
+  repeatedCell(row: number, column: string): string;
+  /** Why a heatmap is refused: its categories make more cells than can be drawn. */
+  tooManyCells(row: number, column: string): string;
+  /** The keyboard of a state timeline. */
+  readonly timelineKeyboardHint: string;
+  /** The names of what the detail of a span says of it. */
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly duration: string;
+  /** In place of the end of a span that has none yet. */
+  readonly stillRunning: string;
+  /** A length of time, in milliseconds. */
+  formatDuration(milliseconds: number): string;
+  /** What is read out of a span: its ends and, when it is known, how long it took. */
+  spanOf(start: string, end: string, duration?: string): string;
+  /** What the product is told of a span that ends before it starts. It must not carry the values. */
+  endsBeforeStart(row: number, column: string): string;
+  /** Said under a timeline with such rows. */
+  endBeforeStartRows(rows: number): string;
+  /** Said under a timeline with rows that have no lane or no start. */
+  timelineLeftOut(rows: number): string;
   /** What is read out on reaching a point. */
   announce(xName: string, x: string, series: string, value: string): string;
   /** An interval of values; its end belongs to it only when `includesTo`. */
@@ -103,6 +136,24 @@ export const DEFAULT_CHART_LABELS: ChartLabels = {
   withShare: (value, share) => `${value} (${share})`,
   shareColumn: (series) => `${series}, share`,
   negativeInStack: (row, column) => `Row ${row}, column "${column}" is negative, so the total of its bar would mislead`,
+  totalTooLarge: (row, column) => `Row ${row}, column "${column}" makes the total of its bar too large to draw`,
+  gridKeyboardHint: "The four arrows move by cell, Home and End go to the ends of a row, Enter selects.",
+  scale: "Scale",
+  noData: "No data",
+  leftOutOfGrid: (rows) => `Rows left out, with no place in the grid: ${NUMBERS.format(rows)}`,
+  repeatedCell: (row, column) => `Row ${row}, column "${column}" repeats a cell already given`,
+  tooManyCells: (row, column) => `Row ${row}, column "${column}" makes more cells than can be drawn`,
+  timelineKeyboardHint:
+    "Left and right arrows move along a lane, up and down to the nearest span of another lane, Enter selects.",
+  startsAt: "Start",
+  endsAt: "End",
+  duration: "Duration",
+  stillRunning: "Still running",
+  formatDuration: (milliseconds) => Duration.text(milliseconds),
+  spanOf: (start, end, duration) => `${start} to ${end}${duration === undefined ? "" : `, ${duration}`}`,
+  endsBeforeStart: (row, column) => `Row ${row}, column "${column}" ends before it starts`,
+  endBeforeStartRows: (rows) => `Rows that end before they start, not drawn: ${NUMBERS.format(rows)}`,
+  timelineLeftOut: (rows) => `Rows left out, with no lane or no start: ${NUMBERS.format(rows)}`,
   announce: (xName, x, series, value) => `${xName} ${x}. ${series}: ${value}`,
   formatNumber: (value) => NUMBERS.format(value),
 };

@@ -136,6 +136,77 @@ test("shows a figure that follows its live source, with no tab stop of its own",
   await expect(figure.locator("[tabindex]")).toHaveCount(0);
 });
 
+for (const theme of ["light", "dark"] as const) {
+  test(`gives the rings a ground of their own, the focused one on top, in the ${theme} theme`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);
+    await page.goto("/");
+    await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Stacked", exact: true }).click();
+    const plot = page.getByRole("application", { name: "Load piled by slot" });
+    await plot.press("Home");
+    await plot.press("Enter");
+
+    const marks = await plot.locator('[data-marker="active"], [data-marker="selected"]').evaluateAll((elements) =>
+      elements.map((element) => {
+        const probe = document.body.appendChild(document.createElement("div"));
+        probe.className = "probe";
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(".probe { background: var(--nt-color-bg) }");
+        document.adoptedStyleSheets = [sheet];
+        const ground = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        const { boxShadow } = getComputedStyle(element);
+        return { kind: element.getAttribute("data-marker"), hasGround: boxShadow.startsWith(ground) };
+      }),
+    );
+
+    // Painted in this order, so that the ground of the chosen one does not hide the ring of the focused one.
+    expect(marks).toEqual([
+      { kind: "selected", hasGround: true },
+      { kind: "active", hasGround: true },
+    ]);
+  });
+}
+
+test("walks a heatmap with the four arrows and keeps its steps apart in forced colours", async ({ page }) => {
+  await page.goto("/");
+  const chart = new ChartPanel(page, "Load by day and hour");
+  await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Heatmap", exact: true }).click();
+  const { plot } = chart;
+
+  await plot.press("ArrowRight");
+  await plot.press("ArrowDown");
+  await plot.press("ArrowRight");
+  await expect(chart.announcement).toContainText("hour 01h. day Tue");
+  await plot.press("ArrowUp");
+  await plot.press("ArrowLeft");
+  await plot.press("Enter");
+  await expect(page.getByText("Picked: load, row 0")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Scale" }).getByRole("listitem")).toHaveCount(6);
+
+  await expect.poll(async () => Object.keys(await chart.colours()).length).toBeGreaterThan(0);
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect.poll(async () => Object.keys(await chart.colours())).toEqual([]);
+});
+
+test("walks a state timeline along and across its lanes, its states told apart in forced colours", async ({ page }) => {
+  await page.goto("/");
+  const chart = new ChartPanel(page, "Job runs");
+  await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Timeline", exact: true }).click();
+
+  await chart.plot.press("ArrowRight");
+  await expect(chart.announcement).toContainText("job extract");
+  await chart.plot.press("ArrowDown");
+  await expect(chart.announcement).toContainText("job transform");
+  await chart.plot.press("End");
+  await expect(chart.detail).toContainText("Still running");
+  await chart.plot.press("Enter");
+  await expect(page.getByText(/Picked: status, row \d+/)).toBeVisible();
+
+  await expect.poll(async () => Object.keys(await chart.colours()).length).toBeGreaterThan(0);
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect.poll(async () => Object.keys(await chart.colours())).toEqual([]);
+});
+
 test.describe("built, under a strict content security policy", () => {
   let site: StrictSite;
   test.beforeAll(async () => {
@@ -145,7 +216,19 @@ test.describe("built, under a strict content security policy", () => {
     await site.stop();
   });
 
-  for (const kind of ["line", "area", "bar", "histogram", "scatter", "stacked", "percent", "horizontal", "range"]) {
+  for (const kind of [
+    "line",
+    "area",
+    "bar",
+    "histogram",
+    "scatter",
+    "stacked",
+    "percent",
+    "horizontal",
+    "range",
+    "heatmap",
+    "timeline",
+  ]) {
     test(`draws, reads and opens the table of a ${kind} chart with no CSP violation, passing axe`, async ({ page }) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -201,6 +284,27 @@ test.describe("built, under a strict content security policy", () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test("lines up the names and the values of figures of different heights in a row", async ({ page }) => {
+    const lab = await StrictSite.start("tests/e2e/chart-lab");
+    await page.goto(`${lab.url}#more-figure`);
+    await expect(page.getByRole("figure")).toHaveCount(4);
+    await page.evaluate(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync("main { display: grid; grid-template-columns: repeat(4, 1fr) }");
+      document.adoptedStyleSheets = [sheet];
+    });
+
+    const tops = await page.getByRole("figure").evaluateAll((figures) =>
+      figures.map((figure) => {
+        const [name, value] = [figure.querySelector("figcaption")!, figure.querySelector("p")!];
+        return `${name.getBoundingClientRect().top} ${value.getBoundingClientRect().top}`;
+      }),
+    );
+    await lab.stop();
+
+    expect(new Set(tops).size).toBe(1);
+  });
 
   test("draws, reads and opens its table with no CSP or Trusted Types violation", async ({ page }) => {
     const errors: string[] = [];

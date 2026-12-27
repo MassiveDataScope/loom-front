@@ -67,14 +67,15 @@ export function BarChart({
     }, [props.source, category, series]),
   );
   const refused = useMemo(
-    () => (data && layout !== "grouped" ? new BarStack(data, series.length).firstNegative() : undefined),
+    () => (data && layout !== "grouped" ? new BarStack(data, series.length).firstRefused() : undefined),
     [data, series, layout],
   );
   const problem = ((): ChartProblem | undefined => {
     if (!data || !refused) return undefined;
     const row = firstRow + data.rowAt(refused.position);
     const column = series[refused.series]!.column;
-    return { kind: "negative_in_stack", row, column, message: labels.negativeInStack(row, column) };
+    const write = refused.kind === "negative_in_stack" ? labels.negativeInStack : labels.totalTooLarge;
+    return { kind: refused.kind, row, column, message: write(row, column) };
   })();
   useProblemReport(problem, onProblem);
   const model = data && !refused ? new BarModel(data, styles, firstRow, layout, labels) : undefined;

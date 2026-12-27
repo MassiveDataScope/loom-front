@@ -1,10 +1,11 @@
-import { areaY, createMark, dot, lineY, ruleX, ruleY, type SceneNode } from "@tanstack/charts";
+import { areaY, dot, lineY, ruleX, ruleY } from "@tanstack/charts";
 import { mountCanvasChart, type CanvasChartHost } from "@tanstack/charts/canvas";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
-import { Hatch, Outline, type Box, type PointShape } from "../marks.js";
 import type { SeriesPoint } from "../point-reduction.js";
 import type { Span } from "../series-data.js";
+import { AREA_OPACITY, BandMarks, type PlotBand } from "./band-marks.js";
+import { ShapeMarks, type PlotShapes } from "./shape-painter.js";
 
 export interface PlotLine {
   /** A CSS colour, custom properties included. */
@@ -16,28 +17,6 @@ export interface PlotLine {
   /** Whether the ground between the line and zero is painted too. */
   readonly isFilled?: boolean;
 }
-
-/** Bars, each over a span of x, from zero or from where it says. */
-export interface PlotBoxes {
-  readonly paint: string;
-  readonly hatch: number;
-  readonly boxes: readonly { readonly x1: number; readonly x2: number; readonly from?: number; readonly y: number }[];
-}
-
-/** The ground between a minimum and a maximum, with its two edges. */
-export interface PlotBand {
-  readonly paint: string;
-  /** In order of x. A null break the band. */
-  readonly points: readonly { readonly x: number; readonly low: number | null; readonly high: number | null }[];
-}
-
-export interface PlotPoints {
-  readonly paint: string;
-  readonly shape: PointShape;
-  readonly points: readonly { readonly x: number; readonly y: number }[];
-}
-
-export type PlotShapes = PlotBoxes | PlotPoints;
 
 export interface PlotSize {
   readonly width: number;
@@ -59,6 +38,8 @@ export interface PlotContent {
   shapes?(size: PlotSize): readonly PlotShapes[];
   /** An x of named places, one unit apart from 0, labelled instead of numbered. */
   readonly categories?: { readonly count: number; label(place: number): string };
+  /** Values of y labelled with names down the side, the lowest on top, instead of numbered. */
+  readonly rows?: { readonly places: readonly number[]; label(place: number): string };
   /** Values of y drawn across the plot. */
   readonly rules: readonly number[];
   formatNumber(value: number): string;
@@ -81,7 +62,6 @@ export interface PlotScales {
 const FORCED_COLOURS = "(forced-colors: active)";
 const FALLBACK_LINE_WIDTH = 2;
 const FALLBACK_FONT_SIZE = 12;
-const AREA_OPACITY = 0.18;
 /** Of the font size: how wide a character of a label is, on the generous side. */
 const CHARACTER_WIDTH = 0.62;
 /** Pixels a category label gets before some are left out. */
@@ -90,69 +70,6 @@ const CATEGORY_ROOM = 72;
 const SIDE_SHARE = 0.4;
 /** Of the font size, what a label takes of the height. */
 const LINE_HEIGHT = 1.6;
-
-/** How the shapes of one series are drawn. */
-interface Look {
-  readonly paint: string;
-  readonly isForced: boolean;
-  readonly lineWidth: number;
-  x(value: number): number | Date;
-  /** Whether x runs down the side. */
-  readonly isHorizontal: boolean;
-}
-
-/** Draws one series' bars or points as scene nodes. */
-class ShapePainter {
-  constructor(
-    private readonly paint: string,
-    private readonly isForced: boolean,
-    private readonly lineWidth: number,
-    private readonly isHorizontal: boolean,
-    /** Where a value of each axis falls, in pixels from the left and from the top. */
-    private readonly at: (x: number, y: number) => readonly [number, number],
-  ) {}
-
-  /** One bar with its texture. Under forced colours only the plain one is filled; the others are outlined. */
-  bar(key: string, shape: PlotBoxes["boxes"][number], hatch: number): SceneNode[] {
-    const box = this.boxOf(shape);
-    const isHollow = this.isForced && hatch > 0;
-    const style = isHollow ? { fill: "none", stroke: this.paint, strokeWidth: 1 } : { fill: this.paint };
-    const ink = { stroke: this.isForced ? this.paint : "var(--nt-color-bg)", strokeWidth: 1.5 };
-    return [
-      { kind: "rect", key, ...box, style },
-      ...Hatch.linesIn(hatch, box).map(([[fromX, fromY], [endX, endY]], line): SceneNode => {
-        return { kind: "rule", key: `${key}-${line}`, x1: fromX, y1: fromY, x2: endX, y2: endY, style: ink };
-      }),
-    ];
-  }
-
-  /** A pixel short of its neighbours, beside it and under it, while it is large enough to spare it. */
-  private boxOf({ x1, x2, from = 0, y }: PlotBoxes["boxes"][number]): Box {
-    const [one, other] = [this.at(x1, from), this.at(x2, y)];
-    const box = {
-      x: Math.min(one[0], other[0]),
-      y: Math.min(one[1], other[1]),
-      width: Math.abs(other[0] - one[0]),
-      height: Math.abs(other[1] - one[1]),
-    };
-    const [along, up] = this.isHorizontal ? (["height", "width"] as const) : (["width", "height"] as const);
-    if (box[along] > 4) box[along] -= 1;
-    if (from !== 0 && box[up] > 2) {
-      box[up] -= 1;
-      if (this.isHorizontal) box.x += 1;
-    }
-    return box;
-  }
-
-  point(key: string, shape: PointShape, { x, y }: PlotPoints["points"][number]): SceneNode {
-    const centre = this.at(x, y);
-    const radius = this.lineWidth * 2;
-    const style = { fill: this.paint };
-    return shape === "circle"
-      ? { kind: "dot", key, x: centre[0], y: centre[1], radius, style }
-      : { kind: "area", key, points: Outline.of(shape, centre, radius), style };
-  }
-}
 
 /**
  * A plot drawn on canvas inside `host`, which it fills. It only draws: pointer, keyboard and every text for a person
@@ -232,7 +149,8 @@ export class CanvasPlot {
     };
   }
 
-  private spec({ width, height }: PlotSize) {
+  private spec(size: PlotSize) {
+    const { width, height } = size;
     const content = this.content!;
     const style = getComputedStyle(this.host);
     const lineWidth = Number.parseFloat(style.strokeWidth) || FALLBACK_LINE_WIDTH;
@@ -279,66 +197,20 @@ export class CanvasPlot {
     });
     const rule = { stroke: text, strokeWidth: 1, strokeDasharray: "2 3" };
     const bands = (content.bands?.(width) ?? []).flatMap((band, index) =>
-      this.bandMarks(band, index, { ...look, paint: paintOf(band.paint) }),
+      BandMarks.of(band, index, { ...look, paint: paintOf(band.paint) }),
     );
     return {
       marks: [
         ...bands,
         ...lines,
-        ...shapes.map((shape, index) => this.shapeMark(shape, index, { ...look, paint: paintOf(shape.paint) })),
+        ...shapes.map((shape, index) => ShapeMarks.of(shape, index, { ...look, paint: paintOf(shape.paint) })),
         look.isHorizontal ? ruleX(content.rules, rule) : ruleY(content.rules, rule),
       ],
       scales: look.isHorizontal
         ? { x: valueScale(), y: this.sideScale(width, height, fontSize) }
-        : { x: this.acrossScale(width, fontSize), y: valueScale() },
+        : { x: this.acrossScale(width, fontSize), y: content.rows ? this.rowScale(size, fontSize) : valueScale() },
       theme: { foreground: text, muted: text, grid },
     };
-  }
-
-  /**
-   * A band as its fill, its two edges, dashed so that they are not taken for series, and a stroke from minimum to
-   * maximum where a position has no neighbour to make a band with. Forced colours have one tone: no fill then.
-   */
-  private bandMarks({ points }: PlotBand, index: number, look: Look) {
-    const drawn = points.map((point) => ({ x: look.x(point.x), low: point.low, high: point.high }));
-    const alone = points.filter(
-      (point, at) =>
-        point.low !== null && (points[at - 1]?.low ?? null) === null && (points[at + 1]?.low ?? null) === null,
-    );
-    const edge = (end: "low" | "high") =>
-      lineY(drawn, {
-        id: `band-${end}-${index}`,
-        x: "x",
-        y: end,
-        stroke: look.paint,
-        strokeWidth: 1,
-        strokeDasharray: "6 3",
-      });
-    const fill = look.isForced
-      ? []
-      : [
-          areaY(drawn, {
-            id: `band-${index}`,
-            x: "x",
-            y1: "low",
-            y2: "high",
-            fill: look.paint,
-            fillOpacity: AREA_OPACITY,
-          }),
-        ];
-    const whiskers = createMark(() => ({
-      id: `band-alone-${index}`,
-      channels: {},
-      render: ({ scales }) => ({
-        nodes: alone.map((point, at): SceneNode => {
-          const x = scales.x!.map(look.x(point.x));
-          const [y1, y2] = [scales.y!.map(point.low), scales.y!.map(point.high)];
-          const style = { stroke: look.paint, strokeWidth: look.lineWidth };
-          return { kind: "rule", key: `band-alone-${index}-${at}`, x1: x, y1, x2: x, y2, style };
-        }),
-      }),
-    }));
-    return [...fill, edge("low"), edge("high"), whiskers];
   }
 
   private axis<Value>(fontSize: number, format?: (value: Value) => string, values?: readonly Value[]) {
@@ -381,6 +253,22 @@ export class CanvasPlot {
     return { scale: scaleLinear().domain([to, from]), axis: labels };
   }
 
+  /** The named rows down the side, leaving out names there is no height for. */
+  private rowScale({ width, height }: PlotSize, fontSize: number) {
+    const content = this.content!;
+    const [from, to] = content.y;
+    const { places, label } = content.rows!;
+    const step = Math.ceil(places.length / Math.max(1, Math.floor(height / (fontSize * LINE_HEIGHT))));
+    const characters = Math.max(3, Math.floor((width * SIDE_SHARE) / (fontSize * CHARACTER_WIDTH)));
+    const shown = places.filter((_, index) => index % step === 0);
+    const axis = this.axis(fontSize, (place: number) => this.cut(label(place), characters), shown);
+    return { scale: scaleLinear().domain([to, from]), axis };
+  }
+
+  private cut(text: string, characters: number): string {
+    return text.length > characters ? `${text.slice(0, characters - 1)}…` : text;
+  }
+
   /** One label every `step` categories, cut to the characters there is room for. */
   private categoryAxis(
     categories: NonNullable<PlotContent["categories"]>,
@@ -390,33 +278,7 @@ export class CanvasPlot {
   ) {
     const places = Array.from({ length: Math.ceil(categories.count / step) }, (_, index) => index * step);
     const characters = Math.max(3, room);
-    const label = (place: number) => {
-      const text = categories.label(place);
-      return text.length > characters ? `${text.slice(0, characters - 1)}…` : text;
-    };
+    const label = (place: number) => this.cut(categories.label(place), characters);
     return this.axis(fontSize, label, places);
-  }
-
-  /** Bars or points as a mark of their own: the engine has no textures and draws every point round. */
-  private shapeMark(shape: PlotShapes, index: number, look: Look) {
-    const id = `shapes-${index}`;
-    return createMark(() => ({
-      id,
-      channels: {},
-      render: ({ scales }) => {
-        const at = (x: number, y: number): readonly [number, number] => {
-          const along = look.x(x);
-          return look.isHorizontal
-            ? [scales.x!.map(y), scales.y!.map(along)]
-            : [scales.x!.map(along), scales.y!.map(y)];
-        };
-        const painter = new ShapePainter(look.paint, look.isForced, look.lineWidth, look.isHorizontal, at);
-        const nodes =
-          "boxes" in shape
-            ? shape.boxes.flatMap((box, at) => painter.bar(`${id}-${at}`, box, shape.hatch))
-            : shape.points.map((point, at) => painter.point(`${id}-${at}`, shape.shape, point));
-        return { nodes };
-      },
-    }));
   }
 }

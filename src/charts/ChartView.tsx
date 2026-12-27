@@ -8,11 +8,11 @@ import { ChartFrame } from "./ChartFrame.js";
 import type { PlotContent, PlotScales } from "./engine/canvas-plot.js";
 import type { ChartLabels } from "./labels.js";
 import { PlotView } from "./PlotView.js";
+import { SpotMarker } from "./SpotMarker.js";
 import type { ChartSelection, ReferenceLine } from "./series.js";
 import type { SeriesStyle } from "./series-palette.js";
 import type { ChartSource } from "./use-chart-source.js";
 import { useChartFocus } from "./use-chart-focus.js";
-import styles from "./Chart.module.css";
 
 export interface ChartViewProps<Selection extends ChartSelection> extends Omit<ChartProps<Selection>, "labels"> {
   readonly labels: ChartLabels;
@@ -32,6 +32,8 @@ export interface ChartViewProps<Selection extends ChartSelection> extends Omit<C
   readonly note?: string;
   /** Shown with the table of rows, such as what the chart made of them. */
   readonly summary?: ReactNode;
+  /** What the colours of the drawing stand for, when they are not series. */
+  readonly scaleKey?: ReactNode;
 }
 
 /** A chart of any kind: its drawing, the element being read with its detail and marks, and what surrounds them. */
@@ -52,6 +54,7 @@ export function ChartView<Selection extends ChartSelection>({
   tableSource,
   note,
   summary,
+  scaleKey,
 }: Readonly<ChartViewProps<Selection>>) {
   const { snapshot, columns, firstRow } = rows;
   const isLoading = status ? status.kind === "running" : snapshot.completeness === "open";
@@ -67,19 +70,8 @@ export function ChartView<Selection extends ChartSelection>({
 
   const pick = (pointer: ChartPointer) => (model && scales ? model.pick(pointer, scales) : undefined);
 
-  const marker = (kind: string, { x, y, paint, series }: ChartSpot) => {
-    if (y === null || !scales) return null;
-    const [left, top] = scales.horizontal ? [scales.y(y), scales.x(x)] : [scales.x(x), scales.y(y)];
-    return (
-      <span
-        key={`${kind}-${series}`}
-        aria-hidden="true"
-        data-marker={kind}
-        className={styles.marker}
-        style={{ left, top, background: paint }}
-      />
-    );
-  };
+  const marker = (kind: string, spot: ChartSpot) =>
+    scales ? <SpotMarker key={`${kind}-${spot.series}`} kind={kind} spot={spot} scales={scales} /> : null;
 
   const anchor = place && model && scales ? DetailAnchor.of(model.spot(place), scales) : DetailAnchor.UNMEASURED;
 
@@ -100,6 +92,7 @@ export function ChartView<Selection extends ChartSelection>({
       tableSource={tableSource}
       note={note}
       summary={summary}
+      scaleKey={scaleKey}
       onKeyDown={focus.onKeyDown}
       onHover={(pointer) => {
         const at = pick(pointer);
@@ -116,10 +109,10 @@ export function ChartView<Selection extends ChartSelection>({
       onBlur={focus.close}
     >
       <PlotView label={label} content={drawing} onScales={onScales} />
+      {selected && model ? marker("selected", model.spot(selected)) : null}
       {place && model
         ? model.spots(place).map((spot) => marker(spot.series === place.series ? "active" : "focus", spot))
         : null}
-      {selected && model ? marker("selected", model.spot(selected)) : null}
       {place && model ? (
         <ChartDetail anchor={anchor} content={model.detail(place)} references={references} labels={labels} />
       ) : null}

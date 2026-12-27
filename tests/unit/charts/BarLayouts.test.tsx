@@ -267,3 +267,17 @@ describe("BarChart grouped", () => {
     expect(spans()[0]).toEqual([[0, -1]]);
   });
 });
+
+describe.each(["stacked", "percent"] as const)("BarChart %s with a total too large to hold", (layout) => {
+  const huge = [ROWS[0]!, { place: "x", a: 1.5e308, b: 1.5e308 }];
+  const message = 'Row 1, column "b" makes the total of its bar too large to draw';
+
+  it("is refused like any pile whose total would mislead", () => {
+    const onProblem = vi.fn();
+    render(chart({ layout, onProblem }, tableOf(huge)));
+
+    expect(screen.getByRole("status").textContent).toBe(`These rows cannot be drawn — ${message}`);
+    expect(drawn.contents).toHaveLength(0);
+    expect(onProblem).toHaveBeenCalledWith({ kind: "total_overflow", row: 1, column: "b", message });
+  });
+});

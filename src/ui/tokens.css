@@ -157,6 +157,13 @@
   --nt-color-series-7: light-dark(#849527, #68792e); /* olive   */
   --nt-color-series-8: light-dark(#724581, #945f9d); /* plum    */
   --nt-color-series-other: light-dark(#767676, #8a8a8a);
+  /* One hue from less to more, nearest the ground first. */
+  --nt-color-heat-1: light-dark(#ab98e2, #5c4a9c);
+  --nt-color-heat-2: light-dark(#9078d2, #7662b8);
+  --nt-color-heat-3: light-dark(#7459bd, #917ed3);
+  --nt-color-heat-4: light-dark(#5a3fa3, #ae9ee9);
+  --nt-color-heat-5: light-dark(#402881, #cec2fb);
+  --nt-color-heat-none: light-dark(#767676, #8a8a8a); /* the outline of a cell with no data */
   --nt-chart-line-width: 2px;
   --nt-chart-dot-size: 8px; /* diameter of the dot on the focused or selected point */
   --nt-chart-grid-color: var(--nt-color-border);

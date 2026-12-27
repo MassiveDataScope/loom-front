@@ -10,6 +10,12 @@ export type Segment = readonly [from: number, to: number];
 /** How the bars of a row lie: side by side, one on another, or one on another filling a hundred. */
 export type BarLayout = "grouped" | "stacked" | "percent";
 
+export interface Refused {
+  readonly kind: "negative_in_stack" | "total_overflow";
+  readonly position: number;
+  readonly series: number;
+}
+
 /** The values of each row piled one on another. A null takes no room. */
 export class BarStack {
   constructor(
@@ -17,12 +23,25 @@ export class BarStack {
     private readonly seriesCount: number,
   ) {}
 
-  /** The first value below zero, by row and then series: no pile of it has an honest total. */
-  firstNegative(): { readonly position: number; readonly series: number } | undefined {
+  /**
+   * The first value, by row and then series, that leaves its pile with no honest total: one below zero, or one that
+   * makes the sum of finite numbers overflow.
+   */
+  firstRefused(): Refused | undefined {
     for (let position = 0; position < this.data.count; position += 1) {
-      for (let series = 0; series < this.seriesCount; series += 1) {
-        if ((this.data.valueAt(series, position) ?? 0) < 0) return { position, series };
-      }
+      const refused = this.refusedIn(position);
+      if (refused) return refused;
+    }
+    return undefined;
+  }
+
+  private refusedIn(position: number): Refused | undefined {
+    let total = 0;
+    for (let series = 0; series < this.seriesCount; series += 1) {
+      const value = this.data.valueAt(series, position) ?? 0;
+      total += value;
+      if (value < 0) return { kind: "negative_in_stack", position, series };
+      if (!Number.isFinite(total)) return { kind: "total_overflow", position, series };
     }
     return undefined;
   }

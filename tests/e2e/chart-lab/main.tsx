@@ -5,10 +5,12 @@ import {
   AreaChart,
   BarChart,
   Figure,
+  Heatmap,
   Histogram,
   LineChart,
   RangeChart,
   ScatterChart,
+  StateTimeline,
   type ChartSelection,
 } from "../../../src/charts";
 import { JsonTable, LiveTable, type JsonColumn, type JsonRow } from "../../../src/data";
@@ -50,12 +52,15 @@ const root = createRoot(document.getElementById("root")!);
 const show = (chart: React.ReactNode) => flushSync(() => root.render(<main>{chart}</main>));
 const series = [{ column: "value", label: "Value", color: 1 as const }];
 
-function hasSeriesPixels(): boolean {
+/** @param isDrawn - Whether a pixel, as red, green, blue and alpha, is one of the data's. */
+function hasSeriesPixels(
+  isDrawn = (red: number, _green: number, blue: number, alpha: number) => alpha >= 100 && blue - red >= 80,
+): boolean {
   return [...document.querySelectorAll("canvas")].some((canvas) => {
     if (canvas.width === 0) return false;
     const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
     for (let at = 0; at < data.length; at += 4) {
-      if (data[at + 3]! >= 100 && data[at + 2]! - data[at]! >= 80) return true;
+      if (isDrawn(data[at]!, data[at + 1]!, data[at + 2]!, data[at + 3]!)) return true;
     }
     return false;
   });
@@ -237,6 +242,120 @@ function showMore(kind: string): void {
   draw();
 }
 
+/** A square grid of this side, with some cells that have no row and some a null. */
+function gridRows(side: number): JsonRow[] {
+  return Array.from({ length: side * side }, (_, at) => {
+    const [column, row] = [at % side, Math.floor(at / side)];
+    const value = Math.round(50 + 40 * Math.sin(column / 4) * Math.cos(row / 3) + ((column * 7 + row * 13) % 10));
+    return { hour: `${column}h`, day: `Day ${row + 1}`, count: at % 41 === 7 ? null : value };
+  }).filter((_, at) => at % 53 !== 11);
+}
+
+function gridTable(rows: readonly JsonRow[]): JsonTable {
+  const table = new JsonTable({
+    columns: [
+      { name: "hour", type: "utf8" },
+      { name: "day", type: "utf8" },
+      { name: "count", type: "float64" },
+    ],
+  });
+  table.open();
+  table.append(rows);
+  table.close("complete");
+  return table;
+}
+
+/** A week of hours, for looking at. */
+function showHeatmap(): void {
+  const table = gridTable(gridRows(12));
+  const draw = (selection?: ChartSelection) =>
+    root.render(
+      <main>
+        <Heatmap
+          source={table}
+          label="Readings"
+          x="hour"
+          y="day"
+          value="count"
+          height={360}
+          onSelect={(picked) => flushSync(() => draw(picked))}
+          {...(selection && { selection })}
+        />
+      </main>,
+    );
+  draw();
+}
+
+/** A hundred by a hundred cells, timed until their colour can be read back. */
+function drawGrid(): () => Promise<number> {
+  const table = gridTable(gridRows(100));
+  return async () => {
+    const start = performance.now();
+    show(<Heatmap source={table} label="Big" x="hour" y="day" value="count" />);
+    // The violet of the steps is fainter than that of a series.
+    const isStep = (red: number, _green: number, blue: number, alpha: number) => alpha === 255 && blue - red >= 40;
+    while (!hasSeriesPixels(isStep)) await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    return performance.now() - start;
+  };
+}
+
+/** Runs that overlap, one too short to see, one still running and one in a state nobody described. */
+function showTimeline(): void {
+  const at = (hour: number | null) => (hour === null ? null : new Date(Date.UTC(2026, 11, 1) + hour * 3_600_000));
+  const runs = [
+    ["extract", 0, 2.5, "ok"],
+    ["transform", 2.5, 5, "failed"],
+    ["transform", 4, 6.5, "retried"],
+    ["publish", 6.5, 6.501, "ok"],
+    ["extract", 4, 7, "ok"],
+    ["publish", 7, 9, "skipped"],
+    ["transform", 8, null, "running"],
+    ["billing-reconciliation-nightly", 1, 9.5, "ok"],
+  ] as const;
+  const table = new JsonTable({
+    columns: [
+      { name: "job", type: "utf8" },
+      { name: "began", type: "timestamp" },
+      { name: "ended", type: "timestamp" },
+      { name: "status", type: "utf8" },
+    ],
+  });
+  table.open();
+  table.append(
+    runs.map(([job, from, to, status]) => ({
+      job,
+      began: at(from)!.toISOString(),
+      ended: at(to)?.toISOString() ?? null,
+      status,
+    })),
+  );
+  table.close("complete");
+  const draw = (selection?: ChartSelection) =>
+    root.render(
+      <main>
+        <StateTimeline
+          source={table}
+          label="Readings"
+          lane="job"
+          start="began"
+          end="ended"
+          state="status"
+          states={[
+            { value: "ok", label: "Succeeded", tone: "success", texture: "solid" },
+            { value: "failed", label: "Failed", tone: "danger", texture: "diagonal" },
+            { value: "running", label: "Running", tone: "info", texture: "dots" },
+            { value: "retried", label: "Retried", tone: "warning", texture: "dense" },
+          ]}
+          now={Date.UTC(2026, 11, 1, 11)}
+          onSelect={(picked) => flushSync(() => draw(picked))}
+          {...(selection && { selection })}
+        />
+      </main>,
+    );
+  draw();
+}
+
 const TREND = [70, 74, 72, 80, 78, 86, 90, 88, 97, 101, 110, 128];
 
 /** One chart over readings that read like real ones, for looking at. */
@@ -299,4 +418,7 @@ else if (mode === "live") Object.assign(window, { start: runLive(kind ?? "line")
 else if (mode === "show") showSample(kind ?? "line");
 else if (mode === "more") showMore(kind ?? "stacked");
 else if (mode === "morelabels") showMoreLabels();
+else if (mode === "heatmap") showHeatmap();
+else if (mode === "timeline") showTimeline();
+else if (mode === "grid") Object.assign(window, { draw: drawGrid() });
 else showLabels();

@@ -3,6 +3,7 @@ import type { ChartLabels } from "./labels.js";
 import { Hatch, Outline, type Glyph } from "./marks.js";
 import type { ReferenceLine } from "./series.js";
 import type { SeriesStyle } from "./series-palette.js";
+import { TileSwatch } from "./TileSwatch.js";
 import styles from "./Chart.module.css";
 
 export interface SwatchProps {
@@ -16,6 +17,7 @@ const SWATCH = { width: 32, height: 12, point: 4.5 } as const;
 
 /** A small sample of how a series is drawn: its line, its textured bar or its shape of point. */
 export function Swatch({ paint, dash, glyph }: Readonly<SwatchProps>) {
+  if (glyph && "tile" in glyph) return <TileSwatch {...glyph.tile} />;
   return (
     <svg
       className={styles.swatch}
