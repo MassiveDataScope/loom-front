@@ -125,6 +125,18 @@ describe("EventNotices", () => {
     expect(harness.raised).toHaveLength(1_002);
   });
 
+  it("notifies once when the centre's own subscriber brings the same event back", () => {
+    const harness = new Harness();
+    let isBack = false;
+    harness.center.subscribe(() => {
+      if (isBack) return;
+      isBack = true;
+      harness.channel.emit("1");
+    });
+    harness.channel.emit("1");
+    expect(harness.raised).toHaveLength(1);
+  });
+
   it("lets a refused notice come again", () => {
     let title = "";
     const harness = new Harness(() => ({ tone: "info", title, systemText: "s" }));

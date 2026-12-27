@@ -14,7 +14,7 @@ export class WebSystemNotifier implements SystemNotifier {
   }
 
   async requestPermission(): Promise<SystemPermission> {
-    if (this.permission === "unavailable") return "unavailable";
+    if (this.permission !== "default") return this.permission;
     try {
       return await Notification.requestPermission();
     } catch {

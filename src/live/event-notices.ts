@@ -74,8 +74,15 @@ export class EventNotices {
     if (identity !== undefined && this.notified.has(identity)) return;
     // Field by field: the product's object may carry more than a `NoticeInit`.
     const { id, tone, title, detail, action, durationMs, systemText } = notice;
-    this.center.notify({ id, tone, title, detail, action, durationMs });
-    if (identity !== undefined) this.remember(identity);
+    // Remembered first: a subscriber of the centre may bring the same event back while it is told.
+    if (identity !== undefined) this.notified.add(identity);
+    try {
+      this.center.notify({ id, tone, title, detail, action, durationMs });
+    } catch (error) {
+      if (identity !== undefined) this.notified.delete(identity);
+      throw error;
+    }
+    this.forgetOldest();
     if (!systemText?.trim()) return;
     const tag = id ?? identity;
     this.system?.show({ ...(tag !== undefined && { tag }), text: systemText });
@@ -87,11 +94,11 @@ export class EventNotices {
     return eventId === undefined ? undefined : `id:${eventId}`;
   }
 
-  private remember(identity: string): void {
-    this.notified.add(identity);
-    if (this.notified.size <= REMEMBERED_IDENTITIES) return;
-    const [oldest] = this.notified;
-    this.notified.delete(oldest as string);
+  private forgetOldest(): void {
+    for (const oldest of this.notified) {
+      if (this.notified.size <= REMEMBERED_IDENTITIES) return;
+      this.notified.delete(oldest);
+    }
   }
 
   private report(error: unknown): void {

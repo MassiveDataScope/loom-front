@@ -72,6 +72,12 @@ describe("WebSystemNotifier", () => {
     expect(FakeNotification.requestPermission).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["granted", "denied"] as const)("does not ask again once the person has decided: %s", async (permission) => {
+    FakeNotification.permission = permission;
+    await expect(new WebSystemNotifier().requestPermission()).resolves.toBe(permission);
+    expect(FakeNotification.requestPermission).not.toHaveBeenCalled();
+  });
+
   it("answers the current permission when asking rejects", async () => {
     FakeNotification.permission = "default";
     FakeNotification.requestPermission.mockRejectedValue(new Error("no gesture"));
