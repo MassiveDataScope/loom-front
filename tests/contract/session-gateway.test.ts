@@ -22,7 +22,7 @@ describeSessionGatewayContract("CookieSessionGateway", ({ account }) => {
   );
   return {
     gateway,
-    signInAs: (other) => void (server.account = other),
+    signInAs: (other) => server.signIn(other),
     signedIn: () => server.account,
     endSession: () => server.end(),
     setReachable: (is) => void (server.isReachable = is),
@@ -38,7 +38,7 @@ describeSessionGatewayContract("TokenSessionGateway", ({ account }) => {
   });
   return {
     gateway,
-    signInAs: (other) => void (server.account = other),
+    signInAs: (other) => server.signIn(other),
     signedIn: () => server.account,
     endSession: () => server.end(),
     setReachable: (is) => void (server.isReachable = is),

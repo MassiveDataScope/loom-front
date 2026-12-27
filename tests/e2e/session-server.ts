@@ -31,7 +31,10 @@ export class SessionServer {
   /** Each read or command of the orders received: whose its credential was, and whether it was answered for. */
   readonly orders: { readonly method: string; readonly by: string; readonly isApplied: boolean }[] = [];
   private renewing = 0;
+  private signIns = 0;
   private readonly signedIn = new Map<string, Person>();
+  /** Which sign-in each person's session comes from. */
+  private readonly csrfSessions = new Map<string, number>();
   /** Credentials of an earlier generation are expired. */
   private generation = 0;
   private hasExpired = false;
@@ -86,11 +89,12 @@ export class SessionServer {
     const person = PEOPLE.get(password);
     if (!person) return this.refuse(response, 401);
     this.signedIn.set(person.id, person);
+    this.csrfSessions.set(person.id, ++this.signIns);
     this.hasExpired = false;
     response.setHeader("set-cookie", [
       this.sessionCookie(person),
       `provider=secret-provider-${person.id}; HttpOnly; SameSite=Strict; Path=/`,
-      `__Host-loom-csrf=${SessionServer.csrfOf(person.id)}; Secure; SameSite=Strict; Path=/`,
+      `__Host-loom-csrf=${this.csrfOf(person.id)}; Secure; SameSite=Strict; Path=/`,
     ]);
     this.send(response, {});
   }
@@ -150,12 +154,12 @@ export class SessionServer {
     const header = request.headers["x-csrf-token"];
     const session = /(?:^|; )session=secret-session-([\w-]+)-\d+/.exec(cookie)?.[1];
     const carried = /(?:^|; )__Host-loom-csrf=([^;]+)/.exec(cookie)?.[1];
-    return header === carried && header === SessionServer.csrfOf(session ?? "");
+    return header === carried && header === this.csrfOf(session ?? "");
   }
 
   /** The value of one person's session, constant until a new one. */
-  private static csrfOf(id: string): string {
-    return `csrf-e2e-${id}`;
+  private csrfOf(id: string): string {
+    return `csrf-e2e-${id}-${this.csrfSessions.get(id)}`;
   }
 
   private sessionCookie(person: Person): string {

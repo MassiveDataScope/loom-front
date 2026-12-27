@@ -11,7 +11,7 @@ export interface SessionGatewayScenario {
 /** A gateway under test, and the way to play its server. */
 export interface SessionGatewayHarness {
   readonly gateway: SessionGateway;
-  /** Another person signs in where the gateway looks, without this one signing out first. */
+  /** A person signs in where the gateway looks, starting a new session, without anyone signing out first. */
   signInAs(account: SessionAccount): void;
   /** Who the server holds to be signed in there now. */
   signedIn(): SessionAccount | null;
@@ -110,6 +110,15 @@ export function describeSessionGatewayContract(name: string, makeHarness: Sessio
       harness.signInAs(other);
       await harness.gateway.signOut().catch(() => undefined);
       expect(harness.signedIn()).toEqual(other);
+    });
+
+    it("signs out the same person, who has signed in again since", async () => {
+      const harness = open();
+      await harness.gateway.loadAccount(signal());
+      harness.gateway.openCredential?.(account.id);
+      harness.signInAs(account);
+      await harness.gateway.signOut();
+      expect(harness.signedIn()).toBeNull();
     });
 
     it("notices a credential that another account has replaced, if the browser holds it", async () => {

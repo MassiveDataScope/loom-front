@@ -171,6 +171,21 @@ for (const mode of ["cookie", "token"] as const) {
       });
     }
 
+    test("signs out the person who asks, although they signed in again in the other tab", async () => {
+      await tabs.second.evaluate(
+        (password) => fetch("/api/login", { method: "POST", body: JSON.stringify({ password }) }),
+        PASSWORD,
+      );
+
+      await tabs.first.getByRole("button", { name: "Sign out" }).click();
+
+      await expect(tabs.first.locator("#session")).toHaveText("ended signed_out confirmed");
+      await expect(tabs.second.locator("#session")).toHaveText("ended signed_out", { timeout: 1_000 });
+      await tabs.second.reload();
+      await expect(tabs.second.locator("#session")).toHaveText("ended");
+      await tabs.expectNoSecrets();
+    });
+
     test("signing out a tab that has not heard of another person signs that person out nowhere", async () => {
       await signInAsBobQuietly();
       await tabs.first.getByRole("button", { name: "Sign out" }).click();

@@ -793,4 +793,49 @@ describe("Session", () => {
       await starting;
     });
   });
+
+  describe("a sign-out the other tabs were not told of at once", () => {
+    const ended = { kind: "ended", reason: "signed_out" };
+
+    /** A session whose cookie is no longer the one it opened, so ending it says nothing about the other tabs yet. */
+    async function superseded() {
+      const open = await openSession();
+      vi.spyOn(open.gateway, "compareCredential").mockReturnValue("other");
+      return open;
+    }
+
+    it("is told once the server confirms it", async () => {
+      const { session, gateway, tabs } = await superseded();
+      const held = new Held<void>();
+      vi.spyOn(gateway, "signOut").mockReturnValue(held.promise);
+      const signingOut = session.signOut();
+      await settled();
+      expect(tabs.announced).not.toContainEqual(ended);
+      held.resolve();
+      await signingOut;
+      expect(tabs.announced).toEqual([{ kind: "started" }, ended]);
+    });
+
+    it("is told once, when a retry is the one confirmed", async () => {
+      const { session, gateway, tabs } = await superseded();
+      gateway.setReachable(false);
+      await session.signOut();
+      expect(tabs.announced).not.toContainEqual(ended);
+      gateway.setReachable(true);
+      await session.signOut();
+      await session.signOut();
+      expect(tabs.announced).toEqual([{ kind: "started" }, ended]);
+    });
+
+    it("is not told of a session once another one has opened here", async () => {
+      const { session, gateway, tabs } = await superseded();
+      gateway.setReachable(false);
+      await session.signOut();
+      gateway.setReachable(true);
+      await session.start();
+      vi.mocked(gateway.compareCredential).mockReturnValue("same");
+      await session.signOut();
+      expect(tabs.announced.filter((change) => change.kind === "ended")).toHaveLength(1);
+    });
+  });
 });

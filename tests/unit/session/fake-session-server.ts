@@ -7,9 +7,16 @@ export class FakeSessionServer {
   /** The tokens it has issued and still accepts, each with whose it is. */
   readonly tokens = new Map<string, SessionAccount>();
   private issued = 0;
+  private signIns = 0;
 
   constructor(account: SessionAccount | null) {
     this.account = account;
+  }
+
+  /** Someone signs in, which starts a new session even for the same person. */
+  signIn(account: SessionAccount): void {
+    this.account = account;
+    this.signIns++;
   }
 
   end(): void {
@@ -35,7 +42,7 @@ export class FakeSessionServer {
 
   /** The CSRF value of the session in force, as its script-readable cookie holds it. */
   get csrfToken(): string | null {
-    return this.account && `csrf-${this.account.id}`;
+    return this.account && `csrf-${this.account.id}-${this.signIns}`;
   }
 
   /** A cookie sign-out: refused at the door unless the header names the session of the cookie. */

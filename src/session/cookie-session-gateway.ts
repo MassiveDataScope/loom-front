@@ -38,8 +38,9 @@ const MAX_ACCOUNT_READS = 3;
  * Without a source there is no such guard: until the tab finds out, requests go out, and are applied, as whoever
  * the cookie says, and signing out here may sign that person out.
  *
- * `signOutState` stays `unconfirmed` once the cookie is another session's: the server refuses to end this one from
- * here, and asking again cannot change it.
+ * Signing out with a cookie that no longer matches reads the account first: the same person, in a new session or
+ * with a lost CSRF cookie, is signed out with the value from that read. Another person never is, and `signOutState`
+ * then stays `unconfirmed`, as the server cannot be asked to end this session from here.
  */
 export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
   /** Reading who is signed in rotates nothing. */
@@ -50,7 +51,8 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
   #csrfToken: string | null = null;
   /** The value of a session the server has not confirmed ended: only a retry of `signOut` uses it. */
   #unrevoked: string | null = null;
-  #hasOpened = false;
+  /** Whose session was last opened here. */
+  #openedId: string | null = null;
 
   constructor(calls: CookieSessionCalls, csrf?: CsrfTokenSource) {
     this.#calls = calls;
@@ -80,11 +82,11 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
     if (this.#reading?.accountId !== accountId) return;
     this.#csrfToken = this.#reading.csrfToken;
     this.#unrevoked = null;
-    this.#hasOpened = true;
+    this.#openedId = accountId;
   }
 
   compareCredential(): CredentialComparison {
-    if (!this.#hasOpened) return "unknown";
+    if (this.#openedId === null) return "unknown";
     try {
       const live = this.#liveValue();
       if (live !== this.#csrfToken) return live === null ? "missing" : "other";
@@ -101,16 +103,28 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
 
   async signOut(): Promise<void> {
     try {
-      // The live cookie only for a browser that never had a session opened here: after that it may be another's.
       const held = this.#csrfToken ?? this.#unrevoked;
-      const csrfToken = held ?? (this.#hasOpened ? null : this.#liveValue());
       this.forgetCredential();
-      this.#unrevoked = csrfToken;
-      await this.#calls.signOut(csrfToken);
+      this.#unrevoked = held;
+      await this.#calls.signOut(await this.#endingValue(held));
       this.#unrevoked = null;
     } catch (error) {
       throw GatewayCall.failureOf(error);
     }
+  }
+
+  /**
+   * The value to end the session with. The live cookie only where no session was ever opened here: after that it is
+   * sent only once a read has shown it to be the same person's.
+   *
+   * @param held - The value of the session being ended.
+   */
+  async #endingValue(held: string | null): Promise<string | null> {
+    const live = this.#liveValue();
+    if (this.#openedId === null) return live;
+    if (live === held) return held;
+    const account = await this.loadAccount(new AbortController().signal);
+    return account && account.id === this.#openedId ? (this.#reading?.csrfToken ?? null) : held;
   }
 
   /** What the script-readable cookie holds now; `null` without a source. */
@@ -119,15 +133,15 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
   }
 
   /**
-   * The account, with the CSRF value that was in force while it was read: a value that changed meanwhile may be
-   * another person's. One that was missing and appeared is the server restoring it.
+   * The account, with the CSRF value that was in force while it was read. A value that changed meanwhile, from or
+   * to none included, may be another person's, so it is read again: a server restoring the cookie costs one read.
    */
   async #read(signal: AbortSignal): Promise<SessionAccount | null> {
     for (let attempt = 0; attempt < MAX_ACCOUNT_READS; attempt++) {
       const before = this.#liveValue();
       const account = await this.#calls.loadAccount(signal);
       const csrfToken = this.#liveValue();
-      if (before !== null && before !== csrfToken) continue;
+      if (before !== csrfToken) continue;
       if (account && !signal.aborted) this.#reading = { accountId: account.id, csrfToken };
       return account;
     }

@@ -118,7 +118,7 @@ describe("CookieSessionGateway", () => {
       expect(gateway.loadCsrfToken()).toBeNull();
     });
 
-    it("accepts a missing value that the read restored", async () => {
+    it("accepts a value the read restored, after reading once more", async () => {
       const { gateway, state, calls } = browser();
       state.cookie = null;
       calls.loadAccount.mockImplementation(async () => {
@@ -128,7 +128,19 @@ describe("CookieSessionGateway", () => {
       await gateway.loadAccount(signal());
       gateway.openCredential(ADA.id);
       expect(gateway.loadCsrfToken()).toBe("csrf-restored");
-      expect(calls.loadAccount).toHaveBeenCalledOnce();
+      expect(calls.loadAccount).toHaveBeenCalledTimes(2);
+    });
+
+    it("never pins to one person the value of another who signed in where there was none", async () => {
+      const { gateway, state, calls, signInAsBob } = browser();
+      state.cookie = null;
+      calls.loadAccount.mockImplementationOnce(async () => {
+        signInAsBob();
+        return ADA;
+      });
+      await expect(gateway.loadAccount(signal())).resolves.toEqual(BOB);
+      gateway.openCredential(ADA.id);
+      expect(gateway.loadCsrfToken()).toBeNull();
     });
 
     it("takes the new value of the same person on renewing", async () => {
@@ -216,6 +228,81 @@ describe("CookieSessionGateway", () => {
       expect((failure as Error).message).not.toContain("abc");
       await expect(gateway.signOut()).rejects.toMatchObject({ code: "network_error" });
       expect(gateway.compareCredential()).toBe("unknown");
+    });
+  });
+
+  describe("signing out after the cookie changed", () => {
+    const ADA = { id: "u-1", name: "Ada", roles: [] };
+    const BOB = { id: "u-2", name: "Bob", roles: [] };
+    const offline = () => ApiError.fromNetworkFailure(new TypeError("offline"));
+
+    /** A gateway with Ada's session opened, over a server that refuses a sign-out naming another session. */
+    async function opened() {
+      const state = { cookie: "csrf-ada" as string | null, session: "csrf-ada", person: ADA as typeof ADA | null };
+      const calls = {
+        loadAccount: vi.fn<CookieSessionCalls["loadAccount"]>(async () => {
+          state.cookie = state.session;
+          return state.person;
+        }),
+        signOut: vi.fn<CookieSessionCalls["signOut"]>(async (csrfToken) => {
+          const isOfTheCookie = csrfToken === state.cookie && csrfToken === state.session;
+          if (!isOfTheCookie) throw ApiError.fromLoomBody(403, undefined);
+        }),
+      };
+      const gateway = new CookieSessionGateway(calls, { loadCsrfToken: () => state.cookie });
+      await gateway.loadAccount(signal());
+      gateway.openCredential(ADA.id);
+      calls.loadAccount.mockClear();
+      const signInAgain = (person = ADA) => Object.assign(state, { cookie: "csrf-2", session: "csrf-2", person });
+      return { state, calls, gateway, signInAgain };
+    }
+
+    it("reads nothing while the cookie is the session's", async () => {
+      const { gateway, calls } = await opened();
+      await gateway.signOut();
+      expect(calls.loadAccount).not.toHaveBeenCalled();
+    });
+
+    it("ends the new session of the same person, with its value", async () => {
+      const { gateway, calls, signInAgain } = await opened();
+      signInAgain();
+      await gateway.signOut();
+      expect(calls.signOut).toHaveBeenCalledExactlyOnceWith("csrf-2");
+    });
+
+    it("has a lost value restored by reading, and signs out with it", async () => {
+      const { gateway, state, calls } = await opened();
+      state.cookie = null;
+      await gateway.signOut();
+      expect(calls.signOut).toHaveBeenCalledExactlyOnceWith("csrf-ada");
+    });
+
+    it("sends its own value, never theirs, when the cookie is another person's", async () => {
+      const { gateway, calls, signInAgain } = await opened();
+      signInAgain(BOB);
+      await expect(gateway.signOut()).rejects.toMatchObject({ status: 403 });
+      expect(calls.signOut).toHaveBeenCalledExactlyOnceWith("csrf-ada");
+    });
+
+    it("stays unconfirmed when the account cannot be read, and reads again on the retry", async () => {
+      const { gateway, calls, signInAgain } = await opened();
+      signInAgain();
+      calls.loadAccount.mockRejectedValueOnce(offline());
+      await expect(gateway.signOut()).rejects.toMatchObject({ code: "network_error" });
+      expect(calls.signOut).not.toHaveBeenCalled();
+      await gateway.signOut();
+      expect(calls.signOut).toHaveBeenCalledExactlyOnceWith("csrf-2");
+    });
+
+    it("forgets whose session it was trying to end once another one opens", async () => {
+      const { gateway, calls, signInAgain } = await opened();
+      calls.signOut.mockRejectedValueOnce(offline());
+      await gateway.signOut().catch(() => undefined);
+      signInAgain(BOB);
+      await gateway.loadAccount(signal());
+      gateway.openCredential(BOB.id);
+      await gateway.signOut();
+      expect(calls.signOut).toHaveBeenLastCalledWith("csrf-2");
     });
   });
 });

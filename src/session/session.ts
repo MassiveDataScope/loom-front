@@ -39,6 +39,8 @@ export class Session implements SessionGuard {
   private isStartUnannounced = false;
   private renewal: Promise<boolean> | null = null;
   private signingOut: Promise<void> | null = null;
+  /** A sign-out the other tabs are still to be told of: the cookie was not this session's when it was asked. */
+  private isEndUnannounced = false;
 
   constructor({ gateway, tabs = new SoloTab(), timeLimitMs = DEFAULT_SESSION_TIME_LIMIT_MS }: SessionOptions) {
     this.server = new BoundedGateway(gateway, tabs, timeLimitMs);
@@ -95,8 +97,12 @@ export class Session implements SessionGuard {
     return comparison !== "missing" && comparison !== "other";
   }
 
+  renew(refusedEpoch: number): Promise<boolean> {
+    return this.renewUnder(refusedEpoch, false);
+  }
+
   /** @param isHearsay - Whether another tab's news led here, for what is told back. */
-  renew(refusedEpoch: number, isHearsay = false): Promise<boolean> {
+  private renewUnder(refusedEpoch: number, isHearsay: boolean): Promise<boolean> {
     if (this.store.snapshot.state === "ended") return Promise.resolve(false);
     if (refusedEpoch < this.currentEpoch) return Promise.resolve(true);
     if (this.renewal) return this.renewal;
@@ -119,11 +125,11 @@ export class Session implements SessionGuard {
     if (this.signingOut) return this.signingOut;
     const { state, endReason, signOutState } = this.store.snapshot;
     if (state === "ended" && signOutState === "confirmed") return Promise.resolve();
-    // Another session's cookie: ending this one says nothing about theirs.
-    const isNews =
-      (state !== "ended" || endReason !== "signed_out") && this.server.gateway.compareCredential?.() !== "other";
+    const isNews = state !== "ended" || endReason !== "signed_out";
+    // Another session's cookie: ending this one says nothing about theirs until the server says whose it was.
+    if (isNews) this.isEndUnannounced = this.server.gateway.compareCredential?.() === "other";
     this.close("signed_out", "pending");
-    if (isNews) this.announceEnd("signed_out");
+    if (isNews && !this.isEndUnannounced) this.announceEnd("signed_out");
     this.signingOut = this.confirmSignOut();
     const signingOut = this.signingOut;
     this.store.announce();
@@ -143,7 +149,7 @@ export class Session implements SessionGuard {
       if (!overtaken.aborted) account = await this.server.loadAccount(overtaken);
       // While open, a stale credential may be all that is wrong: renewing settles it.
       if (!account && this.store.snapshot.account && !overtaken.aborted) {
-        if (await this.renew(this.currentEpoch, isHearsay)) account = await this.server.loadAccount(overtaken);
+        if (await this.renewUnder(this.currentEpoch, isHearsay)) account = await this.server.loadAccount(overtaken);
       }
     } catch (error) {
       if (overtaken.aborted) return this.latest.answer;
@@ -180,6 +186,7 @@ export class Session implements SessionGuard {
       this.currentEpoch++;
     }
     this.server.gateway.openCredential?.(account.id);
+    this.isEndUnannounced = false;
     this.hasBeenOpen = true;
     const state = this.renewal ? "renewing" : "open";
     this.store.publish({ state, account, endReason: "none", signOutState: "none" });
@@ -251,6 +258,7 @@ export class Session implements SessionGuard {
       outcome = "unconfirmed";
     }
     this.signingOut = null;
+    if (outcome === "confirmed" && this.isEndUnannounced) this.announceEnd("signed_out");
     if (this.store.snapshot.signOutState === "pending") this.store.publish({ signOutState: outcome });
   }
 

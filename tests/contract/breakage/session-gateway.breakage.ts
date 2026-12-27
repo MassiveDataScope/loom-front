@@ -126,6 +126,21 @@ class NeverNoticesGateway extends MemorySessionGateway {
   }
 }
 
+/** Cannot end a session once the same person has started another. */
+class StuckAfterSigningInAgainGateway extends MemorySessionGateway {
+  private isStale = false;
+
+  override signIn(account: SessionAccount): void {
+    this.isStale = account.id === this.signedIn?.id;
+    super.signIn(account);
+  }
+
+  override async signOut(): Promise<void> {
+    if (this.isStale) throw new Error("This session is not the one in force");
+    await super.signOut();
+  }
+}
+
 /** Sends although its signal has aborted. */
 class DeafToAbortGateway extends MemorySessionGateway {
   override loadAccount(): Promise<SessionAccount | null> {
@@ -152,6 +167,7 @@ for (const Variant of [
   DeafToAbortGateway,
   SignsOutWhoeverGateway,
   NeverNoticesGateway,
+  StuckAfterSigningInAgainGateway,
 ])
   describeSessionGatewayContract(Variant.name, ({ account }) => {
     const gateway = new Variant({ account });
