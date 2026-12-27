@@ -10,6 +10,7 @@ import {
 import { ManualTime } from "../../support/manual-time";
 
 const ADA: SessionAccount = { id: "u-1", name: "Ada", roles: ["reader"] };
+const BOB: SessionAccount = { id: "u-2", name: "Bob", roles: [] };
 const MINUTE = 60;
 
 /** A clock whose next answers a test may hold back. */
@@ -483,6 +484,89 @@ describe("SessionExpiry, once the server can be reached again", () => {
   });
 });
 
+describe("SessionExpiry, with activity from before a sleep", () => {
+  async function sleptAfterActing(minutes: number) {
+    const desk = await Desk.open();
+    await desk.act();
+    await desk.pass(MINUTE);
+    await desk.act();
+    desk.sleep(minutes * MINUTE);
+    return desk;
+  }
+
+  it("warns when the time runs short, rather than extend for nobody", async () => {
+    const desk = await sleptAfterActing(30);
+    desk.time.fireEarly();
+    await desk.pass(24 * MINUTE);
+    expect(desk.asked).toEqual([2, 1]);
+    expect(desk.shown.isWarning).toBe(true);
+  });
+
+  it("does not extend for a person who only comes back", async () => {
+    const desk = await sleptAfterActing(55);
+    await desk.comeBack();
+    expect(desk.asked).toEqual([2, 1]);
+    expect(desk.shown.isWarning).toBe(true);
+  });
+});
+
+describe("SessionExpiry, once the browser's credential is another person's", () => {
+  it("asks nothing in the name of the one before, and has the session find out", async () => {
+    const desk = await Desk.open();
+    desk.gateway.signIn(BOB);
+    await desk.act();
+    expect(desk.clock.extensions).toBe(0);
+    expect(desk.session.getSnapshot().account).toEqual(BOB);
+  });
+
+  it("does not take for this session an answer that arrives after the change", async () => {
+    const desk = await Desk.open();
+    desk.clock.isHeld = true;
+    await desk.pass(55 * MINUTE);
+    desk.gateway.signIn(BOB);
+    desk.clock.release();
+    await desk.settle();
+    expect(desk.session.getSnapshot().account).toEqual(BOB);
+  });
+
+  it("does not try again on every movement while the account cannot be read", async () => {
+    const desk = await Desk.open();
+    desk.gateway.signIn(BOB);
+    desk.gateway.setReachable(false);
+    for (let move = 0; move < 10; move++) await desk.act();
+    expect(desk.gateway.loads).toBe(2);
+    expect(desk.asked).toEqual([1, 0]);
+  });
+});
+
+describe("SessionExpiry, with a server in trouble", () => {
+  it("warns a person at work whose extension hangs, without sending another", async () => {
+    const desk = await Desk.open();
+    await desk.pass(54 * MINUTE + 55);
+    desk.clock.isHeld = true;
+    for (let second = 0; second < 40; second++) {
+      await desk.act();
+      await desk.pass(1);
+    }
+    expect(desk.asked[1]).toBe(1);
+    expect(desk.shown.isWarning).toBe(true);
+  });
+
+  it("remembers that the server said it was over when the account could not be read", async () => {
+    const desk = await Desk.open();
+    await desk.pass(6 * MINUTE);
+    desk.clock.end();
+    desk.gateway.setReachable(false);
+    await desk.comeBack();
+    expect(desk.shown).toMatchObject({ isWarning: true, secondsLeft: 0 });
+    expect(desk.session.getSnapshot().state).toBe("open");
+    desk.gateway.setReachable(true);
+    desk.gateway.expire();
+    await desk.comeBack();
+    expect(desk.session.getSnapshot().state).toBe("ended");
+  });
+});
+
 describe("SessionExpiry, with the session", () => {
   it("stops everything when the session ends, and starts again with the next one", async () => {
     const desk = await Desk.open();
@@ -538,6 +622,13 @@ describe("SessionExpiry, with the session", () => {
     await desk.session.start();
     await desk.settle();
     expect(desk.asked).toEqual([1, 1]);
+  });
+
+  it("leaves no timer behind when a listener disposes of it", async () => {
+    const desk = await Desk.open();
+    desk.expiry.subscribe(() => desk.expiry.dispose());
+    await desk.pass(56 * MINUTE);
+    expect(desk.time.pendingDelays).toEqual([]);
   });
 
   it("tells its listeners of changes only, until they leave", async () => {

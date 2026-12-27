@@ -308,6 +308,20 @@ describe("CookieSessionGateway", () => {
       expect(calls.signOut).toHaveBeenCalledExactlyOnceWith("csrf-2");
     });
 
+    it("does not end the session of whoever signed in while its own read was slow", async () => {
+      const { gateway, state, calls, signInAgain } = await opened();
+      signInAgain();
+      let answer = () => undefined as void;
+      calls.loadAccount.mockImplementationOnce(() => new Promise((resolve) => (answer = () => resolve(ADA))));
+      const signingOut = gateway.signOut();
+      Object.assign(state, { cookie: "csrf-bob", session: "csrf-bob", person: BOB });
+      await gateway.loadAccount(signal());
+      gateway.openCredential(BOB.id);
+      answer();
+      await expect(signingOut).rejects.toMatchObject({ status: 403 });
+      expect(calls.signOut).toHaveBeenCalledExactlyOnceWith("csrf-ada");
+    });
+
     it("forgets whose session it was trying to end once another one opens", async () => {
       const { gateway, calls, signInAgain } = await opened();
       calls.signOut.mockRejectedValueOnce(offline());

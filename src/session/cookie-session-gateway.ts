@@ -18,7 +18,7 @@ export interface CookieSessionCalls {
 
 /** What one reading of the account found, not yet the session's. */
 interface Reading {
-  readonly accountId: string;
+  readonly account: SessionAccount;
   readonly csrfToken: string | null;
 }
 
@@ -65,7 +65,9 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
 
   async loadAccount(signal: AbortSignal): Promise<SessionAccount | null> {
     signal.throwIfAborted();
-    return GatewayCall.orRefused(() => this.#read(signal), null);
+    const reading = await GatewayCall.orRefused(() => this.#read(signal), null);
+    if (reading && !signal.aborted) this.#reading = reading;
+    return reading?.account ?? null;
   }
 
   async renew(signal: AbortSignal, accountId: string | null): Promise<RenewalOutcome> {
@@ -79,7 +81,7 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
   }
 
   openCredential(accountId: string): void {
-    if (this.#reading?.accountId !== accountId) return;
+    if (this.#reading?.account.id !== accountId) return;
     this.#csrfToken = this.#reading.csrfToken;
     this.#unrevoked = undefined;
     this.#openedId = accountId;
@@ -125,14 +127,15 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
 
   /**
    * The value to end the session with: another than the one held is sent only once a read has shown it to be the
-   * same person's.
+   * same person's. The read may be slow, and another session open here meanwhile: it answers for itself only.
    *
    * @param held - The value of the session being ended.
    */
   async #endingValue(held: string | null): Promise<string | null> {
-    if (this.#openedId === null || this.#liveValue() === held) return held;
-    const account = await this.loadAccount(new AbortController().signal);
-    return account && account.id === this.#openedId ? (this.#reading?.csrfToken ?? null) : held;
+    const endedId = this.#openedId;
+    if (endedId === null || this.#liveValue() === held) return held;
+    const reading = await GatewayCall.orRefused(() => this.#read(new AbortController().signal), null);
+    return reading?.account.id === endedId ? reading.csrfToken : held;
   }
 
   /** What the script-readable cookie holds now; `null` without a source. */
@@ -144,14 +147,12 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
    * The account, with the CSRF value that was in force while it was read. A value that changed meanwhile, from or
    * to none included, may be another person's, so it is read again: a server restoring the cookie costs one read.
    */
-  async #read(signal: AbortSignal): Promise<SessionAccount | null> {
+  async #read(signal: AbortSignal): Promise<Reading | null> {
     for (let attempt = 0; attempt < MAX_ACCOUNT_READS; attempt++) {
       const before = this.#liveValue();
       const account = await this.#calls.loadAccount(signal);
       const csrfToken = this.#liveValue();
-      if (before !== csrfToken) continue;
-      if (account && !signal.aborted) this.#reading = { accountId: account.id, csrfToken };
-      return account;
+      if (before === csrfToken) return account && { account, csrfToken };
     }
     throw ApiError.fromNetworkFailure(undefined);
   }

@@ -21,7 +21,9 @@ export interface ExpiryWatchOptions {
   /** @returns The function that cancels the call. */
   readonly schedule: (callback: () => void, delayMs: number) => () => void;
   show(snapshot: SessionExpirySnapshot): void;
-  /** The server's clock says there is no session: the session is to find out for itself. */
+  /** Whether the browser's credential is still this session's: if not, the clock would speak of another's. */
+  isCurrent(): boolean;
+  /** The server's clock no longer counts for this session: the session is to find out for itself. */
   reportEnd(): void;
 }
 
@@ -47,7 +49,6 @@ export class ExpiryWatch {
   private endsAt: number | null = null;
   private canExtend = false;
   private confirmedAt = -Infinity;
-  private extendedAt = -Infinity;
   /** From when activity may extend again. */
   private extendsFrom = -Infinity;
   /** When the latest question went unanswered; `null` once one is answered or under way. */
@@ -98,6 +99,12 @@ export class ExpiryWatch {
     this.arrange();
   }
 
+  /** Activity the server has not been told of, unless it is from before a sleep: that keeps no session open. */
+  private get hasRecentActivity(): boolean {
+    const age = this.options.now() - (this.activeAt ?? -Infinity);
+    return age <= this.options.extendEveryMs + TIMER_SLACK_MS;
+  }
+
   private get left(): number {
     return this.endsAt === null ? Infinity : Math.max(0, this.endsAt - this.options.now());
   }
@@ -125,7 +132,7 @@ export class ExpiryWatch {
 
   /** Now if the interval allows, else once when it ends, so the last activity of an interval is not lost. */
   private sendActivity(): void {
-    if (this.activeAt === null || this.cancelTrailing) return;
+    if (!this.hasRecentActivity || this.cancelTrailing) return;
     const wait = this.extendsFrom - this.options.now();
     if (wait <= 0) {
       void this.ask("extend");
@@ -133,8 +140,7 @@ export class ExpiryWatch {
     }
     this.cancelTrailing = this.options.schedule(() => {
       this.cancelTrailing = null;
-      const age = this.options.now() - (this.activeAt ?? -Infinity);
-      if (age <= this.options.extendEveryMs + TIMER_SLACK_MS) this.sendActivity();
+      this.sendActivity();
     }, wait);
   }
 
@@ -167,7 +173,7 @@ export class ExpiryWatch {
     }
     // A hidden page asks nothing: coming back to it does.
     if (this.isDismissed || this.isAsking || !this.options.activity.isVisible) return this.arrange();
-    void this.ask(this.activeAt !== null && this.canExtend ? "extend" : "loadTime");
+    void this.ask(this.hasRecentActivity && this.canExtend ? "extend" : "loadTime");
   }
 
   private isLastMinuteCheckDue(left: number): boolean {
@@ -192,27 +198,39 @@ export class ExpiryWatch {
   private async ask(question: keyof SessionClock): Promise<void> {
     const order = ++this.asked;
     if (question === "extend") {
-      this.extendedAt = this.options.now();
-      this.extendsFrom = this.extendedAt + this.options.extendEveryMs;
+      this.extendsFrom = this.options.now() + this.options.extendEveryMs;
       this.activeAt = null;
       this.cancelTrailing?.();
       this.cancelTrailing = null;
     }
     this.isAsking = true;
     this.failedAt = null;
-    let time: SessionTime | null | undefined;
-    try {
-      time = await this.withinLimit((signal) => this.options.clock[question](signal));
-    } catch {
-      // Unknown: nothing changes, and the next moment that calls for it asks again.
-    }
+    const time = await this.timeFrom(question);
     if (this.stopped.signal.aborted || order !== this.asked) return;
     this.isAsking = false;
     this.isExtending = false;
     if (time === undefined) this.holdOff();
-    if (time === null) this.options.reportEnd();
+    if (time === null) this.giveUp();
     if (time) this.take(time);
-    this.settle();
+    this.settle(question);
+  }
+
+  /** @returns `null` when there is no session, or no longer this one; `undefined` when it cannot be known. */
+  private async timeFrom(question: keyof SessionClock): Promise<SessionTime | null | undefined> {
+    if (!this.options.isCurrent()) return null;
+    try {
+      const time = await this.withinLimit((signal) => this.options.clock[question](signal));
+      return this.options.isCurrent() ? time : null;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The count is over whatever the session finds out: if it cannot, what is shown must not go on as if nothing. */
+  private giveUp(): void {
+    this.endsAt = this.failedAt = this.options.now();
+    this.hasAskedAtEnd = true;
+    this.options.reportEnd();
   }
 
   /** An unanswered question does not count as an extension, but activity must not press a server in trouble. */
@@ -244,13 +262,13 @@ export class ExpiryWatch {
   }
 
   /** Shows what the latest answer, or the lack of one, leaves. */
-  private settle(): void {
+  private settle(answered?: keyof SessionClock): void {
     const { left } = this;
     if (left === 0) return this.reachEnd();
     if (left > this.options.warnMs) this.isWarning = false;
-    else if (!this.isWarning && this.activeAt !== null && this.canExtend && this.hasNotJustExtended()) {
+    else if (!this.isWarning && this.hasRecentActivity && this.canExtend && answered !== "extend") {
       // They did something before any warning showed: extend rather than warn somebody who is there. Not right
-      // after extending: with a session shorter than the warning that would be a request per round trip.
+      // after extending: with a session shorter than the warning, or a server that hangs, it would never stop.
       void this.ask("extend");
       return;
     } else this.isWarning = !this.isDismissed;
@@ -258,14 +276,12 @@ export class ExpiryWatch {
     this.arrange();
   }
 
-  private hasNotJustExtended(): boolean {
-    return this.options.now() - this.extendedAt >= ANSWER_FRESH_MS;
-  }
-
   /** The one timer of the count: the warning falling due, or the next second of a warning. */
   private arrange(): void {
     this.cancelNext?.();
     this.cancelNext = null;
+    // A listener may have ended the session on being told.
+    if (this.stopped.signal.aborted) return;
     const delay = this.delayToNext();
     if (delay !== null) this.cancelNext = this.options.schedule(() => this.assess(), delay);
   }

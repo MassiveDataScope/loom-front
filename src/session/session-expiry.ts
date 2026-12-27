@@ -38,7 +38,7 @@ const NOTHING_TO_SAY: SessionExpirySnapshot = /* @__PURE__ */ Object.freeze({
  */
 export class SessionExpiry {
   private readonly session: Session;
-  private readonly watching: Omit<ExpiryWatchOptions, "show" | "reportEnd">;
+  private readonly watching: Omit<ExpiryWatchOptions, "show" | "isCurrent" | "reportEnd">;
   private readonly listeners = new Listeners();
   private readonly leaveSession: () => void;
   private readonly disposed = new AbortController();
@@ -102,6 +102,7 @@ export class SessionExpiry {
   }
 
   private follow(): void {
+    if (this.disposed.signal.aborted) return;
     const { signal, epoch } = this.session;
     const isNewSession = signal !== this.watched && !signal.aborted && this.session.getSnapshot().account !== null;
     if (isNewSession) this.start(signal);
@@ -115,6 +116,7 @@ export class SessionExpiry {
     this.watch = new ExpiryWatch({
       ...this.watching,
       show: (snapshot) => this.show(snapshot),
+      isCurrent: () => this.session.isCredentialCurrent(),
       // It rejects only when it cannot tell, and then the session stays as it is.
       reportEnd: () => void this.session.refreshAccount().catch(() => undefined),
     });
