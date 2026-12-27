@@ -30,6 +30,8 @@ const RETURN_AFTER_MS = 5 * 60_000;
 /** While warning, a return asks again only if the last answer is older than this. */
 const ANSWER_FRESH_MS = 10_000;
 const CALL_LIMIT_MS = 10_000;
+/** After a call that brought no answer, how long activity waits before it may ask again. */
+const RETRY_AFTER_MS = 30_000;
 /** The last stretch of a warning, when the server is asked once more in case another tab extended. */
 const LAST_MINUTE_MS = 60_000;
 /** A timer of a hidden page may fire this late; activity older than the interval and this is from before a sleep. */
@@ -46,6 +48,10 @@ export class ExpiryWatch {
   private canExtend = false;
   private confirmedAt = -Infinity;
   private extendedAt = -Infinity;
+  /** From when activity may extend again. */
+  private extendsFrom = -Infinity;
+  /** When the latest question went unanswered; `null` once one is answered or under way. */
+  private failedAt: number | null = null;
   /** Activity not yet told to the server. */
   private activeAt: number | null = null;
   private isWarning = false;
@@ -101,6 +107,7 @@ export class ExpiryWatch {
     const { left } = this;
     // Past the end, as after a sleep: ask before anything else.
     if (left === 0) {
+      if (this.failedAt !== null && this.options.now() - this.failedAt >= RETRY_AFTER_MS) this.hasAskedAtEnd = false;
       if (!this.hasAskedAtEnd) this.assess();
       return;
     }
@@ -119,7 +126,7 @@ export class ExpiryWatch {
   /** Now if the interval allows, else once when it ends, so the last activity of an interval is not lost. */
   private sendActivity(): void {
     if (this.activeAt === null || this.cancelTrailing) return;
-    const wait = this.extendedAt + this.options.extendEveryMs - this.options.now();
+    const wait = this.extendsFrom - this.options.now();
     if (wait <= 0) {
       void this.ask("extend");
       return;
@@ -186,11 +193,13 @@ export class ExpiryWatch {
     const order = ++this.asked;
     if (question === "extend") {
       this.extendedAt = this.options.now();
+      this.extendsFrom = this.extendedAt + this.options.extendEveryMs;
       this.activeAt = null;
       this.cancelTrailing?.();
       this.cancelTrailing = null;
     }
     this.isAsking = true;
+    this.failedAt = null;
     let time: SessionTime | null | undefined;
     try {
       time = await this.withinLimit((signal) => this.options.clock[question](signal));
@@ -200,9 +209,16 @@ export class ExpiryWatch {
     if (this.stopped.signal.aborted || order !== this.asked) return;
     this.isAsking = false;
     this.isExtending = false;
+    if (time === undefined) this.holdOff();
     if (time === null) this.options.reportEnd();
     if (time) this.take(time);
     this.settle();
+  }
+
+  /** An unanswered question does not count as an extension, but activity must not press a server in trouble. */
+  private holdOff(): void {
+    this.failedAt = this.options.now();
+    this.extendsFrom = Math.min(this.extendsFrom, this.failedAt + RETRY_AFTER_MS);
   }
 
   private async withinLimit<T>(call: (signal: AbortSignal) => Promise<T>): Promise<T> {

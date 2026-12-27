@@ -447,6 +447,42 @@ describe("SessionExpiry, returning, hiding and sleeping", () => {
   });
 });
 
+describe("SessionExpiry, once the server can be reached again", () => {
+  it("asks about the end again on activity, half a minute after a failure and not before", async () => {
+    const desk = await Desk.open();
+    desk.clock.setReachable(false);
+    await desk.pass(60 * MINUTE);
+    const [loads] = desk.asked;
+    for (let move = 0; move < 5; move++) await desk.act();
+    expect(desk.asked[0]).toBe(loads);
+    desk.clock.setReachable(true);
+    desk.gateway.expire();
+    await desk.pass(30);
+    for (let move = 0; move < 5; move++) await desk.act();
+    expect(desk.asked[0]).toBe(loads + 1);
+    expect(desk.session.getSnapshot().state).toBe("ended");
+  });
+
+  it("extends on the activity that follows a failure, half a minute later and not five", async () => {
+    const desk = await Desk.open();
+    desk.clock.setReachable(false);
+    await desk.act();
+    expect(desk.asked[1]).toBe(1);
+    desk.clock.setReachable(true);
+    for (let second = 0; second < 29; second++) {
+      await desk.act();
+      await desk.pass(1);
+    }
+    expect(desk.asked[1]).toBe(1);
+    await desk.act();
+    await desk.pass(1);
+    expect(desk.asked[1]).toBe(2);
+    await desk.act();
+    await desk.pass(4 * MINUTE);
+    expect(desk.asked[1]).toBe(2);
+  });
+});
+
 describe("SessionExpiry, with the session", () => {
   it("stops everything when the session ends, and starts again with the next one", async () => {
     const desk = await Desk.open();
