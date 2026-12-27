@@ -1,3 +1,4 @@
+import type { Glyph } from "./marks.js";
 import type { ChartSeries } from "./series.js";
 
 /** How a series is drawn: a CSS colour and an SVG dash pattern, empty for a solid line. */
@@ -6,6 +7,8 @@ export interface SeriesStyle {
   readonly label: string;
   readonly paint: string;
   readonly dash: string;
+  /** The texture of its bars or the shape of its points; absent for a line. */
+  readonly glyph?: Glyph;
 }
 
 /** Written out whole, so that each token is found where it is used. */
@@ -30,15 +33,20 @@ export class SeriesPalette {
   private readonly slots = new Map<string, number>();
   private readonly seen = new Set<string>();
 
+  /** Which of the patterns a style has, counted from 0: its bars and points take the same place among theirs. */
+  static variantOf({ dash }: SeriesStyle): number {
+    return Math.max(0, (DASHES as readonly string[]).indexOf(dash));
+  }
+
   styles(series: readonly ChartSeries[]): SeriesStyle[] {
     const fixed = new Set(series.map(({ color }) => color).filter((color) => typeof color === "number"));
     for (const { column } of series) this.seen.add(column);
     return series.map(({ column, label, color }) => {
-      if (typeof color === "number") return { column, label, paint: this.paintOf(color), dash: this.dashOf(color) };
+      if (typeof color === "number") return this.styleOf(column, label, this.paintOf(color), color);
       if (color === undefined && this.seen.size === 1) return { column, label, paint: INK, dash: "" };
       const slot = this.slotOf(column, fixed);
       const paint = color === undefined ? this.paintOf(slot) : `var(${color})`;
-      return { column, label, paint, dash: this.dashOf(slot) };
+      return this.styleOf(column, label, paint, slot);
     });
   }
 
@@ -56,7 +64,7 @@ export class SeriesPalette {
     return SERIES_PAINTS[slot - 1] ?? OTHER_PAINT;
   }
 
-  private dashOf(slot: number): string {
-    return DASHES[(slot - 1) % DASHES.length] ?? "";
+  private styleOf(column: string, label: string, paint: string, slot: number): SeriesStyle {
+    return { column, label, paint, dash: DASHES[(slot - 1) % DASHES.length]! };
   }
 }

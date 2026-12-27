@@ -24,8 +24,9 @@ class ComponentStyles {
 const styles = new ComponentStyles();
 
 describe("the brand colour says where you are, and nothing else", () => {
-  it("is drawn only on the active tab, the active row and the progress bar", () => {
+  it("is drawn only on the active tab, the active row, the progress bar and the chosen point", () => {
     expect(styles.rulesReading("--nt-color-brand").sort()).toEqual([
+      'src/charts/Chart.module.css .marker[data-marker="selected"]',
       'src/grid/ResultsGrid.module.css .row[data-active="true"] .gutter::before',
       "src/ui/Progress.module.css .indeterminate",
       'src/ui/Tabs.module.css .tab[aria-selected="true"]::before',

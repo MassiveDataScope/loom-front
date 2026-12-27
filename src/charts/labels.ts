@@ -16,12 +16,19 @@ export interface ChartLabels {
   readonly showTable: string;
   readonly hideTable: string;
   readonly legend: string;
+  /** What a histogram counts in an interval. */
+  readonly count: string;
+  readonly intervals: string;
   readonly references: string;
   /** What is read out on reaching a point. */
   announce(xName: string, x: string, series: string, value: string): string;
-  /** A number on an axis or of a reference line. */
+  /** An interval of values; its end belongs to it only when `includesTo`. */
+  interval(from: number, to: number, includesTo: boolean): string;
+  /** How many rows a histogram left out. */
+  excluded(rows: number): string;
+  /** A number on an axis, of a reference line or of an interval. */
   formatNumber(value: number): string;
-  /** An instant on a time axis. Without it, the axis shows UTC in English, at the grain of its span. */
+  /** An instant on a time axis. Without it, UTC in the reader's language, as fine as the axis is short. */
   readonly formatTime?: (value: Date) => string;
   /** The texts of the table of the same rows. */
   readonly table?: Partial<GridLabels>;
@@ -43,6 +50,10 @@ export const DEFAULT_CHART_LABELS: ChartLabels = {
   showTable: "Show table",
   hideTable: "Hide table",
   legend: "Legend",
+  count: "Count",
+  intervals: "Intervals",
+  interval: (from, to, includesTo) => `[${NUMBERS.format(from)}, ${NUMBERS.format(to)}${includesTo ? "]" : ")"}`,
+  excluded: (rows) => `Rows left out, with no number to count: ${NUMBERS.format(rows)}`,
   references: "Reference lines",
   announce: (xName, x, series, value) => `${xName} ${x}. ${series}: ${value}`,
   formatNumber: (value) => NUMBERS.format(value),

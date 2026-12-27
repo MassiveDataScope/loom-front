@@ -1,37 +1,38 @@
+import type { ChartDetailContent } from "./chart-model.js";
 import { Swatch } from "./ChartLegend.js";
 import type { ChartLabels } from "./labels.js";
 import type { ReferenceLine } from "./series.js";
-import type { SeriesStyle } from "./series-palette.js";
 import styles from "./Chart.module.css";
 
-export interface ChartDetailValue extends SeriesStyle {
-  readonly value: string;
-  readonly isActive: boolean;
-}
-
 export interface ChartDetailProps {
-  /** Where the point is, in pixels from the left of the plot. */
+  /** Where the element is, in pixels from the left of the plot. */
   readonly left: number;
-  /** Which side of the point the box sits on, so that it stays inside the plot. */
+  /** Which side of the element the box sits on, so that it stays inside the plot. */
   readonly side: "start" | "end";
-  readonly xName: string;
-  readonly x: string;
-  readonly values: readonly ChartDetailValue[];
+  readonly content: ChartDetailContent;
   readonly references: readonly ReferenceLine[];
   readonly labels: ChartLabels;
 }
 
-/** The exact values at one x. Seen only: the announcement and the table say the same to assistive technology. */
-export function ChartDetail({ left, side, xName, x, values, references, labels }: Readonly<ChartDetailProps>) {
+/** The exact values of an element. Seen only: the announcement and the table say the same to assistive technology. */
+export function ChartDetail({ left, side, content, references, labels }: Readonly<ChartDetailProps>) {
   return (
     <div className={styles.detail} style={{ left }} data-side={side} data-testid="chart-detail" aria-hidden="true">
       <p className={styles.detailTitle}>
-        {xName} <strong>{x}</strong>
+        {content.name}{" "}
+        <strong>
+          {/* A long instant breaks before its time, never inside its date. */}
+          {content.at.split(/(?=T\d)/).map((part) => (
+            <span className={styles.unbroken} key={part}>
+              {part}
+            </span>
+          ))}
+        </strong>
       </p>
       <ul>
-        {values.map(({ column, label, value, paint, dash, isActive }) => (
+        {content.values.map(({ column, label, value, paint, dash, glyph, isActive }) => (
           <li key={column} data-active={isActive}>
-            <Swatch paint={paint} dash={dash} />
+            <Swatch paint={paint} dash={dash} glyph={glyph} />
             <span className={styles.detailName}>{label}</span>
             <strong className={styles.detailValue}>{value}</strong>
           </li>

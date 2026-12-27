@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { LineChart, type ChartSelection, type ChartSeries, type ReferenceLine } from "../src/charts";
+import {
+  AreaChart,
+  BarChart,
+  Histogram,
+  LineChart,
+  ScatterChart,
+  type ChartSelection,
+  type ChartSeries,
+  type ReferenceLine,
+} from "../src/charts";
 import { ApiError } from "../src/core";
 import { JsonTable, LiveTable, type JsonColumn, type JsonRow, type TabularSource } from "../src/data";
 import { Panel } from "../src/ui";
@@ -17,6 +26,11 @@ const SAMPLES = [
   "Long names",
 ] as const;
 type Sample = (typeof SAMPLES)[number];
+const KINDS = ["Line", "Area", "Bar", "Histogram", "Scatter"] as const;
+type Kind = (typeof KINDS)[number];
+/** Few enough rows for each bar to be seen. */
+const BARS = 12;
+const REGIONS = ["North", "South", "East"] as const;
 
 const HOURS = 72;
 const LIVE_EVERY_MS = 250;
@@ -26,6 +40,8 @@ const COLUMNS: readonly JsonColumn[] = [
   { name: "api", type: "float64" },
   { name: "worker", type: "float64" },
   { name: "cron", type: "float64" },
+  { name: "slot", type: "utf8" },
+  { name: "region", type: "utf8" },
 ];
 const API: ChartSeries = { column: "api", label: "API" };
 const THREE: readonly ChartSeries[] = [API, { column: "worker", label: "Worker" }, { column: "cron", label: "Cron" }];
@@ -48,6 +64,8 @@ class Readings {
       api: 120 + wave(6, 60) + (hour % 7),
       worker: 80 + wave(9, 30),
       cron: 40 + wave(3, 15),
+      slot: `Slot ${hour + 1}`,
+      region: REGIONS[hour % REGIONS.length]!,
     };
   }
 
@@ -58,16 +76,22 @@ class Readings {
     return table;
   }
 
-  static sourceOf(sample: Exclude<Sample, "Live">): TabularSource {
+  static sourceOf(sample: Exclude<Sample, "Live">, hours = HOURS): TabularSource {
     if (sample === "Failed") {
       const table = Readings.table(Readings.rows(HOURS / 3));
       table.fail(ApiError.fromClientFailure("network_error", "The connection was lost"));
       return table;
     }
-    const rows = sample === "Empty" ? [] : Readings.rows(HOURS);
+    const rows = sample === "Empty" ? [] : Readings.rows(hours);
     const table = Readings.table(sample === "With gaps" ? Readings.withGaps(rows) : rows);
     table.close("complete");
     return table;
+  }
+
+  static describe(picked: ChartSelection | undefined): string {
+    if (!picked) return "nothing";
+    if (picked.kind === "row") return `${picked.series}, row ${picked.row}`;
+    return `from ${picked.from.toFixed(1)} to ${picked.to.toFixed(1)}, ${picked.count} rows`;
   }
 
   /** Two stretches with no reading, and one reading alone between them. */
@@ -95,44 +119,100 @@ function useLiveReadings(isOn: boolean): LiveTable {
   return table;
 }
 
-/** A line chart over every kind of rows it has to cope with. */
+/** Every kind of chart over every kind of rows it has to cope with. */
 export function ChartDemo() {
+  const [kind, setKind] = useState<Kind>("Line");
   const [sample, setSample] = useState<Sample>("One series");
   const [picked, setPicked] = useState<ChartSelection>();
   const live = useLiveReadings(sample === "Live");
-  const [fixed] = useState(() => new Map<Sample, TabularSource>());
-  const sourceOf = (choice: Sample): TabularSource => {
-    if (choice === "Live") return live;
-    const source = fixed.get(choice) ?? Readings.sourceOf(choice);
-    fixed.set(choice, source);
+  const [fixed] = useState(() => new Map<string, TabularSource>());
+  const sourceOf = (): TabularSource => {
+    if (sample === "Live") return live;
+    const key = `${kind === "Bar" ? BARS : HOURS}/${sample}`;
+    const source = fixed.get(key) ?? Readings.sourceOf(sample, kind === "Bar" ? BARS : HOURS);
+    fixed.set(key, source);
     return source;
   };
   const series = sample === "Three series" || sample === "Live" ? THREE : sample === "Long names" ? LONG : [API];
+  const common = {
+    source: sourceOf(),
+    ...(picked && { selection: picked }),
+    ...(sample === "Live" && { status: { kind: "running" as const } }),
+  };
+  const references = sample === "Reference line" ? TARGET : [];
+  const choose = (next: () => void) => {
+    next();
+    setPicked(undefined);
+  };
+
+  const chart = () => {
+    const key = `${kind}/${sample}`;
+    switch (kind) {
+      case "Line":
+        return (
+          <LineChart
+            key={key}
+            {...common}
+            label="Load over time"
+            x="at"
+            series={series}
+            references={references}
+            onSelect={setPicked}
+          />
+        );
+      case "Area":
+        return (
+          <AreaChart
+            key={key}
+            {...common}
+            label="Load volume"
+            x="at"
+            series={series}
+            references={references}
+            onSelect={setPicked}
+          />
+        );
+      case "Bar":
+        return (
+          <BarChart
+            key={key}
+            {...common}
+            label="Load by slot"
+            category="slot"
+            series={series}
+            references={references}
+            onSelect={setPicked}
+          />
+        );
+      case "Histogram":
+        return <Histogram key={key} {...common} label="Spread of API load" value="api" onSelect={setPicked} />;
+      case "Scatter":
+        return (
+          <ScatterChart
+            key={key}
+            {...common}
+            label="API against worker load"
+            x="api"
+            y="worker"
+            group="region"
+            onSelect={setPicked}
+          />
+        );
+    }
+  };
 
   return (
     <Panel title="Charts">
       <div className={styles.stack}>
+        <ChoiceGroup label="Kind" choices={KINDS} chosen={kind} onChoose={(next) => choose(() => setKind(next))} />
         <ChoiceGroup
           label="Sample"
           choices={SAMPLES}
           chosen={sample}
-          onChoose={(choice) => {
-            setSample(choice);
-            setPicked(undefined);
-          }}
+          onChoose={(next) => choose(() => setSample(next))}
         />
-        <LineChart
-          key={sample}
-          source={sourceOf(sample)}
-          label="Load over time"
-          x="at"
-          series={series}
-          onSelect={setPicked}
-          {...(picked && { selection: picked })}
-          {...(sample === "Reference line" && { references: TARGET })}
-          {...(sample === "Live" && { status: { kind: "running" as const } })}
-        />
-        <p>Picked: {picked ? `${picked.series}, row ${picked.row}` : "nothing"}</p>
+        {chart()}
+        <p>Picked: {Readings.describe(picked)}</p>
       </div>
     </Panel>
   );

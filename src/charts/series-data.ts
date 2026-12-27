@@ -11,6 +11,9 @@ export type Span = readonly [number, number];
  * place in that order.
  */
 export class SeriesData {
+  /** Built when a row is first asked for. */
+  private positions: Map<number, number> | undefined;
+
   private constructor(
     private readonly source: TabularSource,
     readonly xName: string,
@@ -29,38 +32,67 @@ export class SeriesData {
    * @throws RangeError when `x` or a series names a column the source does not have.
    */
   static read(source: TabularSource, x: string, series: readonly string[]): SeriesData | undefined {
-    const { columns } = source;
-    if (columns.length === 0) return undefined;
-    const indexOf = (name: string): number => {
-      const index = columns.findIndex((column) => column.name === name);
-      if (index < 0) throw new RangeError(`the source has no column "${name}"`);
-      return index;
-    };
-    const xIndex = indexOf(x);
+    if (source.columns.length === 0) return undefined;
+    const xIndex = SeriesData.indexOf(source, x);
     const rows: number[] = [];
-    const values: number[] = [];
+    const xs: number[] = [];
     let isOrdered = true;
     const { rowCount } = source.getSnapshot();
     for (let row = 0; row < rowCount; row += 1) {
       const value = source.numberAt(row, xIndex);
       if (value === null) continue;
-      if (value < (values.at(-1) ?? value)) isOrdered = false;
+      if (value < (xs.at(-1) ?? value)) isOrdered = false;
       rows.push(row);
-      values.push(value);
+      xs.push(value);
     }
-    const order = values.map((_, position) => position);
-    if (!isOrdered) order.sort((one, other) => values[one]! - values[other]!);
-    const orderedRows = order.map((position) => rows[position]!);
-    const seriesIndexes = series.map(indexOf);
+    const isTime = TIME_TYPE.test(source.columns[xIndex]!.type);
+    if (isOrdered) return SeriesData.of(source, xIndex, isTime, series, rows, xs);
+    const order = xs.map((_, position) => position).sort((one, other) => xs[one]! - xs[other]!);
+    return SeriesData.of(
+      source,
+      xIndex,
+      isTime,
+      series,
+      order.map((position) => rows[position]!),
+      order.map((position) => xs[position]!),
+    );
+  }
+
+  /**
+   * Reads every row in the order of the source, with its place as x: for a chart whose x is a category.
+   *
+   * @throws RangeError when `category` or a series names a column the source does not have.
+   */
+  static readRows(source: TabularSource, category: string, series: readonly string[]): SeriesData | undefined {
+    if (source.columns.length === 0) return undefined;
+    const rows = Array.from({ length: source.getSnapshot().rowCount }, (_, row) => row);
+    return SeriesData.of(source, SeriesData.indexOf(source, category), false, series, rows, rows);
+  }
+
+  private static indexOf(source: TabularSource, name: string): number {
+    const index = source.columns.findIndex((column) => column.name === name);
+    if (index < 0) throw new RangeError(`the source has no column "${name}"`);
+    return index;
+  }
+
+  private static of(
+    source: TabularSource,
+    xIndex: number,
+    isTime: boolean,
+    series: readonly string[],
+    rows: readonly number[],
+    xs: readonly number[],
+  ): SeriesData {
+    const seriesIndexes = series.map((name) => SeriesData.indexOf(source, name));
     return new SeriesData(
       source,
-      x,
+      source.columns[xIndex]!.name,
       xIndex,
-      TIME_TYPE.test(columns[xIndex]!.type),
+      isTime,
       seriesIndexes,
-      orderedRows,
-      order.map((position) => values[position]!),
-      seriesIndexes.map((column) => orderedRows.map((row) => source.numberAt(row, column))),
+      rows,
+      xs,
+      seriesIndexes.map((column) => rows.map((row) => source.numberAt(row, column))),
     );
   }
 
@@ -83,7 +115,8 @@ export class SeriesData {
 
   /** @returns -1 for a row that has no position. */
   positionOfRow(row: number): number {
-    return this.rows.indexOf(row);
+    this.positions ??= new Map(this.rows.map((held, position) => [held, position]));
+    return this.positions.get(row) ?? -1;
   }
 
   xAt(position: number): number {

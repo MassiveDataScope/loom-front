@@ -112,6 +112,37 @@ test.describe("built, under a strict content security policy", () => {
     await site.stop();
   });
 
+  for (const kind of ["line", "area", "bar", "histogram", "scatter"]) {
+    test(`draws, reads and opens the table of a ${kind} chart with no CSP violation, passing axe`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.addInitScript(() => {
+        const violations: string[] = [];
+        Object.assign(window, { violations });
+        document.addEventListener("securitypolicyviolation", (event) => violations.push(event.effectiveDirective));
+      });
+      const violations = () => page.evaluate(() => (window as unknown as { violations: string[] }).violations);
+      // A button half way through its colour transition reads as low contrast.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(`${site.url}#${kind}`);
+
+      const plot = page.getByRole("application", { name: "Readings" });
+      await plot.press("ArrowRight");
+      await plot.press("Enter");
+      await expect(page.getByTestId("chart-detail")).toBeVisible();
+      await page.getByRole("button", { name: "Show table" }).click();
+      await expect(page.getByRole("grid", { name: "Readings" })).toBeVisible();
+      await expect(page.locator("img")).toHaveCount(0);
+      expect(await violations()).toEqual([]);
+      // Axe writes styles of its own, which the policy rightly refuses: violations were read before it.
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((name) => (document.documentElement.dataset.theme = name), theme);
+        expect((await new AxeBuilder({ page }).analyze()).violations, theme).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
   test("draws, reads and opens its table with no CSP or Trusted Types violation", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

@@ -4,17 +4,12 @@ import { DEFAULT_GRID_LABELS } from "../grid/labels.js";
 import { ShownStatus, type GridStatusInput } from "../grid/shown-status.js";
 import { EmptyState, Progress } from "../ui/index.js";
 import { ChartLegend } from "./ChartLegend.js";
+import type { ChartPointer } from "./chart-model.js";
 import { ChartTable } from "./ChartTable.js";
 import type { ChartLabels } from "./labels.js";
 import type { ReferenceLine } from "./series.js";
 import type { SeriesStyle } from "./series-palette.js";
 import styles from "./Chart.module.css";
-
-export interface ChartPointer {
-  /** In pixels from the plot's top left corner. */
-  readonly x: number;
-  readonly y: number;
-}
 
 export interface ChartFrameProps {
   readonly label: string;
@@ -31,12 +26,16 @@ export interface ChartFrameProps {
   readonly series: readonly SeriesStyle[];
   readonly references: readonly ReferenceLine[];
   readonly announcement: string;
+  readonly note: string | undefined;
+  /** Shown with the table of rows. */
+  readonly summary: ReactNode;
   /** The canvas, its marks and its detail. */
   readonly children: ReactNode;
   onKeyDown(event: KeyboardEvent): void;
   onHover(pointer: ChartPointer): void;
   onPick(pointer: ChartPointer): void;
-  onLeave(): void;
+  onPointerLeave(): void;
+  onBlur(): void;
 }
 
 /**
@@ -55,11 +54,14 @@ export function ChartFrame({
   series,
   references,
   announcement,
+  note,
+  summary,
   children,
   onKeyDown,
   onHover,
   onPick,
-  onLeave,
+  onPointerLeave,
+  onBlur,
 }: Readonly<ChartFrameProps>) {
   const hintId = useId();
   const { completeness, rowCount } = snapshot;
@@ -93,7 +95,8 @@ export function ChartFrame({
         aria-roledescription={labels.roleDescription}
         aria-label={label}
         aria-describedby={hintId}
-        aria-busy={status.isRunning}
+        // A live source runs for ever: busy is only the wait for something current to look at.
+        aria-busy={status.isRunning && (!hasData || isStale)}
         tabIndex={hasData ? 0 : -1}
         data-stale={isStale}
         onKeyDown={onKeyDown}
@@ -102,10 +105,10 @@ export function ChartFrame({
           if (event.pointerType !== "touch") onHover(pointerOf(event));
         }}
         onPointerLeave={(event) => {
-          if (event.pointerType !== "touch") onLeave();
+          if (event.pointerType !== "touch") onPointerLeave();
         }}
         onClick={(event) => onPick(pointerOf(event))}
-        onBlur={onLeave}
+        onBlur={onBlur}
       >
         {children}
         <div className={styles.overlay}>
@@ -126,8 +129,16 @@ export function ChartFrame({
         {announcement}
       </span>
       <ChartLegend series={series} references={references} labels={labels} />
+      {note === undefined ? null : <p className={styles.note}>{note}</p>}
       {rowCount > 0 ? (
-        <ChartTable label={label} source={source} status={host} references={references} labels={labels} />
+        <ChartTable
+          label={label}
+          source={source}
+          status={host}
+          references={references}
+          labels={labels}
+          summary={summary}
+        />
       ) : null}
     </div>
   );

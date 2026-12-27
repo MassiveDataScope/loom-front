@@ -8,11 +8,16 @@ export interface ChartPlace {
 export type ChartKeyAction =
   ({ readonly kind: "move" } & ChartPlace) | { readonly kind: "select" } | { readonly kind: "close" };
 
-/** The keyboard of a chart with this many positions and series. */
+/** The keyboard of a chart. */
 export class ChartKeys {
+  /**
+   * @param positions - How many positions the series being read has.
+   * @param across - The position of another series that goes with the one being read; the same one by default.
+   */
   constructor(
     private readonly positions: number,
     private readonly series: number,
+    private readonly across?: (series: number) => number,
   ) {}
 
   /**
@@ -35,7 +40,7 @@ export class ChartKeys {
     const along = alongX[key];
     if (along !== undefined) return { kind: "move", position: along, series };
     if (key !== "ArrowUp" && key !== "ArrowDown") return undefined;
-    const next = series + (key === "ArrowDown" ? 1 : -1);
-    return { kind: "move", position: position ?? 0, series: Math.min(this.series - 1, Math.max(0, next)) };
+    const next = Math.min(this.series - 1, Math.max(0, series + (key === "ArrowDown" ? 1 : -1)));
+    return { kind: "move", position: this.across?.(next) ?? position ?? 0, series: next };
   }
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { TabularSource } from "../data/index.js";
 import type { GridStatusInput } from "../grid/shown-status.js";
 import { Button, Progress } from "../ui/index.js";
@@ -16,10 +16,11 @@ export interface ChartTableProps {
   readonly status: GridStatusInput;
   readonly references: readonly ReferenceLine[];
   readonly labels: ChartLabels;
+  readonly summary: ReactNode;
 }
 
 /** The same rows as a table, unreduced, behind a button. */
-export function ChartTable({ label, source, status, references, labels }: Readonly<ChartTableProps>) {
+export function ChartTable({ label, source, status, references, labels, summary }: Readonly<ChartTableProps>) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <div className={styles.tableArea}>
@@ -37,6 +38,7 @@ export function ChartTable({ label, source, status, references, labels }: Readon
               ))}
             </ul>
           ) : null}
+          {summary}
           <div className={styles.table}>
             <Suspense fallback={<Progress label={labels.running} />}>
               <Table buffer={source} status={status} labels={{ ...labels.table, gridName: label }} />

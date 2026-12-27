@@ -1,0 +1,65 @@
+import type { ChartPlace } from "./chart-keys.js";
+import type { PlotScales } from "./engine/canvas-plot.js";
+import type { ChartSelection } from "./series.js";
+import type { SeriesStyle } from "./series-palette.js";
+
+export interface ChartPointer {
+  /** In pixels from the plot's top left corner. */
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Where an element is, in the values of the two axes. A null `y` has nowhere to be marked. */
+export interface ChartSpot {
+  readonly x: number;
+  readonly y: number | null;
+  readonly paint: string;
+  /** Which series it belongs to. */
+  readonly series: number;
+}
+
+export interface ChartDetailValue extends SeriesStyle {
+  readonly value: string;
+  readonly isActive: boolean;
+}
+
+/** The exact values shown for a place. */
+export interface ChartDetailContent {
+  readonly name: string;
+  readonly at: string;
+  readonly values: readonly ChartDetailValue[];
+}
+
+/** What is read out on reaching a place. */
+export interface ChartReading {
+  readonly name: string;
+  readonly at: string;
+  readonly series: string;
+  readonly value: string;
+}
+
+/**
+ * The elements of one chart as a person explores them: a place is a position along x within a series. Everything a
+ * kind of chart does its own way is here; focus, keys, detail and marks are the same for all.
+ */
+export interface ChartModel<Selection extends ChartSelection = ChartSelection> {
+  readonly seriesCount: number;
+  /** How many positions a series has. */
+  countOf(series: number): number;
+  /** The position of another series that goes with a place. */
+  across(place: ChartPlace, series: number): number;
+  /** What keeps naming the element of a place while the source moves on. */
+  idOf(place: ChartPlace): number;
+  /** Where the element named `id` is now; the first position when it has left. */
+  positionOf(id: number, series: number): number;
+  read(place: ChartPlace): ChartReading;
+  detail(place: ChartPlace): ChartDetailContent;
+  spot(place: ChartPlace): ChartSpot;
+  /** What to mark when a place is read: its own spot and, in charts that compare series at one x, the others. */
+  spots(place: ChartPlace): readonly ChartSpot[];
+  /** The element a pointer is on or nearest to, if any is within its reach. */
+  pick(pointer: ChartPointer, scales: PlotScales): ChartPlace | undefined;
+  selectionOf(place: ChartPlace): Selection | undefined;
+  /** Where a selection is now, its row numbered as the source numbers rows now. */
+  locate(selection: ChartSelection): ChartPlace | undefined;
+}

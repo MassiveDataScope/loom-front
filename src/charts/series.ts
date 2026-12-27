@@ -15,9 +15,25 @@ export interface ReferenceLine {
   readonly value: number;
 }
 
-/** What a person picked: the series, by its column, and the row of the source as it was numbered then. */
-export interface ChartSelection {
+/** A row a person picked: its series, and the row of the source as it was numbered then. */
+export interface RowSelection {
   readonly kind: "row";
+  /** The column drawn; in a scatter chart with groups, the group's name. */
   readonly series: string;
   readonly row: number;
 }
+
+/**
+ * An interval of values a person picked, with how many values it holds. `from` belongs to it; `to` belongs to it only
+ * when `includesTo`, which is so for the last interval, so that the intervals cover every value once.
+ */
+export interface IntervalSelection {
+  readonly kind: "interval";
+  readonly from: number;
+  readonly to: number;
+  readonly count: number;
+  readonly includesTo: boolean;
+}
+
+/** What a person picked. */
+export type ChartSelection = RowSelection | IntervalSelection;

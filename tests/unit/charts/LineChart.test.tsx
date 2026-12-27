@@ -286,6 +286,70 @@ describe("LineChart states", () => {
   });
 });
 
+describe("LineChart busy state", () => {
+  it("is busy only until something is drawn, or while what is drawn is from before", () => {
+    const table = new JsonTable({ columns: COLUMNS });
+    table.open();
+    render(<LineChart source={table} label="Readings" x="step" series={TWO} />);
+    expect(plot().getAttribute("aria-busy")).toBe("true");
+
+    act(() => table.append(ROWS));
+    expect(plot().getAttribute("aria-busy")).toBe("false");
+
+    act(() => {
+      table.reset();
+      table.open();
+    });
+    expect(plot().getAttribute("aria-busy")).toBe("true");
+  });
+});
+
+describe("LineChart pointer and keyboard together", () => {
+  const leave = () => fireEvent.pointerLeave(plot(), { pointerType: "mouse" });
+
+  it("keeps what the keyboard is reading when a resting pointer leaves", () => {
+    render(<LineChart source={tableOf()} label="Readings" x="step" series={TWO} />);
+
+    press("ArrowRight");
+    leave();
+
+    expect(detail()).not.toBeNull();
+    expect(announced()).toBe("step 0. Alpha: 1.5");
+  });
+
+  it("closes on leaving what the pointer opened, after the keyboard too", () => {
+    render(<LineChart source={tableOf()} label="Readings" x="step" series={TWO} />);
+
+    press("ArrowRight");
+    fireEvent.pointerMove(plot(), { clientX: 12, clientY: 0, pointerType: "mouse" });
+    leave();
+
+    expect(detail()).toBeNull();
+  });
+});
+
+describe("LineChart time axis", () => {
+  it("formats a time axis in the reader's language unless a format is given", () => {
+    const table = new JsonTable({
+      columns: [
+        { name: "at", type: "timestamp" },
+        { name: "a", type: "float64" },
+      ],
+    });
+    table.open();
+    table.append([
+      { at: "2026-12-01T00:00:00Z", a: 1 },
+      { at: "2026-12-03T00:00:00Z", a: 2 },
+    ]);
+    const series = [TWO[0]!];
+    const { rerender } = render(<LineChart source={table} label="Readings" x="at" series={series} />);
+    expect(latest().formatTime?.(new Date("2026-12-02T12:00:00Z"))).toContain("12:00");
+
+    rerender(<LineChart source={table} label="Readings" x="at" series={series} labels={{ formatTime: () => "t" }} />);
+    expect(latest().formatTime?.(new Date(0))).toBe("t");
+  });
+});
+
 describe("LineChart table", () => {
   it("opens the same rows as a table, on demand", async () => {
     render(<LineChart source={tableOf()} label="Readings" x="step" series={TWO} references={GOAL} />);

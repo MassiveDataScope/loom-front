@@ -70,9 +70,9 @@
   outline-offset: var(--nt-border-width-strong);
 }
 
-/* The picked point wears a wider ring, so that it reads apart from the focused one. */
+/* The brand marks the chosen point, with a wider ring than the focused one's ink. */
 .marker[data-marker="selected"] {
-  outline: var(--nt-focus-width) solid var(--nt-color-text);
+  outline: var(--nt-focus-width) solid var(--nt-color-brand);
   outline-offset: var(--nt-space-1-5);
 }
 
@@ -118,6 +118,10 @@
   color: var(--nt-color-text-muted);
 }
 
+.unbroken {
+  display: inline-block;
+}
+
 .detailName {
   flex: 1;
   min-inline-size: 0;
@@ -151,9 +155,38 @@
   flex: none;
   align-self: center;
   inline-size: var(--nt-space-8);
-  block-size: var(--nt-space-2);
+  block-size: var(--nt-space-3);
   stroke: var(--nt-chart-paint);
   stroke-width: var(--nt-chart-line-width);
+}
+
+.swatchPoint,
+.swatchBox {
+  fill: var(--nt-chart-paint);
+  stroke: none;
+}
+
+/* A texture is cut into its fill in the colour of the ground, as the drawing does. */
+.swatchHatch {
+  stroke: var(--nt-color-bg);
+  stroke-width: var(--nt-border-width-strong);
+}
+
+.note {
+  margin: 0;
+  color: var(--nt-color-text-muted);
+}
+
+.summary {
+  border-collapse: collapse;
+  font-feature-settings: var(--nt-font-features-data);
+}
+
+.summary th,
+.summary td {
+  padding: var(--nt-space-1) var(--nt-space-3);
+  border-block-end: var(--nt-border-width) solid var(--nt-color-border);
+  text-align: start;
 }
 
 .tableArea {
@@ -177,8 +210,32 @@
     stroke: CanvasText;
   }
 
+  .swatchPoint,
+  .swatchBox {
+    fill: CanvasText;
+  }
+
+  .swatchBox[data-hollow="true"] {
+    fill: none;
+    stroke: CanvasText;
+    stroke-width: var(--nt-border-width);
+  }
+
+  .swatchHatch {
+    stroke: CanvasText;
+  }
+
   .marker {
     background: CanvasText !important;
     forced-color-adjust: none;
+  }
+
+  .marker[data-marker="active"] {
+    outline-color: CanvasText;
+  }
+
+  /* The system's own colour for what is chosen. */
+  .marker[data-marker="selected"] {
+    outline-color: Highlight;
   }
 }
