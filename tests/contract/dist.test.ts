@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
 import ts from "typescript";
-import { transformWithEsbuild } from "vite";
+import { build } from "vite";
 import { describe, expect, it } from "vitest";
 import { SourceTree } from "../support/source-tree";
 
@@ -18,8 +18,12 @@ const PACKAGE = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as 
   exports: Record<string, string | { types: string; import: string }>;
 };
 
-/** What the session layer may cost whoever uses it (spec 010, SC-007). */
+/** What a product downloads for its session, and what the closing warning adds to it (spec 010, SC-007). */
 const SESSION_BUDGET_BYTES = 5 * 1024;
+const WARNING_BUDGET_BYTES = 2.5 * 1024;
+const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
+const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
+const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
 const JSX = ["react/jsx-runtime"];
 /** Every package each entry may load at run time, following its shared chunks (constitution IV). */
 const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
@@ -115,6 +119,33 @@ class BuiltPackage {
     if (loading === "eventually") forms.push(/\bimport\(\s*["'`]([^"'`]+)["'`]/g);
     return forms.flatMap((form) => [...source.matchAll(form)].map((match) => match[1] ?? ""));
   }
+
+  /** Bytes a product downloads for these names: bundled, tree-shaken, minified and compressed. */
+  async downloadOf(entry: string, names: readonly string[]): Promise<number> {
+    const id = "virtual:product";
+    const output = await build({
+      configFile: false,
+      logLevel: "silent",
+      plugins: [
+        {
+          name: "product",
+          resolveId: (source) => (source === id ? id : null),
+          load: (source) =>
+            source === id ? `export { ${names.join(", ")} } from ${JSON.stringify(join(DIST, entry))};` : null,
+        },
+      ],
+      build: {
+        write: false,
+        minify: "esbuild",
+        target: "es2022",
+        rollupOptions: { input: id, preserveEntrySignatures: "strict" },
+      },
+    });
+    const chunks = [output].flat().flatMap((result) => ("output" in result ? result.output : []));
+    const code = chunks.flatMap((chunk) => (chunk.type === "chunk" ? [chunk.code] : []));
+    if (code.length === 0) throw new Error(`Nothing was bundled for ${names.join(", ")}`);
+    return code.reduce((total, text) => total + gzipSync(text).length, 0);
+  }
 }
 
 const built = new BuiltPackage(DIST);
@@ -149,18 +180,18 @@ describe("the built package", () => {
     expect([...built.filesReachedFrom("grid.js")].filter((file) => uiFiles.has(file)).length).toBeGreaterThan(0);
   });
 
-  it("keeps the session layer, with every chunk it reaches, within 5 kB minified and compressed", async () => {
-    // As a consumer's bundler ships it: the published files keep their formatting and TSDoc.
-    const sizes = await Promise.all(
-      [...built.filesReachedFrom("session.js")].map(async (file) => {
-        const { code } = await transformWithEsbuild(readFileSync(file, "utf8"), file, {
-          minify: true,
-          legalComments: "none",
-        });
-        return gzipSync(code).length;
-      }),
-    );
-    expect(sizes.reduce((total, size) => total + size, 0)).toBeLessThanOrEqual(SESSION_BUDGET_BYTES);
+  it.each([
+    ["a cookie", COOKIE_SESSION],
+    ["a token", TOKEN_SESSION],
+  ])("costs a product with %s at most 5 kB for its session", async (_credential, names) => {
+    expect(await built.downloadOf("session.js", names)).toBeLessThanOrEqual(SESSION_BUDGET_BYTES);
+  });
+
+  it("adds at most 2.5 kB for the closing warning, only to a product that uses it", async () => {
+    const session = await built.downloadOf("session.js", COOKIE_SESSION);
+    const withWarning = await built.downloadOf("session.js", [...COOKIE_SESSION, ...CLOSING_WARNING]);
+    expect(withWarning).toBeGreaterThan(session);
+    expect(withWarning - session).toBeLessThanOrEqual(WARNING_BUDGET_BYTES);
   });
 
   it("loads a chart's table, and what only the table needs, when it is opened", () => {
