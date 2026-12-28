@@ -1,0 +1,17 @@
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nt-space-2);
+  margin: 0;
+  padding: var(--nt-space-2-5) var(--nt-space-3);
+  border: var(--nt-border-width) solid transparent; /* drawn only by forced colours, which drop the ground */
+  border-radius: var(--nt-radius-md);
+  background: var(--nt-color-danger-surface);
+  color: var(--nt-color-text);
+  overflow-wrap: anywhere;
+}
+
+.icon {
+  margin-block-start: var(--nt-space-0-5); /* meets the middle of the first line */
+  color: var(--nt-color-danger);
+}

@@ -9,6 +9,7 @@ const LAYERS = [
   "http",
   "data",
   "live",
+  "session",
   "arrow",
   "react",
   "ui",

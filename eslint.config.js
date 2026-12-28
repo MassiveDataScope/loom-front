@@ -30,16 +30,17 @@ const LAYERS = {
   http: { packages: ["openapi-fetch"], layers: ["core"] },
   data: { packages: [], layers: ["core"] },
   live: { packages: [], layers: ["core"] },
+  session: { packages: [], layers: ["core"] },
   arrow: { packages: ["apache-arrow"], layers: ["core", "data"] },
-  react: { packages: ["react"], typePackages: ["apache-arrow"], layers: ["core"], typeLayers: ["arrow"] },
+  react: { packages: ["react"], typePackages: ["apache-arrow"], layers: ["core"], typeLayers: ["arrow", "session"] },
   ui: { packages: ["react"], typeLayers: ["core"] },
   grid: { packages: ["react", "@tanstack/react-virtual"], layers: ["data", "ui"], typeLayers: ["core", "arrow"] },
   charts: { packages: ["react"], layers: ["data", "ui", "grid"], typeLayers: ["core"] },
   // Loaded only by tests: doubles that run anywhere, and the batteries a consumer runs under Vitest.
-  testing: { packages: ["apache-arrow"], typeLayers: ["core", "arrow", "ui", "live"] },
+  testing: { packages: ["apache-arrow"], typeLayers: ["core", "arrow", "ui", "live", "session"] },
   "testing/vitest": {
     packages: ["vitest", "apache-arrow"],
-    typeLayers: ["core", "data", "live", "arrow", "ui", "testing"],
+    typeLayers: ["core", "data", "live", "session", "arrow", "ui", "testing"],
   },
 };
 

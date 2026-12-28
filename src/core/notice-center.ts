@@ -1,5 +1,6 @@
 import { Listeners } from "./listeners.js";
 import { Notice, type NoticeInit } from "./notice.js";
+import { Timer } from "./timer.js";
 
 /** Why someone holds the time of the notices: the person is on them, or cannot see them. */
 export const PAUSE_REASONS = ["pointer", "focus", "hidden", "modal"] as const;
@@ -79,10 +80,7 @@ export class NoticeCenter {
     maxVisible = DEFAULT_MAX_VISIBLE,
     defaultDurationMs = DEFAULT_NOTICE_DURATION_MS,
     now = () => performance.now(),
-    schedule = (callback, delayMs) => {
-      const timer = setTimeout(callback, delayMs);
-      return () => clearTimeout(timer);
-    },
+    schedule = Timer.schedule,
   }: NoticeCenterOptions = {}) {
     if (!Number.isInteger(maxVisible) || maxVisible < 1)
       throw new RangeError("A notice centre shows a whole number of notices, one at least.");

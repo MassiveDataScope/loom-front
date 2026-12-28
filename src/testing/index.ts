@@ -13,6 +13,7 @@ export {
 } from "./event-stream-doubles.js";
 export { MemorySystemNotifier, type MemorySystemNotifierOptions } from "./live-doubles.js";
 export { MemoryPreferenceStore } from "./preference-doubles.js";
+export { MemorySessionGateway, MemorySessionTabs, type MemorySessionGatewayOptions } from "./session-doubles.js";
 export {
   ScriptedArrowQueryTransport,
   type ExpectedRequest,
@@ -20,3 +21,4 @@ export {
   type ScriptedTransportOptions,
   type TransportScenario,
 } from "./arrow-doubles.js";
+export { MemoryPersonActivity, MemorySessionClock, type MemorySessionClockOptions } from "./session-time-doubles.js";

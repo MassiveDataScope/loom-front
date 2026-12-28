@@ -1,0 +1,39 @@
+/* Google's colours, not the theme's: its rules fix them for each side. */
+.google {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-block-size: 40px;
+  padding: 0 12px;
+  border: 1px solid light-dark(#747775, #8e918f);
+  border-radius: var(--nt-radius-full);
+  background: light-dark(#ffffff, #131314);
+  color: light-dark(#1f1f1f, #e3e3e3);
+  font-family: "Google Sans", var(--nt-font-family);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.google:hover {
+  background: light-dark(#f2f2f2, #1f1f20);
+}
+
+.google:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
+.google img {
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .google {
+    min-block-size: 44px;
+  }
+}

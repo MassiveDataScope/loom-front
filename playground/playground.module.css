@@ -15,6 +15,16 @@
   gap: var(--nt-space-2);
 }
 
+/* Forced colours drop the fill that says which of the group is chosen. */
+@media (forced-colors: active) {
+  .row > [aria-pressed="true"] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
 .toolbar {
   justify-content: space-between;
 }

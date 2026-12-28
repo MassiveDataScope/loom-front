@@ -1,5 +1,5 @@
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, relative, resolve, sep } from "node:path";
 import react from "@vitejs/plugin-react";
@@ -13,6 +13,9 @@ const POLICY = [
   "require-trusted-types-for 'script'",
   "trusted-types 'none'",
 ].join("; ");
+/** A fake API beside the page: answers a request and says so, or leaves it to the static files. */
+export type ApiHandler = (request: IncomingMessage, response: ServerResponse) => boolean;
+
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -27,8 +30,12 @@ export class StrictSite {
     readonly url: string,
   ) {}
 
-  /** @param root - The folder holding the page's `index.html`. */
-  static async start(root: string): Promise<StrictSite> {
+  /**
+   * @param root - The folder holding the page's `index.html`.
+   * @param api - With it, the page may also connect to its own origin, where this answers.
+   */
+  static async start(root: string, api?: ApiHandler): Promise<StrictSite> {
+    const policy = api ? `${POLICY}; connect-src 'self'` : POLICY;
     const directory = await mkdtemp(join(tmpdir(), "strict-site-"));
     await build({
       configFile: false,
@@ -39,6 +46,7 @@ export class StrictSite {
     });
     const files = await StrictSite.filesIn(directory);
     const server = createServer((request, response) => {
+      if (api?.(request, response)) return;
       const path = request.url === "/" ? "/index.html" : (request.url ?? "");
       const body = files.get(path);
       if (!body) {
@@ -47,7 +55,7 @@ export class StrictSite {
       }
       response.writeHead(200, {
         "content-type": TYPES[extname(path)] ?? "application/octet-stream",
-        "content-security-policy": POLICY,
+        "content-security-policy": policy,
       });
       response.end(body);
     });

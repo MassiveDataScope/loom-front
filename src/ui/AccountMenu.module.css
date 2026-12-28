@@ -1,0 +1,140 @@
+.account {
+  position: relative;
+  display: inline-flex;
+  min-inline-size: 0;
+  max-inline-size: min(16rem, 100%); /* the button's own limit would leave this box as wide as the whole name */
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nt-space-2);
+  min-inline-size: var(--nt-size-control);
+  max-inline-size: 100%;
+  min-block-size: var(--nt-size-control-xl);
+  padding: var(--nt-space-0-5) var(--nt-space-2-5) var(--nt-space-0-5) var(--nt-space-3);
+  border: var(--nt-border-width) solid var(--nt-color-border);
+  border-radius: var(--nt-radius-md);
+  background: none;
+  color: var(--nt-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--nt-motion-fast);
+}
+
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+  background: var(--nt-color-surface-hover);
+}
+
+.trigger:focus-visible,
+.panel:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: var(--nt-font-line-height-tight);
+}
+
+.name,
+.first {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.name {
+  font-size: var(--nt-font-size-sm);
+  font-weight: var(--nt-font-weight-medium);
+}
+
+.summary {
+  display: flex;
+  gap: var(--nt-space-1);
+  color: var(--nt-color-text-muted);
+  font-size: var(--nt-font-size-xs);
+}
+
+.first {
+  min-inline-size: 0;
+}
+
+.more {
+  flex: none;
+}
+
+.chevron {
+  color: var(--nt-color-text-muted);
+  transition: transform var(--nt-motion-medium) var(--nt-motion-ease);
+}
+
+.trigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.panel {
+  box-sizing: border-box;
+  position: absolute;
+  inset-block-start: calc(100% + var(--nt-space-1));
+  inset-inline-end: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nt-space-3);
+  inline-size: max-content;
+  min-inline-size: min(14rem, calc(100vw - 2 * var(--nt-space-4)));
+  max-inline-size: min(20rem, calc(100vw - 2 * var(--nt-space-4)));
+  max-block-size: 70vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--nt-space-3);
+  border: var(--nt-border-width) solid var(--nt-color-border);
+  border-radius: var(--nt-radius-md);
+  background: var(--nt-color-surface-raised);
+  box-shadow: var(--nt-shadow-overlay);
+  color: var(--nt-color-text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* `display: flex` above beats the browser's own rule for `hidden`. */
+.panel[hidden] {
+  display: none;
+}
+
+.fullName,
+.heading,
+.list {
+  margin: 0;
+}
+
+.fullName {
+  font-weight: var(--nt-font-weight-strong);
+}
+
+.roles {
+  padding-block-start: var(--nt-space-2);
+  border-block-start: var(--nt-border-width) solid var(--nt-color-border);
+}
+
+.heading {
+  color: var(--nt-color-text-muted);
+  font-size: var(--nt-font-size-xs);
+}
+
+.list {
+  padding: 0;
+  font-size: var(--nt-font-size-sm);
+  list-style: none;
+}
+
+.signOut {
+  flex: none;
+  inline-size: 100%;
+}

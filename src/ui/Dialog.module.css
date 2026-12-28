@@ -23,7 +23,7 @@
 }
 
 .dialog::backdrop {
-  background: color-mix(in srgb, var(--nt-color-text) 42%, transparent);
+  background: color-mix(in srgb, var(--nt-color-scrim) 50%, transparent);
 }
 
 /* Grows from the bottom-left: generous room above and to the right keeps whatever is behind the scrim in view there. */

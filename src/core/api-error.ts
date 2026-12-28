@@ -1,3 +1,4 @@
+import type { AuthChallenge } from "./auth-challenge.js";
 import { JsonBody } from "./json-body.js";
 import { Violation } from "./violation.js";
 
@@ -23,6 +24,7 @@ export const CLIENT_ERROR_CODES = [
   "event_too_large",
   "event_rejected",
   "event_stream_rejected",
+  "session_ended",
 ] as const;
 export type ClientErrorCode = (typeof CLIENT_ERROR_CODES)[number];
 
@@ -41,6 +43,7 @@ export interface ApiErrorInit {
   /** Overrides the status-based answer of `isRetryable`. */
   readonly isRetryable?: boolean;
   readonly fields?: Readonly<Record<string, unknown>>;
+  readonly challenge?: AuthChallenge;
   readonly cause?: unknown;
 }
 
@@ -58,6 +61,9 @@ const LOOM_DETAIL_KEYS = new Set([
 ]);
 const RETRYABLE_STATUSES = new Set([429, 503]);
 const NO_RESPONSE = 0;
+const UNAUTHORIZED = 401;
+/** loom's body code of a 401 that asks to confirm identity (step-up), readable when CORS hides the header. */
+export const STEP_UP_CODE = "insufficient_authentication";
 
 /**
  * The single error screens deal with, whatever the server or the network produced.
@@ -85,6 +91,8 @@ export class ApiError extends Error {
    * merge that ignores `__proto__`.
    */
   readonly fields: Readonly<Record<string, unknown>>;
+  /** What a 401 asks of the caller; absent for any other status. */
+  readonly challenge?: AuthChallenge;
   private readonly explicitRetryable?: boolean;
 
   constructor(init: ApiErrorInit) {
@@ -101,6 +109,7 @@ export class ApiError extends Error {
     this.isCommitted = init.isCommitted;
     this.retryAfterSeconds = init.retryAfterSeconds;
     this.fields = init.fields ?? {};
+    this.challenge = init.status === UNAUTHORIZED ? init.challenge : undefined;
     this.explicitRetryable = init.isRetryable;
   }
 
@@ -109,13 +118,20 @@ export class ApiError extends Error {
     return this.explicitRetryable ?? RETRYABLE_STATUSES.has(this.status);
   }
 
+  /** A 401 about the credential, which a session answers by renewing; a step-up demand is not one. */
+  get isSessionRefusal(): boolean {
+    const isStepUp = this.code === STEP_UP_CODE || this.challenge?.isConfirmationRequired === true;
+    return this.status === UNAUTHORIZED && !isStepUp;
+  }
+
   /**
    * Reads loom's error body, `{"detail": {code, message, trace_id, …}}`, already parsed. Never throws, and only
    * shows text the server put in a recognised field. Reading the bytes is the transport's job (`http`).
    *
    * @param body - The parsed JSON, or `undefined` when there was none or it could not be read.
+   * @param challenge - What `AuthChallenge.fromUnauthorized` read of a 401; reading headers is the transport's job.
    */
-  static fromLoomBody(status: number, body: unknown, retryAfterSeconds?: number): ApiError {
+  static fromLoomBody(status: number, body: unknown, retryAfterSeconds?: number, challenge?: AuthChallenge): ApiError {
     const root = JsonBody.from(body);
     const rawDetail = root.value("detail");
     const detail = root.object("detail");
@@ -124,6 +140,7 @@ export class ApiError extends Error {
     return new ApiError({
       status,
       code: detail.text("code") ?? `http_${status}`,
+      challenge,
       message: message ?? `Request failed with status ${status}`,
       traceId: detail.text("trace_id"),
       entity: detail.text("entity"),
@@ -152,6 +169,11 @@ export class ApiError extends Error {
   /** A failure on the client side, with its own code; trying again will not help. */
   static fromClientFailure(code: ClientErrorCode, message: string, cause?: unknown): ApiError {
     return new ApiError({ status: NO_RESPONSE, code, message, isRetryable: false, cause });
+  }
+
+  /** The session ended: nothing more is sent with it, and trying again will not help. */
+  static fromSessionEnd(): ApiError {
+    return ApiError.fromClientFailure("session_ended", "The session has ended");
   }
 
   /**

@@ -1,5 +1,9 @@
 export { ApiError, CLIENT_ERROR_CODES, type ApiErrorInit, type ClientErrorCode } from "./api-error.js";
 export { Violation } from "./violation.js";
+export { AuthChallenge } from "./auth-challenge.js";
+export { SIGN_IN_FAILURES, SignInFailure, type SignInFailureKind } from "./sign-in-failure.js";
+export type { SessionGuard } from "./session-guard.js";
+export type { SessionAccount } from "./session-account.js";
 export type { TokenSource } from "./token-source.js";
 export type { CsrfTokenSource } from "./csrf-token-source.js";
 export {

@@ -84,6 +84,7 @@
   --nt-color-surface-raised: light-dark(#ffffff, #2a2a2a); /* popovers, menus, dialogs */
   --nt-color-surface-sunken: light-dark(#f0f0f0, #141414); /* wells: bar tracks, code    */
   --nt-color-surface-hover: light-dark(#f0f0f0, #2b2b2b); /* row/button hover           */
+  --nt-color-scrim: light-dark(#171717, #000000); /* over the page, behind a dialog */
   --nt-color-selection: light-dark(#edf6f4, #173230); /* selected row, cell or item */
   --nt-color-accent-surface: light-dark(#f0f0f0, #2b2b2b); /* soft action fill */
 

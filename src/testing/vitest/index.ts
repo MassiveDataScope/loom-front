@@ -25,3 +25,24 @@ export {
   type TabularSourceHarness,
 } from "./tabular-source.contract.js";
 export { describeArrowQueryTransportContract, type ArrowTransportFactory } from "./arrow-query-transport.contract.js";
+export {
+  describeSessionGatewayContract,
+  type SessionGatewayFactory,
+  type SessionGatewayHarness,
+  type SessionGatewayScenario,
+} from "./session-gateway.contract.js";
+export {
+  describeSessionTabsContract,
+  type SessionTabsFactory,
+  type SessionTabsHarness,
+} from "./session-tabs.contract.js";
+export {
+  describeSessionClockContract,
+  type SessionClockFactory,
+  type SessionClockHarness,
+} from "./session-clock.contract.js";
+export {
+  describePersonActivityContract,
+  type PersonActivityFactory,
+  type PersonActivityHarness,
+} from "./person-activity.contract.js";

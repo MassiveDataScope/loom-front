@@ -1,4 +1,4 @@
-import { ApiError } from "../core/index.js";
+import { ApiError, AuthChallenge } from "../core/index.js";
 import { RetryAfterHeader } from "../core/retry-after.js";
 
 /** Enough for any loom error body; a longer one is not read, so a hostile server cannot exhaust memory. */
@@ -16,7 +16,11 @@ export class HttpErrorResponse {
 
   /** Never throws: an unreadable, oversized or non-JSON body still gives an `ApiError` for the status. */
   async toApiError(): Promise<ApiError> {
-    return ApiError.fromLoomBody(this.response.status, await this.readJson(), this.retryAfterSeconds());
+    const { status, headers } = this.response;
+    const body = await this.readJson();
+    const challenge =
+      status === 401 ? AuthChallenge.fromUnauthorized(headers.get("www-authenticate"), body) : undefined;
+    return ApiError.fromLoomBody(status, body, this.retryAfterSeconds(), challenge);
   }
 
   private async readJson(): Promise<unknown> {
