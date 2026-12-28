@@ -14,7 +14,7 @@ interface GoogleSignInProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
  *
  * @see https://developers.google.com/identity/branding-guidelines
  */
-export function GoogleSignIn({ children = "Continue with Google", ...rest }: GoogleSignInProps) {
+export function GoogleSignIn({ children = "Sign in with Google", ...rest }: GoogleSignInProps) {
   return (
     <a {...rest} className={styles.google}>
       <img src={googleMark} alt="" width={20} height={20} />

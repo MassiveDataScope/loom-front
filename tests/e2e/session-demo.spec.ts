@@ -250,7 +250,7 @@ test.describe("signing in with Google", () => {
     test(`goes to Google, comes back and opens a session with a ${mode}`, async ({ page }) => {
       const section = await SessionSection.open(page);
       if (mode === "token") await section.useToken();
-      const google = section.product.getByRole("link", { name: "Continue with Google", exact: true });
+      const google = section.product.getByRole("link", { name: "Sign in with Google", exact: true });
       await expect(google).toHaveAttribute("href", /^\/auth\/login\?return_to=/);
       await google.click();
       await expect(section.product.getByRole("heading", { name: "Google (simulated)" })).toBeFocused();
@@ -262,7 +262,7 @@ test.describe("signing in with Google", () => {
 
   test("says the same when the person cancels and when the account has no access", async ({ page }) => {
     const section = await SessionSection.open(page);
-    const google = section.product.getByRole("link", { name: "Continue with Google", exact: true });
+    const google = section.product.getByRole("link", { name: "Sign in with Google", exact: true });
     const alert = section.product.getByRole("alert").filter({ hasText: /\S/ });
     for (const name of ["An account without access", "Cancel"]) {
       await google.click();
@@ -280,7 +280,7 @@ test.describe("signing in with Google", () => {
     test(`draws the official mark, whole and accessible, in ${colorScheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
       const section = await SessionSection.open(page);
-      const google = section.product.getByRole("link", { name: "Continue with Google", exact: true });
+      const google = section.product.getByRole("link", { name: "Sign in with Google", exact: true });
       const mark = google.locator("img");
       await expect(mark).toHaveJSProperty("complete", true);
       expect(await mark.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
