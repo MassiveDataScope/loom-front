@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/MassiveDataScope/loom-front/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* **session:** look after a signed-in session over a cookie or a token ([#31](https://github.com/MassiveDataScope/loom-front/issues/31)) ([24c22a5](https://github.com/MassiveDataScope/loom-front/commit/24c22a51901014926414e898747d329eb99c2930))
+
 ## [0.3.0](https://github.com/MassiveDataScope/loom-front/compare/v0.2.0...v0.3.0) (2026-12-27)
 
 
