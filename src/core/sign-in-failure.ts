@@ -29,4 +29,15 @@ export class SignInFailure {
     }
     return new SignInFailure(error.status >= 500 ? "unavailable" : "rejected");
   }
+
+  /**
+   * The failure a sign-in at a provider came back with, as the server wrote it in the address.
+   *
+   * @param value - `unavailable` is kept and any other text is `rejected`: anybody can write an address.
+   * @returns `null` when the address says nothing.
+   */
+  static fromRedirect(value: string | null | undefined): SignInFailure | null {
+    if (!value) return null;
+    return new SignInFailure(value === "unavailable" ? "unavailable" : "rejected");
+  }
 }

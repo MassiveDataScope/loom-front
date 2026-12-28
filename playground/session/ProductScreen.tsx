@@ -1,9 +1,10 @@
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent } from "react";
 import { useSession, useSessionExpiry } from "../../src/react";
 import type { SessionExpiry, SessionSnapshot } from "../../src/session";
 import { AccessDenied, AccountMenu, Button, ErrorNotice, SessionExpiryDialog, SignInError } from "../../src/ui";
 import { DemoProduct, type CommandReport, type DemoSnapshot } from "./DemoProduct";
-import { DEMO_EMAIL, DEMO_PASSWORD, SAVE_PERMISSION } from "./SimulatedServer";
+import { GoogleSignIn } from "./GoogleSignIn";
+import { DEMO_EMAIL, DEMO_PASSWORD, GOOGLE_CHOICES, SAVE_PERMISSION } from "./SimulatedServer";
 import styles from "./SessionDemo.module.css";
 
 const ROLE_NAMES = { analyst: "Analyst", "orders-editor": "Order editor", viewer: "Viewer" };
@@ -24,6 +25,8 @@ export function ProductScreen({ product }: { readonly product: DemoProduct }) {
       <div className={styles.screen}>
         {account ? (
           <Orders key={account.id} product={product} demo={demo} />
+        ) : demo.isAtGoogle ? (
+          <SimulatedGoogle product={product} />
         ) : (
           <SignIn product={product} demo={demo} session={session} />
         )}
@@ -39,14 +42,48 @@ interface SignInProps {
   readonly session: SessionSnapshot;
 }
 
+/** Stands where the browser would have left for Google. */
+function SimulatedGoogle({ product }: { readonly product: DemoProduct }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
+  return (
+    <>
+      <h3 ref={title} tabIndex={-1} className={styles.title}>
+        Google (simulated)
+      </h3>
+      <p className={styles.quiet}>
+        In a product the page leaves for Google here, and neither the page nor its server sees the password.
+      </p>
+      <div className={styles.controls}>
+        {GOOGLE_CHOICES.map((choice) => (
+          <Button key={choice} onClick={() => void product.comeBackFromGoogle(choice)}>
+            {choice}
+          </Button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function SignIn({ product, demo, session }: Readonly<SignInProps>) {
   const { state, endReason, signOutState } = session;
+  const google = useRef<HTMLAnchorElement>(null);
+  const { signInFailure } = demo;
+  // Back from Google with a failure, nothing has the focus.
+  useEffect(() => {
+    if (signInFailure && document.activeElement === document.body) google.current?.focus();
+  }, [signInFailure]);
   if (state === "checking" && !demo.signInFailure) return <p className={styles.quiet}>Checking who is signed in…</p>;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     void product.signIn(String(data.get("email")), String(data.get("password")));
+  };
+
+  const leave = (event: MouseEvent) => {
+    event.preventDefault();
+    product.goToGoogle();
   };
 
   return (
@@ -65,6 +102,8 @@ function SignIn({ product, demo, session }: Readonly<SignInProps>) {
           <Button onClick={() => product.signOut()}>Try again</Button>
         </div>
       ) : null}
+      <GoogleSignIn ref={google} href="/auth/login?return_to=%2F" onClick={leave} />
+      <p className={styles.quiet}>Or with your email:</p>
       <form className={styles.form} onSubmit={submit}>
         <label className={styles.field}>
           Email

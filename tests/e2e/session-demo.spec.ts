@@ -244,3 +244,50 @@ test("does not overflow sideways on a phone", async ({ page }) => {
   await expect(section.product).toContainText("You do not have permission");
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
+
+test.describe("signing in with Google", () => {
+  for (const mode of ["cookie", "token"]) {
+    test(`goes to Google, comes back and opens a session with a ${mode}`, async ({ page }) => {
+      const section = await SessionSection.open(page);
+      if (mode === "token") await section.useToken();
+      const google = section.product.getByRole("link", { name: "Continue with Google", exact: true });
+      await expect(google).toHaveAttribute("href", /^\/auth\/login\?return_to=/);
+      await google.click();
+      await expect(section.product.getByRole("heading", { name: "Google (simulated)" })).toBeFocused();
+      await section.product.getByRole("button", { name: "Marco Díaz", exact: true }).click();
+      await expect(section.account).toContainText("Marco Díaz");
+      await expect(section.product.getByRole("cell", { name: "A-1001" })).toBeVisible();
+    });
+  }
+
+  test("says the same when the person cancels and when the account has no access", async ({ page }) => {
+    const section = await SessionSection.open(page);
+    const google = section.product.getByRole("link", { name: "Continue with Google", exact: true });
+    const alert = section.product.getByRole("alert").filter({ hasText: /\S/ });
+    for (const name of ["An account without access", "Cancel"]) {
+      await google.click();
+      await expect(alert).toHaveCount(0);
+      await section.product.getByRole("button", { name, exact: true }).click();
+      await expect(alert).toHaveText(REJECTED);
+      await expect(google).toBeFocused();
+    }
+    await google.click();
+    await section.product.getByRole("button", { name: "Google does not answer", exact: true }).click();
+    await expect(alert).toContainText("Signing in is not available right now.");
+  });
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`draws the official mark, whole and accessible, in ${colorScheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      const section = await SessionSection.open(page);
+      const google = section.product.getByRole("link", { name: "Continue with Google", exact: true });
+      const mark = google.locator("img");
+      await expect(mark).toHaveJSProperty("complete", true);
+      expect(await mark.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+      await expect(mark).toHaveCSS("width", "20px");
+      await expect(mark).toHaveCSS("height", "20px");
+      const { violations } = await new AxeBuilder({ page }).include("[aria-label='The product']").analyze();
+      expect(violations).toEqual([]);
+    });
+  }
+});

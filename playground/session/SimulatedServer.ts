@@ -21,6 +21,16 @@ const ANA: DemoUser = {
   account: { id: "u-ana", name: "Ana Ruiz", roles: ["analyst", "orders-editor"] },
   permissions: [SAVE_PERMISSION],
 };
+/** What can happen at the simulated Google. */
+export const GOOGLE_CHOICES = [
+  "Ana Ruiz",
+  "Marco Díaz",
+  "An account without access",
+  "Google does not answer",
+  "Cancel",
+] as const;
+export type GoogleChoice = (typeof GOOGLE_CHOICES)[number];
+
 const MARCO: DemoUser = { account: { id: "u-marco", name: "Marco Díaz", roles: ["viewer"] }, permissions: [] };
 
 export interface DemoOrder {
@@ -182,6 +192,22 @@ export class SimulatedServer {
   signInAnother(): void {
     this.open(this.visit?.user === MARCO ? ANA : MARCO);
     this.publish();
+  }
+
+  /**
+   * The way back from Google, which is a navigation and not a call of the page.
+   *
+   * @returns What the server writes in the address when nobody came in, or `null`.
+   */
+  comeBackFromGoogle(choice: GoogleChoice): "rejected" | "unavailable" | null {
+    const user = [ANA, MARCO].find(({ account }) => account.name === choice);
+    const isDown = choice === "Google does not answer";
+    if (user) this.open(user);
+    // The log says why; the address the person comes back to does not.
+    const code = user ? undefined : isDown ? "provider_unavailable" : choice === "Cancel" ? "cancelled" : "no_access";
+    this.record({ method: "GET", path: "/auth/callback", status: 303, code });
+    if (user) return null;
+    return isDown ? "unavailable" : "rejected";
   }
 
   shortenIdleTime(): void {

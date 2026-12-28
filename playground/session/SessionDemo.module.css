@@ -64,6 +64,14 @@
   padding: var(--nt-space-4) var(--nt-space-3);
 }
 
+.screen > a {
+  justify-self: start;
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
 .title {
   font-family: var(--nt-font-family-heading);
   font-size: var(--nt-font-size-md);

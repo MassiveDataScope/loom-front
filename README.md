@@ -580,6 +580,15 @@ The front cannot hide what the server reveals. For an unknown account, a wrong p
 server must answer with the same status and body, in comparable time. Its attempt limit must not depend on whether
 the account exists.
 
+With a provider such as Google there is no form: the button is a link to your server's sign-in route, with the page to
+come back to. When it fails, your server sends the person back with `rejected` or `unavailable` in the address, and
+`SignInFailure.fromRedirect(value)` turns it into what `SignInError` shows. Any other text reads as `rejected`, and no
+text as no failure.
+
+The package carries no provider's logo. `playground/session` has a Google button ready to copy, with Google's own mark:
+`GoogleSignIn.tsx`, `GoogleSignIn.module.css` and `google-g.svg`. Google
+[sets rules](https://developers.google.com/identity/branding-guidelines) for its colours and its mark.
+
 ### Known limits
 
 - With a token, a tab goes on as the same person until its token expires, even if another tab has signed in someone

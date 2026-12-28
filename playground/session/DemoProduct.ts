@@ -11,7 +11,7 @@ import {
   type SessionTime,
 } from "../../src/session";
 import { DetachableTabs } from "./DetachableTabs";
-import { SimulatedServer, type DemoOrder, type ServerRequest } from "./SimulatedServer";
+import { SimulatedServer, type DemoOrder, type GoogleChoice, type ServerRequest } from "./SimulatedServer";
 
 export const SESSION_MODES = ["Cookie", "Token"] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
@@ -51,6 +51,8 @@ export interface CommandReport {
 }
 
 export interface DemoSnapshot {
+  /** Whether the simulated Google stands in place of the product. */
+  readonly isAtGoogle: boolean;
   readonly signInFailure: SignInFailure | null;
   readonly orders: readonly DemoOrder[];
   readonly report: CommandReport | null;
@@ -77,7 +79,14 @@ export class DemoProduct {
   private isShort = false;
   private isStarted = false;
   private shownSession: AbortSignal | null = null;
-  private snapshot: DemoSnapshot = { signInFailure: null, orders: [], report: null, problem: null, expiry: null };
+  private snapshot: DemoSnapshot = {
+    isAtGoogle: false,
+    signInFailure: null,
+    orders: [],
+    report: null,
+    problem: null,
+    expiry: null,
+  };
   private readonly listeners = new Set<() => void>();
 
   constructor(readonly mode: SessionMode) {
@@ -132,6 +141,27 @@ export class DemoProduct {
       if (this.isShort) this.watchExpiry(false);
       await this.session.start();
       this.show({ signInFailure: null });
+    } catch (error) {
+      this.show({ signInFailure: SignInFailure.from(error) });
+    }
+  }
+
+  /** In a product this is a plain link: the page leaves, and comes back through the server. */
+  goToGoogle(): void {
+    this.show({ isAtGoogle: true, signInFailure: null });
+  }
+
+  async comeBackFromGoogle(choice: GoogleChoice): Promise<void> {
+    const failure = SignInFailure.fromRedirect(this.server.comeBackFromGoogle(choice));
+    this.show({ isAtGoogle: false });
+    if (failure) {
+      // Once the screen is back, so that the failure is announced in it.
+      setTimeout(() => this.show({ signInFailure: failure }));
+      return;
+    }
+    if (this.isShort) this.watchExpiry(false);
+    try {
+      await this.session.start();
     } catch (error) {
       this.show({ signInFailure: SignInFailure.from(error) });
     }

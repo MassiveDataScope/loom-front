@@ -48,4 +48,23 @@ describe("SignInFailure", () => {
       expect(failure).not.toBeInstanceOf(Error);
     },
   );
+
+  describe("after coming back from a provider", () => {
+    it.each(["rejected", "unavailable"] as const)("reads %s", (kind) => {
+      expect(SignInFailure.fromRedirect(kind)?.kind).toBe(kind);
+    });
+
+    it.each([null, undefined, ""])("is no failure when the address says %o", (value) => {
+      expect(SignInFailure.fromRedirect(value)).toBeNull();
+    });
+
+    it.each([SECRET, "too_many_attempts", "offline", "Rejected", "constructor"])(
+      "calls %s rejected and keeps nothing of it",
+      (value) => {
+        const failure = SignInFailure.fromRedirect(value);
+        expect(failure).toEqual(SignInFailure.from(refusal(401)));
+        expect(failure).toBeInstanceOf(SignInFailure);
+      },
+    );
+  });
 });
