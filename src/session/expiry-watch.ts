@@ -1,7 +1,6 @@
-import { AbortRace } from "../core/abort-race.js";
-import { LinkedAbort } from "../core/linked-abort.js";
 import type { PersonActivity } from "./person-activity.js";
 import type { SessionClock, SessionTime } from "./session-clock.js";
+import { TimeLimit } from "./time-limit.js";
 
 /** What the closing warning is drawn from. */
 export interface SessionExpirySnapshot {
@@ -46,6 +45,7 @@ const TIMER_SLACK_MS = 60_000;
  */
 export class ExpiryWatch {
   private readonly stopped = new AbortController();
+  private readonly limit: TimeLimit;
   private readonly leave: readonly (() => void)[];
   private endsAt: number | null = null;
   private canExtend = false;
@@ -69,6 +69,7 @@ export class ExpiryWatch {
 
   constructor(private readonly options: ExpiryWatchOptions) {
     const { activity } = options;
+    this.limit = new TimeLimit(CALL_LIMIT_MS, options.schedule);
     this.leave = [activity.onActivity(() => this.heed()), activity.onReturn(() => this.comeBack())];
     if (activity.isVisible) void this.ask("loadTime");
   }
@@ -219,7 +220,8 @@ export class ExpiryWatch {
   /** @returns `null` when there is no session, or no longer this one; `undefined` when it cannot be known. */
   private async timeFrom(question: keyof SessionClock): Promise<SessionTime | null | undefined> {
     if (!this.options.isCurrent()) return null;
-    const time = await this.withinLimit((signal) => this.options.clock[question](signal)).catch(() => undefined);
+    const call = (signal: AbortSignal) => this.options.clock[question](signal);
+    const time = await this.limit.run(call, this.stopped.signal).catch(() => undefined);
     // A refusal too may be because the credential changed meanwhile.
     return this.options.isCurrent() ? time : null;
   }
@@ -235,18 +237,6 @@ export class ExpiryWatch {
   private holdOff(): void {
     this.failedAt = this.options.now();
     this.extendsFrom = Math.min(this.extendsFrom, this.failedAt + RETRY_AFTER_MS);
-  }
-
-  private async withinLimit<T>(call: (signal: AbortSignal) => Promise<T>): Promise<T> {
-    const timeUp = new AbortController();
-    const cancel = this.options.schedule(() => timeUp.abort(), CALL_LIMIT_MS);
-    const link = new LinkedAbort([this.stopped.signal, timeUp.signal]);
-    try {
-      return await new AbortRace(link.signal).against(call(link.signal));
-    } finally {
-      link.release();
-      cancel();
-    }
   }
 
   private take({ idleSeconds, maxSeconds }: SessionTime): void {

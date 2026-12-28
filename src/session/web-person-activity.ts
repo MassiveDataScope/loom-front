@@ -13,16 +13,37 @@ const WINDOW_RETURN_EVENTS = ["focus", "pageshow"] as const;
 /** Passive, so nothing is delayed; on the way down, so a handler that stops an event does not hide the person. */
 const LISTENING = { capture: true, passive: true } as const;
 
+/** Something heard from the page, listened to only while somebody wants to be told. */
+class PageSignal {
+  readonly #listeners = new Listeners();
+  readonly #listen: (tell: () => void) => () => void;
+  #stop: (() => void) | null = null;
+
+  /** @param listen - Starts listening to the page, and returns the function that stops it. */
+  constructor(listen: (tell: () => void) => () => void) {
+    this.#listen = listen;
+  }
+
+  add(listener: () => void): () => void {
+    this.#stop ??= this.#listen(() => this.#listeners.tell());
+    const leave = this.#listeners.add(listener);
+    return () => {
+      leave();
+      if (this.#listeners.size > 0) return;
+      this.#stop?.();
+      this.#stop = null;
+    };
+  }
+}
+
 /**
  * `PersonActivity` over a page's events. It reads nothing of an event but whether the browser itself made it, and
  * keeps nothing. It listens only while somebody is listening to it.
  */
 export class WebPersonActivity implements PersonActivity {
   readonly #page: BrowserPage | undefined;
-  readonly #activity = new Listeners();
-  readonly #returns = new Listeners();
-  #stopActivity: (() => void) | null = null;
-  #stopReturns: (() => void) | null = null;
+  readonly #activity = new PageSignal((tell) => this.#listenForActivity(tell));
+  readonly #returns = new PageSignal((tell) => this.#listenForReturns(tell));
 
   /** @param page - The browser's own window and document unless given. */
   constructor(page?: BrowserPage) {
@@ -30,25 +51,11 @@ export class WebPersonActivity implements PersonActivity {
   }
 
   onActivity(listener: () => void): () => void {
-    this.#stopActivity ??= this.#listenForActivity();
-    const leave = this.#activity.add(listener);
-    return () => {
-      leave();
-      if (this.#activity.size > 0) return;
-      this.#stopActivity?.();
-      this.#stopActivity = null;
-    };
+    return this.#activity.add(listener);
   }
 
   onReturn(listener: () => void): () => void {
-    this.#stopReturns ??= this.#listenForReturns();
-    const leave = this.#returns.add(listener);
-    return () => {
-      leave();
-      if (this.#returns.size > 0) return;
-      this.#stopReturns?.();
-      this.#stopReturns = null;
-    };
+    return this.#returns.add(listener);
   }
 
   get isVisible(): boolean {
@@ -59,10 +66,10 @@ export class WebPersonActivity implements PersonActivity {
     return this.#page ?? { window, document };
   }
 
-  #listenForActivity(): () => void {
+  #listenForActivity(tell: () => void): () => void {
     const { window: view } = this.#browser();
     const heard = (event: Event) => {
-      if (event.isTrusted) this.#activity.tell();
+      if (event.isTrusted) tell();
     };
     for (const type of ACTIVITY_EVENTS) view.addEventListener(type, heard, LISTENING);
     return () => {
@@ -70,10 +77,10 @@ export class WebPersonActivity implements PersonActivity {
     };
   }
 
-  #listenForReturns(): () => void {
+  #listenForReturns(tell: () => void): () => void {
     const { window: view, document: page } = this.#browser();
     const heard = () => {
-      if (this.isVisible) this.#returns.tell();
+      if (this.isVisible) tell();
     };
     for (const type of WINDOW_RETURN_EVENTS) view.addEventListener(type, heard);
     page.addEventListener("visibilitychange", heard);

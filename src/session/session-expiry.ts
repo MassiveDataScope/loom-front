@@ -1,4 +1,5 @@
 import { Listeners } from "../core/listeners.js";
+import { Timer } from "../core/timer.js";
 import { AwakeClock } from "./awake-clock.js";
 import { ExpiryWatch, type ExpiryWatchOptions, type SessionExpirySnapshot } from "./expiry-watch.js";
 import type { PersonActivity } from "./person-activity.js";
@@ -54,10 +55,7 @@ export class SessionExpiry {
     warnSeconds = DEFAULT_WARN_SECONDS,
     extendEverySeconds = DEFAULT_EXTEND_EVERY_SECONDS,
     now = new AwakeClock().now,
-    schedule = (callback, delayMs) => {
-      const timer = setTimeout(callback, delayMs);
-      return () => clearTimeout(timer);
-    },
+    schedule = Timer.schedule,
   }: SessionExpiryOptions) {
     this.session = session;
     this.watching = {

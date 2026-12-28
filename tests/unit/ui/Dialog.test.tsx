@@ -3,24 +3,11 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Dialog } from "../../../src/ui/Dialog";
+import { JsdomDialog } from "../../support/jsdom-dialog";
 
 afterEach(cleanup);
 
-// jsdom does not implement the modal machinery of `<dialog>`: `showModal`/`close` simply do not
-// exist. A real browser promotes the element to the top layer and traps focus by itself; here we
-// only need the `open` content attribute (which jsdom does reflect) to move in step with them.
-beforeAll(() => {
-  if (typeof HTMLDialogElement.prototype.showModal !== "function") {
-    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
-      this.setAttribute("open", "");
-    };
-  }
-  if (typeof HTMLDialogElement.prototype.close !== "function") {
-    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
-      this.removeAttribute("open");
-    };
-  }
-});
+beforeAll(() => JsdomDialog.install());
 
 function Fixture({ onClose }: { onClose(): void }) {
   const [open, setOpen] = useState(true);

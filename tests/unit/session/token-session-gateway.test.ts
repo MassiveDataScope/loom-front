@@ -2,16 +2,9 @@ import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../src/core";
 import { TokenSessionGateway, type TokenSessionCalls } from "../../../src/session";
+import { Held } from "../../support/held";
 
 const ACCOUNT = { id: "u-1", name: "Ada", roles: [] };
-
-/** A promise a test settles when it chooses. */
-class Held<T> {
-  resolve!: (value: T) => void;
-  readonly promise = new Promise<T>((resolve) => {
-    this.resolve = resolve;
-  });
-}
 
 describe("TokenSessionGateway", () => {
   const signal = () => new AbortController().signal;

@@ -2,19 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type SessionAccount } from "../../../src/core";
 import { Session, type RenewalOutcome, type SessionOptions } from "../../../src/session";
 import { MemorySessionGateway, MemorySessionTabs } from "../../../src/testing";
+import { Held } from "../../support/held";
 
 const ADA: SessionAccount = { id: "u-1", name: "Ada", roles: ["reader"] };
 const BOB: SessionAccount = { id: "u-2", name: "Bob", roles: [] };
-
-/** A promise a test settles when it chooses. */
-class Held<T> {
-  resolve!: (value: T) => void;
-  reject!: (error: unknown) => void;
-  readonly promise = new Promise<T>((resolve, reject) => {
-    this.resolve = resolve;
-    this.reject = reject;
-  });
-}
 
 /** A memory gateway whose answers a test may hold back; a held call ignores its signal. */
 class SlowGateway extends MemorySessionGateway {

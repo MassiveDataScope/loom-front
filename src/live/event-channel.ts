@@ -1,6 +1,7 @@
 import { ApiError } from "../core/index.js";
 import { Listeners } from "../core/listeners.js";
 import { RetryAfterHeader } from "../core/retry-after.js";
+import { Timer } from "../core/timer.js";
 import { EventStreamParser, type StreamRecord } from "./event-stream-parser.js";
 import { ReconnectPolicy } from "./reconnect-policy.js";
 import type { ServerEvent, ServerEventSource } from "./server-event.js";
@@ -107,10 +108,7 @@ export class EventChannel implements ServerEventSource {
     signal,
     onProblem,
     now = Date.now,
-    schedule = (callback, delayMs) => {
-      const timer = setTimeout(callback, delayMs);
-      return () => clearTimeout(timer);
-    },
+    schedule = Timer.schedule,
     random,
   }: EventChannelOptions) {
     this.open = open;

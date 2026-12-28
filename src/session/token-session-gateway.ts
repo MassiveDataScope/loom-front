@@ -133,21 +133,23 @@ export class TokenSessionGateway implements SessionGateway, TokenSource {
   }
 
   async #receive(request: TokenRequest): Promise<Reading | null> {
-    const { signal } = request.controller;
     const kept = this.#unconfirmed;
-    let token = kept ?? (await this.#issue(request));
-    let account = token === null ? null : await this.#accountOf(token, signal);
+    let reading = await this.#read(request, kept ?? (await this.#issue(request)));
     // The one kept to try again may have expired meanwhile: ask for another, once.
-    if (kept !== null && !account && this.#pending === request) {
+    if (kept !== null && !reading && this.#pending === request) {
       this.#unconfirmed = null;
-      token = await this.#issue(request);
-      account = token === null ? null : await this.#accountOf(token, signal);
+      reading = await this.#read(request, await this.#issue(request));
     }
     if (this.#pending !== request) return null;
     this.#pending = undefined;
-    if (token !== null && account) return { token, account };
-    this.#unconfirmed = null;
-    return null;
+    if (!reading) this.#unconfirmed = null;
+    return reading;
+  }
+
+  async #read(request: TokenRequest, token: string | null): Promise<Reading | null> {
+    if (token === null) return null;
+    const account = await this.#accountOf(token, request.controller.signal);
+    return account && { token, account };
   }
 
   /** A token that arrives for an abandoned request is dropped: the person may have signed out meanwhile. */

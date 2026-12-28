@@ -50,13 +50,7 @@ export class SnapshotStore {
   }
 
   announce(): void {
-    this.listeners.notify((listener) => {
-      try {
-        listener();
-      } catch (error) {
-        globalThis.reportError?.(error);
-      }
-    });
+    this.listeners.tell();
   }
 
   publish(change: Partial<SessionSnapshot>): void {

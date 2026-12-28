@@ -175,12 +175,7 @@ export class Session implements SessionGuard {
   /** @returns Whether the account is now the one open: a listener told of the previous one ending may step in. */
   private open(account: SessionAccount): boolean {
     const held = this.store.snapshot.account;
-    if (held && held.id !== account.id) {
-      const { signal } = this.latest;
-      this.close("expired");
-      this.store.announce();
-      if (signal.aborted) return false;
-    }
+    if (held && held.id !== account.id && !this.closeForAnotherPerson()) return false;
     if (!this.store.snapshot.account) {
       if (this.controller.signal.aborted) this.controller = new AbortController();
       this.currentEpoch++;
@@ -219,11 +214,7 @@ export class Session implements SessionGuard {
    */
   private replace(isHearsay: boolean): void {
     this.latest.supersede();
-    const { signal } = this.latest;
-    this.close("expired");
-    this.store.announce();
-    // A listener may have signed out on being told.
-    if (signal.aborted) return;
+    if (!this.closeForAnotherPerson()) return;
     this.isStartUnannounced = !isHearsay;
     void this.load(isHearsay).catch(() => undefined);
   }
@@ -244,6 +235,14 @@ export class Session implements SessionGuard {
     this.isStartUnannounced = false;
     this.store.store({ state: "ended", account: null, endReason, signOutState });
     this.controller.abort(ApiError.fromSessionEnd());
+  }
+
+  /** @returns Whether to go on with theirs: a listener told of this one ending may have signed out, for one. */
+  private closeForAnotherPerson(): boolean {
+    const { signal } = this.latest;
+    this.close("expired");
+    this.store.announce();
+    return !signal.aborted;
   }
 
   private announceEnd(reason: AnnouncedEndReason): void {
