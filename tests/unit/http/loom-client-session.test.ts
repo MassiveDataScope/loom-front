@@ -5,6 +5,7 @@ import { LoomClient, type LoomClientOptions } from "../../../src/http";
 import { CookieSessionGateway, Session, TokenSessionGateway } from "../../../src/session";
 import { CSRF, RecordingClient, csrfSource } from "./client-doubles";
 import type { Paths } from "./paths";
+import { Garbage } from "../../support/garbage.js";
 
 const INVALID_TOKEN = 'Bearer error="invalid_token"';
 const STEP_UP = 'Bearer error="insufficient_user_authentication", max_age="300"';
@@ -201,6 +202,57 @@ describe("LoomClient with a session", () => {
         .GET("/tables", { parseAs })
         .then(({ response }) => (parseAs === "stream" ? response.text() : undefined));
       expect(await failureOf(read)).toMatchObject({ code: "session_ended" });
+    });
+
+    // Engines lose the signal of a read in flight when they collect it: Node always, Safari's now and then.
+    it.each(["json", "stream"] as const)("fails the %s read even after a collection", async (parseAs) => {
+      const guard = new FakeGuard();
+      const client = new LoomClient<Paths>({ baseUrl: await stalling(), session: guard });
+      const read = client.api
+        .GET("/tables", { parseAs })
+        .then(({ response }) => (parseAs === "stream" ? response.text() : undefined));
+      const failure = failureOf(read);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await Garbage.collect();
+      guard.end();
+      expect(await failure).toMatchObject({ code: "session_ended" });
+    });
+  });
+
+  describe("the answer it passes on", () => {
+    it("keeps its status, headers and body", async () => {
+      const { client } = clientWith([Response.json({ tables: [] }, { status: 201, headers: { etag: "v1" } })]);
+      const { data, response } = await client.api.GET("/tables");
+      expect([response.status, response.headers.get("etag"), data]).toEqual([201, "v1", { tables: [] }]);
+    });
+
+    it("keeps its address", async () => {
+      const answer = Response.json({});
+      Object.defineProperty(answer, "url", { value: "https://api.test/tables" });
+      const { client } = clientWith([answer]);
+      expect((await client.api.GET("/tables")).response.url).toBe("https://api.test/tables");
+    });
+
+    it("fails as its source does, and cancels it when the reader leaves", async () => {
+      const broken = new Response(new ReadableStream({ pull: (body) => body.error(new TypeError("cut")) }));
+      let left: unknown;
+      const endless = new Response(new ReadableStream({ cancel: (reason) => void (left = reason) }));
+      const { client } = clientWith([broken, endless]);
+      const first = await client.api.GET("/tables", { parseAs: "stream" });
+      await expect(first.response.text()).rejects.toThrow("cut");
+      const second = await client.api.GET("/tables", { parseAs: "stream" });
+      await second.response.body?.cancel("enough");
+      expect(left).toBe("enough");
+    });
+
+    it("leaves nothing on the session once read", async () => {
+      const { guard, client } = clientWith([Response.json({}), Response.json({})]);
+      const added = vi.spyOn(guard.signal, "addEventListener");
+      const removed = vi.spyOn(guard.signal, "removeEventListener");
+      await client.api.GET("/tables");
+      expect(added).toHaveBeenCalled();
+      for (const [, listener] of added.mock.calls)
+        expect(removed.mock.calls.map((call) => call[1])).toContain(listener);
     });
   });
 

@@ -1,6 +1,8 @@
 import createClient, { defaultPathSerializer, type Client } from "openapi-fetch";
 import { ApiError, type CsrfTokenSource, type SessionGuard, type TokenSource } from "../core/index.js";
+import { LinkedAbort } from "../core/linked-abort.js";
 import { HttpErrorResponse } from "./http-error-response.js";
+import { LinkedBody } from "./linked-body.js";
 import { SessionExchange } from "./session-exchange.js";
 
 /** BFF mode's double-submit protection: the token's source, and the header it travels in. */
@@ -166,17 +168,23 @@ export class LoomClient<Paths extends object> {
   }
 
   async #sendWithin(request: Request, session: AbortSignal): Promise<Response> {
-    const signal = AbortSignal.any([request.signal, session]);
-    const authorized = await this.#authorize(request, signal);
-    // The session may have ended while the credential was loaded, and an injected fetch may not check.
-    signal.throwIfAborted();
-    return this.#exchange(authorized);
+    const link = new LinkedAbort([request.signal, session]);
+    try {
+      const authorized = await this.#authorize(request, link.signal);
+      // The session may have ended while the credential was loaded, and an injected fetch may not check.
+      link.signal.throwIfAborted();
+      return await this.#exchange(authorized, link);
+    } catch (error) {
+      link.release();
+      throw error;
+    }
   }
 
-  async #exchange(authorized: Request): Promise<Response> {
+  async #exchange(authorized: Request, link?: LinkedAbort): Promise<Response> {
     let response: Response;
     try {
       response = await this.#fetch(authorized);
+      if (link) response = LinkedBody.of(response, link);
     } catch (error) {
       throw this.#isAbort(error) ? error : ApiError.fromNetworkFailure(error);
     }

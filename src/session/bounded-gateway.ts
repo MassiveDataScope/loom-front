@@ -1,5 +1,6 @@
 import { ApiError, type SessionAccount } from "../core/index.js";
 import { AbortRace } from "../core/abort-race.js";
+import { LinkedAbort } from "../core/linked-abort.js";
 import type { RenewalOutcome, SessionGateway } from "./session-gateway.js";
 import type { SessionTabs } from "./session-tabs.js";
 
@@ -47,10 +48,11 @@ export class BoundedGateway {
   private async withinLimit<T>(task: (signal: AbortSignal) => Promise<T>, cancel?: AbortSignal): Promise<T> {
     const timeUp = new AbortController();
     const timer = setTimeout(() => timeUp.abort(ApiError.fromNetworkFailure(undefined)), this.limitMs);
-    const signal = cancel ? AbortSignal.any([cancel, timeUp.signal]) : timeUp.signal;
+    const link = new LinkedAbort(cancel ? [cancel, timeUp.signal] : [timeUp.signal]);
     try {
-      return await new AbortRace(signal).against(task(signal));
+      return await new AbortRace(link.signal).against(task(link.signal));
     } finally {
+      link.release();
       clearTimeout(timer);
     }
   }

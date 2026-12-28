@@ -596,7 +596,6 @@ The package carries no provider's logo. `playground/session` has a Google button
 - Signing out in one tab, or a session that expires there, ends the session in every tab of the product. With a token
   that includes a tab where someone else had signed in: it has to sign in again.
 - Any script of the same origin can sign every tab out, through the `BroadcastChannel` the tabs share.
-- The browser must have `AbortSignal.any`: Chrome and Edge 116, Firefox 124, Safari 17.4.
 - Without `BroadcastChannel` or Web Locks, each tab goes on alone and finds out on its next request.
 - `signOutState: "unconfirmed"` means the screen is closed but the server has not confirmed: the session may still be
   open there, and reloading may show it again. Say so and offer to call `signOut()` again. If the cookie is now

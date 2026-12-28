@@ -1,4 +1,5 @@
 import { AbortRace } from "../core/abort-race.js";
+import { LinkedAbort } from "../core/linked-abort.js";
 import type { PersonActivity } from "./person-activity.js";
 import type { SessionClock, SessionTime } from "./session-clock.js";
 
@@ -239,10 +240,11 @@ export class ExpiryWatch {
   private async withinLimit<T>(call: (signal: AbortSignal) => Promise<T>): Promise<T> {
     const timeUp = new AbortController();
     const cancel = this.options.schedule(() => timeUp.abort(), CALL_LIMIT_MS);
-    const signal = AbortSignal.any([this.stopped.signal, timeUp.signal]);
+    const link = new LinkedAbort([this.stopped.signal, timeUp.signal]);
     try {
-      return await new AbortRace(signal).against(call(signal));
+      return await new AbortRace(link.signal).against(call(link.signal));
     } finally {
+      link.release();
       cancel();
     }
   }
