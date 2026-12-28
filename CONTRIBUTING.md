@@ -54,6 +54,12 @@ weekly and on every push to `master`.
 - **Dependabot** pull requests merge themselves on patch and minor updates once every check passes, except
   `openapi-fetch`, which is pinned and reviewed by hand as a security change.
 
+### Function complexity
+
+ESLint is the project's linter. Oxlint is installed only for the maintainers' end-of-turn gate, which measures the
+functions a change touches: complexity 10 and 50 lines at most. Older functions above a limit do not fail until they
+grow.
+
 ### Git hooks
 
 `npm ci` installs the hooks with [husky](https://typicode.github.io/husky/):
