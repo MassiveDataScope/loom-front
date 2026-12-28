@@ -191,11 +191,14 @@ test("offers no staying when the maximum length is what runs out", async ({ page
 test("asks the server little while the person works", async ({ page }) => {
   const section = await SessionSection.open(page);
   await section.signedIn();
+  // The first activity is told to the server at once, and pressing "Reset" is activity too: let it go by first.
+  await section.product.getByLabel("Note").press("a");
+  await expect(section.server).toContainText("/auth/session/extend");
   await section.server.getByRole("button", { name: "Reset the count" }).click();
   await expect(section.count).toHaveText("0");
   for (let step = 0; step < 20; step += 1) await section.product.getByLabel("Note").press("a");
   await page.waitForTimeout(1000);
-  expect(Number(await section.count.textContent())).toBeLessThanOrEqual(1);
+  await expect(section.count).toHaveText("0");
 });
 
 test("follows a sign-out made in a second tab", async ({ context }) => {
