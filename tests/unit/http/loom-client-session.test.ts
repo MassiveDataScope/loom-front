@@ -233,6 +233,20 @@ describe("LoomClient with a session", () => {
       expect((await client.api.GET("/tables")).response.url).toBe("https://api.test/tables");
     });
 
+    it("gives copies with the same address, down to a copy of a copy", async () => {
+      const answer = Response.json({ tables: [] });
+      Object.defineProperty(answer, "url", { value: "https://api.test/tables" });
+      const { client } = clientWith([answer]);
+      const { response } = await client.api.GET("/tables", { parseAs: "stream" });
+      const copy = response.clone().clone();
+      expect([copy.url, copy.redirected, copy.type]).toEqual([
+        "https://api.test/tables",
+        response.redirected,
+        response.type,
+      ]);
+      await expect(copy.json()).resolves.toEqual({ tables: [] });
+    });
+
     it("fails as its source does, and cancels it when the reader leaves", async () => {
       const broken = new Response(new ReadableStream({ pull: (body) => body.error(new TypeError("cut")) }));
       let left: unknown;

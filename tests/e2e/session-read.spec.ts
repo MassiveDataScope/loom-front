@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 /** Imported as the playground's server gives them: the page and the client share one copy of each module. */
 const SOURCE = `/@fs${join(import.meta.dirname, "../../src")}`;
-const WAYS = ["json", "text", "arrayBuffer", "blob", "reader"] as const;
+const WAYS = ["json", "text", "arrayBuffer", "blob", "reader", "copy"] as const;
 
 let stalling: Server;
 let origin: string;
@@ -41,7 +41,8 @@ for (const way of WAYS) {
           const chunks = response.body.getReader();
           while (!(await chunks.read()).done);
         };
-        const reading: Promise<unknown> = way === "reader" ? drain() : response[way]();
+        const reading: Promise<unknown> =
+          way === "reader" ? drain() : way === "copy" ? response.clone().text() : response[way]();
         const outcome = reading.then(
           () => "read",
           (error: { code?: string; name: string }) => error.code ?? error.name,

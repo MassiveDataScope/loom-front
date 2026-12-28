@@ -25,13 +25,20 @@ export class LinkedBody {
       link.release();
       return response;
     }
-    const { status, statusText, headers, url, redirected, type } = response;
+    const { status, statusText, headers } = response;
     const linked = new Response(new LinkedBody(response.body, link).stream(), { status, statusText, headers });
-    // The constructor has no way to give these.
-    for (const [name, value] of Object.entries({ url, redirected, type }))
-      Object.defineProperty(linked, name, { value });
-    for (const name of WHOLE_READS) LinkedBody.keepReason(linked, name, link.signal);
-    return linked;
+    return LinkedBody.dress(linked, response, link.signal);
+  }
+
+  /** Gives `response`, and every copy of it, what the constructor and `clone` leave out of the original. */
+  private static dress(response: Response, original: Response, signal: AbortSignal): Response {
+    const { url, redirected, type } = original;
+    const clone = () => LinkedBody.dress(Response.prototype.clone.call(response), original, signal);
+    for (const [name, value] of Object.entries({ url, redirected, type, clone })) {
+      Object.defineProperty(response, name, { value });
+    }
+    for (const name of WHOLE_READS) LinkedBody.keepReason(response, name, signal);
+    return response;
   }
 
   /** Makes a read that the link cut fail with the link's reason, whatever the engine fails it with. */
