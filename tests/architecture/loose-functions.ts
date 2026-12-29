@@ -804,6 +804,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   },
   {
     file: "src/charts/labels.ts",
+    name: "DEFAULT_CHART_LABELS.announceSpan",
+    motive: "pure",
+    why: "default wording of a span being extended with the keys, replaceable as every label",
+  },
+  {
+    file: "src/charts/labels.ts",
     name: "DEFAULT_CHART_LABELS.formatShare",
     motive: "pure",
     why: "the default format of a share, a label the consumer replaces",

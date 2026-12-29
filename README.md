@@ -547,6 +547,66 @@ export function Orders({ onImage }: { readonly onImage: (png: Blob) => void }) {
 
 This block is `tests/docs/readme-chart-image-example.tsx`, which its test runs.
 
+### A span of a chart
+
+`LineChart`, `AreaChart` and `RangeChart` take a `span`, a stretch of x given in the values of the axis (milliseconds for
+dates and instants), and draw it alone: points are reduced within it, so looking closer shows detail, lines are cut at
+its edges and y stays as for all the rows. It is controlled: `onSpanChange` is told of what a person asks for, and of
+`null` to show everything. Without it nothing changes the span, and the chart behaves as one without.
+
+- **Mouse or pen.** Drag across the drawing; a move under 4 px is still a click, and Escape drops the drag. A finger
+  does not drag: that gesture scrolls the page.
+- **Keyboard.** From the point being read, Shift with Left, Right, Home or End extends a span, Enter shows it and
+  Escape drops it.
+- **Leaving.** With a span, a "Show all" button (`labels.showAll`) asks for `null`.
+
+The keys walk the points of the span; the table still lists every row, and the image shows what is on screen. A span
+with no points is said under the chart. `from` not below `to`, or an end that is not finite, is a `RangeError`. A
+product that wants finer data from its server has the two values.
+
+<!-- readme-chart-span-example:start -->
+
+```tsx
+import { useState } from "react";
+import { LineChart, type ChartSpan } from "@massivedatascope/loom-front/charts";
+import { JsonTable } from "@massivedatascope/loom-front/data";
+
+const queue = new JsonTable({
+  columns: [
+    { name: "minute", type: "int64" },
+    { name: "waiting", type: "float64" },
+  ],
+});
+queue.open();
+queue.append(Array.from({ length: 60 }, (_, minute) => ({ minute, waiting: minute % 7 })));
+queue.close("complete");
+
+export function Queue() {
+  const [span, setSpan] = useState<ChartSpan | null>(null);
+  return (
+    <>
+      <LineChart
+        source={queue}
+        label="Jobs waiting by minute"
+        x="minute"
+        series={[{ column: "waiting", label: "Waiting" }]}
+        span={span}
+        onSpanChange={setSpan}
+      />
+      {span && (
+        <p>
+          Minutes {Math.ceil(span.from)} to {Math.floor(span.to)}
+        </p>
+      )}
+    </>
+  );
+}
+```
+
+<!-- readme-chart-span-example:end -->
+
+This block is `tests/docs/readme-chart-span-example.tsx`, which its test runs.
+
 ## Live data
 
 `EventChannel` (`live`) keeps a Server-Sent Events stream connected, and `LiveTable` (`data`) is a `TabularSource`

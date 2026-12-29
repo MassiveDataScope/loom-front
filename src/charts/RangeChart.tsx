@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from "react";
 import type { TabularSource } from "../data/index.js";
 import type { ChartProps } from "./chart-props.js";
-import { ChartView } from "./ChartView.js";
+import { useSpanWindow, type SpanProps } from "./chart-span.js";
+import { SpanChartView } from "./SpanChartView.js";
 import { DEFAULT_CHART_LABELS, type ChartLabels } from "./labels.js";
 import { RangeBand } from "./range-band.js";
 import { RangeDrawing } from "./range-drawing.js";
@@ -12,21 +13,22 @@ import { useByValue } from "./use-by-value.js";
 import { useChartSource, useSeriesStyles, useSourceRead, type ChartSource } from "./use-chart-source.js";
 import { useProblemReport } from "./use-problem-report.js";
 
-export type RangeChartProps = ChartProps<RowSelection> & {
-  /** The column along x: numbers, or dates and timestamps drawn as UTC time. */
-  readonly x: string;
-  /** The column of the typical value, drawn as a line; a null breaks the line and leaves the band. */
-  readonly typical: string;
-  /**
-   * The columns of the range, drawn as a band. A row where either is null, or where the minimum is above the maximum,
-   * has no band; its typical value is still drawn.
-   */
-  readonly min: string;
-  readonly max: string;
-  readonly references?: readonly ReferenceLine[];
-  /** Told of the first row whose minimum is above its maximum; the chart also says on screen how many there are. */
-  readonly onProblem?: (problem: ChartProblem) => void;
-};
+export type RangeChartProps = ChartProps<RowSelection> &
+  SpanProps & {
+    /** The column along x: numbers, or dates and timestamps drawn as UTC time. */
+    readonly x: string;
+    /** The column of the typical value, drawn as a line; a null breaks the line and leaves the band. */
+    readonly typical: string;
+    /**
+     * The columns of the range, drawn as a band. A row where either is null, or where the minimum is above the maximum,
+     * has no band; its typical value is still drawn.
+     */
+    readonly min: string;
+    readonly max: string;
+    readonly references?: readonly ReferenceLine[];
+    /** Told of the first row whose minimum is above its maximum; the chart also says on screen how many there are. */
+    readonly onProblem?: (problem: ChartProblem) => void;
+  };
 
 const NO_REFERENCES: readonly ReferenceLine[] = [];
 
@@ -94,14 +96,16 @@ export function RangeChart({
     labels,
     onProblem,
   });
+  const span = useSpanWindow(props.span);
+  const shown = useMemo(() => (span ? data?.within(span) : data), [data, span]);
   const content = useMemo(
-    () => data && band && RangeDrawing.of(data, band, style, { references, formatNumber, formatTime }),
-    [data, band, references, style, formatNumber, formatTime],
+    () => data && band && RangeDrawing.of(data, band, style, { references, formatNumber, formatTime, span }),
+    [data, band, references, style, formatNumber, formatTime, span],
   );
-  const model = data && band && new RangeModel(data, style, firstRow, band, labels);
+  const model = shown && new RangeModel(shown, style, firstRow, new RangeBand(shown), labels);
 
   return (
-    <ChartView
+    <SpanChartView
       {...props}
       labels={labels}
       rows={rows}

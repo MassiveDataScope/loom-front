@@ -1,4 +1,5 @@
 import type { TabularSource } from "../data/index.js";
+import type { SpanWindow } from "./chart-span.js";
 import type { SeriesPoint } from "./point-reduction.js";
 
 const TIME_TYPE = /^(timestamp|date)/i;
@@ -24,6 +25,8 @@ export class SeriesData {
     private readonly xs: readonly number[],
     /** The numbers of each series by position, copied so that they outlast the rows of the source. */
     private readonly values: readonly (readonly (number | null)[])[],
+    /** Rows a span left out of these positions. */
+    private readonly hidden?: ReadonlySet<number>,
   ) {}
 
   /**
@@ -94,6 +97,28 @@ export class SeriesData {
       xs,
       seriesIndexes.map((column) => rows.map((row) => source.numberAt(row, column))),
     );
+  }
+
+  /** The same data with only the positions whose x a span holds. */
+  within(span: SpanWindow): SeriesData {
+    const held = this.xs.flatMap((x, position) => (span.holds(x) ? [position] : []));
+    const only = <Value>(values: readonly Value[]) => held.map((position) => values[position]!);
+    return new SeriesData(
+      this.source,
+      this.xName,
+      this.xIndex,
+      this.isTime,
+      this.seriesIndexes,
+      only(this.rows),
+      only(this.xs),
+      this.values.map(only),
+      new Set(this.rows.filter((_, position) => !span.holds(this.xs[position]!))),
+    );
+  }
+
+  /** Whether the source holds the row but a span leaves it out of the positions. */
+  hides(row: number): boolean {
+    return this.hidden?.has(row) === true;
   }
 
   get count(): number {

@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import type { ChartPlace } from "./chart-keys.js";
 import type { PlotScales } from "./engine/canvas-plot.js";
 import type { ChartSelection } from "./series.js";
@@ -7,6 +8,19 @@ export interface ChartPointer {
   /** In pixels from the plot's top left corner. */
   readonly x: number;
   readonly y: number;
+  /** Which pointer it is; absent for a click. */
+  readonly id?: number | undefined;
+  /** The buttons held, as a pointer event tells them: 1 is the main one alone. */
+  readonly buttons?: number;
+}
+
+/** Where on the plot a pointer event happened. */
+export class PlotPointer {
+  static of(event: MouseEvent<HTMLElement> & { readonly pointerId?: number }): ChartPointer {
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = { x: event.clientX - box.left, y: event.clientY - box.top };
+    return { ...at, id: event.pointerId, buttons: event.buttons };
+  }
 }
 
 /** Where an element is, in the values of the two axes. A null `y` has nowhere to be marked. */
@@ -66,8 +80,11 @@ export interface ChartModel<Selection extends ChartSelection = ChartSelection> {
   across(place: ChartPlace, series: number): number;
   /** What keeps naming the element of a place while the source moves on. */
   idOf(place: ChartPlace): number;
-  /** Where the element named `id` is now; the first position when it has left. */
-  positionOf(id: number, series: number): number;
+  /**
+   * Where the element named `id` is now; the first position when it has left the source, and nowhere when the source
+   * holds it but the chart is not showing it.
+   */
+  positionOf(id: number, series: number): number | undefined;
   /** The series of the element named `id`, where the series themselves move as the source does. */
   seriesOf?(id: number): number;
   read(place: ChartPlace): ChartReading;

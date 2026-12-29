@@ -7,6 +7,14 @@ export interface ChartLabels {
   readonly roleDescription: string;
   readonly keyboardHint: string;
   readonly idle: string;
+  /** Added to the hint of a chart whose span can be chosen. */
+  readonly spanHint: string;
+  /** The button that leaves a span. */
+  readonly showAll: string;
+  /** Said under a chart whose span holds no point. */
+  readonly emptySpan: string;
+  /** What is read out while a span is extended with the keys, its ends as their own texts. */
+  announceSpan(from: string, to: string): string;
   readonly running: string;
   readonly empty: string;
   readonly incomplete: string;
@@ -155,5 +163,9 @@ export const DEFAULT_CHART_LABELS: ChartLabels = {
   endBeforeStartRows: (rows) => `Rows that end before they start, not drawn: ${NUMBERS.format(rows)}`,
   timelineLeftOut: (rows) => `Rows left out, with no lane or no start: ${NUMBERS.format(rows)}`,
   announce: (xName, x, series, value) => `${xName} ${x}. ${series}: ${value}`,
+  spanHint: "Shift with Left, Right, Home or End marks a span, Enter shows it, Escape drops it.",
+  showAll: "Show all",
+  emptySpan: "No points in this span",
+  announceSpan: (from, to) => `From ${from} to ${to}`,
   formatNumber: (value) => NUMBERS.format(value),
 };

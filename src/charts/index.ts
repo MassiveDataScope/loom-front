@@ -8,6 +8,7 @@ export { RangeChart, type RangeChartProps } from "./RangeChart.js";
 export { ScatterChart, type ScatterChartProps } from "./ScatterChart.js";
 export { StateTimeline, type StateTimelineProps } from "./StateTimeline.js";
 export type { ChartHandle, ChartProps } from "./chart-props.js";
+export type { ChartSpan, SpanProps } from "./chart-span.js";
 export { DEFAULT_CHART_LABELS, type ChartLabels } from "./labels.js";
 export type {
   ChartColor,

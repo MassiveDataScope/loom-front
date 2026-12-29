@@ -1,3 +1,4 @@
+import type { SpanWindow } from "./chart-span.js";
 import type { PlotContent } from "./engine/canvas-plot.js";
 import { PointReduction } from "./point-reduction.js";
 import type { ReferenceLine } from "./series.js";
@@ -12,6 +13,8 @@ export interface LineDrawingOptions {
   formatNumber(value: number): string;
   /** Absent for the format the span of x asks for. */
   readonly formatTime: ((value: Date) => string) | undefined;
+  /** The stretch of x to draw; absent for all of it. */
+  readonly span?: SpanWindow | undefined;
 }
 
 /** Series over a continuous x as the engine draws them: one line each. */
@@ -19,10 +22,10 @@ export class LineDrawing {
   static of(
     data: SeriesData,
     styles: readonly SeriesStyle[],
-    { isFilled, references, formatNumber, formatTime }: LineDrawingOptions,
+    { isFilled, references, formatNumber, formatTime, span }: LineDrawingOptions,
   ): PlotContent {
     const rules = references.map(({ value }) => value);
-    const xSpan = data.xSpan;
+    const xSpan = span?.domain ?? data.xSpan;
     return {
       isTime: data.isTime,
       x: xSpan,
@@ -36,7 +39,7 @@ export class LineDrawing {
           paint,
           dash,
           isFilled,
-          points: reduction.reduce(data.pointsOf(index)),
+          points: reduction.reduce(span?.cut(data.pointsOf(index), ["y"]) ?? data.pointsOf(index)),
         }));
       },
     };
