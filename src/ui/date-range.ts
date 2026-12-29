@@ -29,6 +29,7 @@ export class DateRange {
   }
 
   private static sorted(...days: readonly (string | undefined)[]): string[] {
-    return days.filter((day): day is string => Boolean(day)).sort();
+    const given = days.filter((day): day is string => Boolean(day));
+    return given.sort((one, other) => Number(one > other) - Number(one < other));
   }
 }
