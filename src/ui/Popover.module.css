@@ -1,0 +1,9 @@
+.panel {
+  min-inline-size: min(14rem, calc(100vw - 2 * var(--nt-space-2)));
+  padding: var(--nt-space-3);
+}
+
+.title {
+  margin: 0 0 var(--nt-space-2);
+  font-weight: var(--nt-font-weight-strong);
+}

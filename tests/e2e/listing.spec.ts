@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
+import { AxeFindings } from "../support/axe-findings";
 import { StrictSite } from "../support/strict-site";
 
 /** Built for production and served with a strict content security policy: what a violation would break, shows. */
@@ -36,18 +36,13 @@ async function open(page: Page): Promise<void> {
   await expect(page.getByRole("grid", { name: "History" })).toBeVisible();
 }
 
-async function violationsOn(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  return results.violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target).join(" | ")}`);
-}
-
 for (const colorScheme of ["light", "dark"] as const) {
   test(`passes axe in ${colorScheme}, with a row selected and focused`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await open(page);
     await dataRows(lamps(page)).first().click();
     await page.keyboard.press("ArrowDown");
-    expect(await violationsOn(page)).toEqual([]);
+    expect(await AxeFindings.on(page)).toEqual([]);
   });
 }
 
@@ -60,7 +55,7 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("columnheader", { name: "In stock" })).toBeHidden();
     await expect(page.getByRole("columnheader", { name: "Lamp" }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    expect(await violationsOn(page)).toEqual([]);
+    expect(await AxeFindings.on(page)).toEqual([]);
   });
 });
 
