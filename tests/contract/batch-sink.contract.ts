@@ -59,6 +59,10 @@ export function describeBatchSinkContract(name: string, makeSink: BatchSinkFacto
       expect(() => makeSink(AMPLE_BUDGET).reset()).not.toThrow();
     });
 
+    it("never throws on a close, even before any open", () => {
+      expect(() => makeSink(AMPLE_BUDGET).close("incomplete")).not.toThrow();
+    });
+
     it("accepts batches again after a reset and a new open", () => {
       const sink = makeSink(AMPLE_BUDGET);
       sink.open(table.schema);

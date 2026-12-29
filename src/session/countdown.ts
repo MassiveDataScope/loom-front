@@ -68,13 +68,17 @@ export class Countdown {
     return true;
   }
 
-  /** Until the warning falls due, or the next second of a warning; `null` when nothing is to come by itself. */
+  /**
+   * Until the warning falls due, or the next second of a warning; `null` until the server has said. Zero, and never
+   * `null`, for a moment already here: it may have come since whoever asks last looked.
+   */
   get untilNextMs(): number | null {
     const { left } = this;
-    if (left === Infinity || left === 0) return null;
+    if (left === Infinity) return null;
+    if (left === 0) return 0;
     // To the next whole second, so that the number shown steps evenly.
     if (this.isWarning) return left % 1000 || 1000;
     if (this.isDismissed) return left;
-    return left > this.warnMs ? left - this.warnMs : null;
+    return Math.max(0, left - this.warnMs);
   }
 }

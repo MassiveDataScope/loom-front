@@ -1,13 +1,11 @@
 import { useCallback, useMemo } from "react";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
-import type { PlotContent } from "./engine/canvas-plot.js";
 import { DEFAULT_CHART_LABELS } from "./labels.js";
+import { LineDrawing } from "./line-drawing.js";
 import { LineModel } from "./line-model.js";
-import { PointReduction } from "./point-reduction.js";
 import type { ChartSeries, ReferenceLine, RowSelection } from "./series.js";
 import { SeriesData } from "./series-data.js";
-import { TimeAxisFormat } from "./time-axis-format.js";
 import { useByValue } from "./use-by-value.js";
 import { useChartSource, useSeriesStyles, useSourceRead } from "./use-chart-source.js";
 
@@ -46,28 +44,10 @@ export function XyChart({
   );
   const model = useMemo(() => data && new LineModel(data, styles, firstRow), [data, styles, firstRow]);
 
-  const content = useMemo((): PlotContent | undefined => {
-    if (!data) return undefined;
-    const rules = references.map(({ value }) => value);
-    const xSpan = data.xSpan;
-    return {
-      isTime: data.isTime,
-      x: xSpan,
-      y: data.valueSpan(isFilled ? [0, ...rules] : rules),
-      rules,
-      formatNumber,
-      formatTime: TimeAxisFormat.of(xSpan, formatTime),
-      lines: (width) => {
-        const reduction = PointReduction.across(xSpan, width);
-        return styles.map(({ paint, dash }, index) => ({
-          paint,
-          dash,
-          isFilled,
-          points: reduction.reduce(data.pointsOf(index)),
-        }));
-      },
-    };
-  }, [data, references, styles, isFilled, formatNumber, formatTime]);
+  const content = useMemo(
+    () => data && LineDrawing.of(data, styles, { isFilled, references, formatNumber, formatTime }),
+    [data, references, styles, isFilled, formatNumber, formatTime],
+  );
 
   return (
     <ChartView

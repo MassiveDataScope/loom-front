@@ -184,8 +184,7 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
       void this.release(started);
       return this.finishStopped(run);
     }
-    this.sink.open(started.schema);
-    run.phase = "streaming";
+    if (!this.open(run, started)) return undefined;
     this.setState({ kind: "streaming", generation: run.generation, queryId: started.queryId });
 
     try {
@@ -208,6 +207,23 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
     return true;
   }
 
+  /** Opens the sink for the run; `true` when the run may go on. The sink's subscribers may stop it meanwhile. */
+  private open(run: Run, started: IdentifiedQuery): true | undefined {
+    run.phase = "streaming";
+    try {
+      this.sink.open(started.schema);
+      if (!this.isStopped(run)) return true;
+    } catch (error) {
+      if (!this.isStopped(run)) {
+        void this.release(started);
+        this.cancelRemotely(started.queryId);
+        return this.fail(run, ApiError.from(error, "stream_error"));
+      }
+    }
+    void this.release(started);
+    return this.finishStopped(run);
+  }
+
   /** A clean end of stream is not success until the server confirms it. */
   private async confirm(run: Run, queryId: string): Promise<void> {
     let status: TStatus;
@@ -221,8 +237,7 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
     const state = status.state;
     if (state !== "completed") return this.fail(run, this.unfinishedError(state, status.error));
 
-    this.settle(run, "complete");
-    this.setState({ kind: "completed", generation: run.generation, queryId, status });
+    this.finish(run, "complete", { kind: "completed", generation: run.generation, queryId, status });
   }
 
   /** A status that is not `completed`: the server's own error when it gave one, otherwise the state as a code. */
@@ -240,7 +255,7 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
 
   private setState(next: QueryExecution<TStatus>): void {
     this.state = next;
-    this.listeners.notify();
+    this.listeners.tell();
   }
 
   private isCurrent(run: Run): boolean {
@@ -272,20 +287,34 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
 
   /** Marks the run settled, closing the sink when this run had opened it. */
   private settle(run: Run, reason: SinkCloseReason): void {
-    if (run.phase === "streaming") this.sink.close(reason);
+    const isOpen = run.phase === "streaming";
+    // Before the close, whose subscribers may start another run and so settle this one again.
     run.phase = "settled";
+    if (isOpen) this.sink.close(reason);
+  }
+
+  /** Settles the run and says how it ended, unless a subscriber of the sink replaced it on being told. */
+  private finish(run: Run, reason: SinkCloseReason, end: QueryExecution<TStatus>): undefined {
+    this.settle(run, reason);
+    if (this.isCurrent(run)) this.setState(end);
+    return undefined;
   }
 
   private fail(run: Run, error: ApiError): undefined {
     run.abort.abort();
-    this.settle(run, "incomplete");
-    this.setState({ kind: "failed", generation: run.generation, queryId: run.queryId, error });
-    return undefined;
+    return this.finish(run, "incomplete", {
+      kind: "failed",
+      generation: run.generation,
+      queryId: run.queryId,
+      error,
+    });
   }
 
   private finishCancelled(run: Run): undefined {
-    this.settle(run, "incomplete");
-    this.setState({ kind: "cancelled", generation: run.generation, queryId: run.queryId });
-    return undefined;
+    return this.finish(run, "incomplete", {
+      kind: "cancelled",
+      generation: run.generation,
+      queryId: run.queryId,
+    });
   }
 }

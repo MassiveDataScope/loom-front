@@ -1,14 +1,12 @@
 import { useCallback, useState, type ReactNode } from "react";
 import type { TabularSource } from "../data/index.js";
-import type { ChartModel, ChartPointer, ChartSpot } from "./chart-model.js";
+import type { ChartModel, ChartPointer } from "./chart-model.js";
 import type { ChartProps } from "./chart-props.js";
-import { ChartDetail } from "./ChartDetail.js";
-import { DetailAnchor } from "./detail-anchor.js";
 import { ChartFrame } from "./ChartFrame.js";
+import { ChartMarks } from "./ChartMarks.js";
 import type { PlotContent, PlotScales } from "./engine/canvas-plot.js";
 import type { ChartLabels } from "./labels.js";
 import { PlotView } from "./PlotView.js";
-import { SpotMarker } from "./SpotMarker.js";
 import type { ChartSelection, ReferenceLine } from "./series.js";
 import type { SeriesStyle } from "./series-palette.js";
 import type { ChartSource } from "./use-chart-source.js";
@@ -36,6 +34,41 @@ export interface ChartViewProps<Selection extends ChartSelection> extends Omit<C
   readonly scaleKey?: ReactNode;
 }
 
+/**
+ * What the plot holds from one render to another, whether it has a drawing and where that puts its values, and what a
+ * pointer over it does with the element it is on.
+ *
+ * @param drawing - What `PlotView` is given.
+ */
+function usePlot<Selection extends ChartSelection>(
+  drawing: PlotContent | null | undefined,
+  model: ChartModel<Selection> | undefined,
+  focus: ReturnType<typeof useChartFocus<Selection>>,
+) {
+  const [hasDrawing, setHasDrawing] = useState(false);
+  if (drawing !== undefined && hasDrawing !== (drawing !== null)) setHasDrawing(drawing !== null);
+
+  const [scales, setScales] = useState<PlotScales>();
+  const onScales = useCallback((next: PlotScales | undefined) => setScales(next), []);
+  const pick = (pointer: ChartPointer) => (model && scales ? model.pick(pointer, scales) : undefined);
+  const pointerHandlers = {
+    onHover: (pointer: ChartPointer) => {
+      const at = pick(pointer);
+      if (at) focus.show(at, true);
+      else focus.leave();
+    },
+    onPick: (pointer: ChartPointer) => {
+      const at = pick(pointer);
+      if (!at) return;
+      focus.show(at, true);
+      focus.select(at);
+    },
+    onPointerLeave: focus.leave,
+    onBlur: focus.close,
+  };
+  return { hasDrawing, scales, onScales, pointerHandlers };
+}
+
 /** A chart of any kind: its drawing, the element being read with its detail and marks, and what surrounds them. */
 export function ChartView<Selection extends ChartSelection>({
   source,
@@ -60,20 +93,8 @@ export function ChartView<Selection extends ChartSelection>({
   const isLoading = status ? status.kind === "running" : snapshot.completeness === "open";
   // With nothing to draw: kept while the next rows are on their way, cleared once there will be none.
   const drawing = content ?? (isLoading && refusal === undefined ? undefined : null);
-  const [hasDrawing, setHasDrawing] = useState(false);
-  if (drawing !== undefined && hasDrawing !== (drawing !== null)) setHasDrawing(drawing !== null);
-
-  const [scales, setScales] = useState<PlotScales>();
-  const onScales = useCallback((next: PlotScales | undefined) => setScales(next), []);
   const focus = useChartFocus({ model, columns, firstRow, labels, onSelect, selection });
-  const { place, selected } = focus;
-
-  const pick = (pointer: ChartPointer) => (model && scales ? model.pick(pointer, scales) : undefined);
-
-  const marker = (kind: string, spot: ChartSpot) =>
-    scales ? <SpotMarker key={`${kind}-${spot.series}`} kind={kind} spot={spot} scales={scales} /> : null;
-
-  const anchor = place && model && scales ? DetailAnchor.of(model.spot(place), scales) : DetailAnchor.UNMEASURED;
+  const { hasDrawing, scales, onScales, pointerHandlers } = usePlot(drawing, model, focus);
 
   return (
     <ChartFrame
@@ -94,28 +115,10 @@ export function ChartView<Selection extends ChartSelection>({
       summary={summary}
       scaleKey={scaleKey}
       onKeyDown={focus.onKeyDown}
-      onHover={(pointer) => {
-        const at = pick(pointer);
-        if (at) focus.show(at, true);
-        else focus.leave();
-      }}
-      onPick={(pointer) => {
-        const at = pick(pointer);
-        if (!at) return;
-        focus.show(at, true);
-        focus.select(at);
-      }}
-      onPointerLeave={focus.leave}
-      onBlur={focus.close}
+      {...pointerHandlers}
     >
       <PlotView label={label} content={drawing} onScales={onScales} />
-      {selected && model ? marker("selected", model.spot(selected)) : null}
-      {place && model
-        ? model.spots(place).map((spot) => marker(spot.series === place.series ? "active" : "focus", spot))
-        : null}
-      {place && model ? (
-        <ChartDetail anchor={anchor} content={model.detail(place)} references={references} labels={labels} />
-      ) : null}
+      <ChartMarks model={model} reading={focus} scales={scales} references={references} labels={labels} />
     </ChartFrame>
   );
 }

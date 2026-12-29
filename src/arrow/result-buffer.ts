@@ -29,9 +29,10 @@ export interface BufferSnapshot {
 
 /** Receives decoded batches for one result at a time. */
 export interface BatchSink {
-  /** Starts a new result, releasing whatever the previous one retained. */
+  /** Starts a new result, releasing whatever the previous one retained. When it throws, the run fails. */
   open(schema: Schema): void;
   push(batch: RecordBatch): PushResult;
+  /** Ends the current result, whose rows stay. It never throws, whether or not a result is open. */
   close(reason: SinkCloseReason): void;
   /**
    * Discards the current result, so rows of a previous query never sit under a new one. It may come before any
@@ -192,7 +193,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
 
   private publish(completeness: Completeness): void {
     this.snapshot = { revision: this.snapshot.revision + 1, rowCount: this.rowCount, completeness };
-    this.listeners.notify();
+    this.listeners.tell();
   }
 
   private batchIndexOf(row: number): number {

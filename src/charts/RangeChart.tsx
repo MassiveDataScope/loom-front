@@ -1,16 +1,15 @@
 import { useCallback, useMemo } from "react";
+import type { TabularSource } from "../data/index.js";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
-import type { PlotContent } from "./engine/canvas-plot.js";
-import { DEFAULT_CHART_LABELS } from "./labels.js";
-import { PointReduction } from "./point-reduction.js";
-import { RangeBand, RANGE_SERIES } from "./range-band.js";
+import { DEFAULT_CHART_LABELS, type ChartLabels } from "./labels.js";
+import { RangeBand } from "./range-band.js";
+import { RangeDrawing } from "./range-drawing.js";
 import { RangeModel } from "./range-model.js";
 import type { ChartProblem, ReferenceLine, RowSelection } from "./series.js";
 import { SeriesData } from "./series-data.js";
-import { TimeAxisFormat } from "./time-axis-format.js";
 import { useByValue } from "./use-by-value.js";
-import { useChartSource, useSeriesStyles, useSourceRead } from "./use-chart-source.js";
+import { useChartSource, useSeriesStyles, useSourceRead, type ChartSource } from "./use-chart-source.js";
 import { useProblemReport } from "./use-problem-report.js";
 
 export type RangeChartProps = ChartProps<RowSelection> & {
@@ -31,6 +30,43 @@ export type RangeChartProps = ChartProps<RowSelection> & {
 
 const NO_REFERENCES: readonly ReferenceLine[] = [];
 
+interface RangeRowsOptions {
+  readonly source: TabularSource;
+  readonly x: string;
+  readonly typical: string;
+  readonly min: string;
+  readonly max: string;
+  readonly labels: ChartLabels;
+  readonly onProblem: ((problem: ChartProblem) => void) | undefined;
+}
+
+/** The rows of a range chart and their band, telling the product of the first inverted one. */
+function useRangeRows(rows: ChartSource, { source, x, typical, min, max, labels, onProblem }: RangeRowsOptions) {
+  const data = useSourceRead(
+    rows,
+    useCallback(() => {
+      const read = SeriesData.read(source, x, [typical, min, max]);
+      return read?.hasValues ? read : undefined;
+    }, [source, x, typical, min, max]),
+  );
+  const band = useMemo(() => data && new RangeBand(data), [data]);
+  const inverted = useMemo(() => band?.inverted() ?? [], [band]);
+  const [firstInverted] = inverted;
+  useProblemReport(
+    data && firstInverted !== undefined
+      ? {
+          kind: "range_inverted",
+          row: data.rowAt(firstInverted),
+          column: min,
+          write: (row, column) => labels.rangeInverted(row, column),
+        }
+      : undefined,
+    rows.firstRow,
+    onProblem,
+  );
+  return { data, band, inverted };
+}
+
 /** A typical value over a continuous x, inside the range the rows give for it. */
 export function RangeChart({
   labels: labelOverrides,
@@ -49,68 +85,19 @@ export function RangeChart({
   const { firstRow } = rows;
   const [lineStyle] = useSeriesStyles([{ column: typical, label: labels.typical }]);
   const style = useByValue(lineStyle!);
-  const data = useSourceRead(
-    rows,
-    useCallback(() => {
-      const read = SeriesData.read(props.source, x, [typical, min, max]);
-      return read?.hasValues ? read : undefined;
-    }, [props.source, x, typical, min, max]),
-  );
-  const band = useMemo(() => data && new RangeBand(data), [data]);
-  const inverted = useMemo(() => band?.inverted() ?? [], [band]);
-  const [firstInverted] = inverted;
-  useProblemReport(
-    data && firstInverted !== undefined
-      ? {
-          kind: "range_inverted",
-          row: data.rowAt(firstInverted),
-          column: min,
-          write: (row, column) => labels.rangeInverted(row, column),
-        }
-      : undefined,
-    firstRow,
+  const { data, band, inverted } = useRangeRows(rows, {
+    source: props.source,
+    x,
+    typical,
+    min,
+    max,
+    labels,
     onProblem,
+  });
+  const content = useMemo(
+    () => data && band && RangeDrawing.of(data, band, style, { references, formatNumber, formatTime }),
+    [data, band, references, style, formatNumber, formatTime],
   );
-
-  const content = useMemo((): PlotContent | undefined => {
-    if (!data || !band) return undefined;
-    const rules = references.map(({ value }) => value);
-    const xSpan = data.xSpan;
-    const ends = Array.from({ length: data.count }, (_, position) => {
-      const at = { row: data.rowAt(position), x: data.xAt(position) };
-      const range = band.at(position);
-      return { ...at, low: range?.low ?? null, high: range?.high ?? null };
-    });
-    return {
-      isTime: data.isTime,
-      x: xSpan,
-      y: data.valueSpan(rules, [
-        data.valuesOf(RANGE_SERIES.typical),
-        ends.map(({ low }) => low),
-        ends.map(({ high }) => high),
-      ]),
-      rules,
-      formatNumber,
-      formatTime: TimeAxisFormat.of(xSpan, formatTime),
-      lines: (width) => [
-        {
-          paint: style.paint,
-          dash: style.dash,
-          points: PointReduction.across(xSpan, width).reduce(data.pointsOf(RANGE_SERIES.typical)),
-        },
-      ],
-      // The rows either edge needs: those the reduction keeps of the minima and those it keeps of the maxima.
-      bands: (width) => {
-        const reduction = PointReduction.across(xSpan, width);
-        const kept = new Set(
-          [ends.map((end) => ({ ...end, y: end.low })), ends.map((end) => ({ ...end, y: end.high }))].flatMap((edge) =>
-            reduction.reduce(edge).map(({ row }) => row),
-          ),
-        );
-        return [{ paint: style.paint, points: ends.filter(({ row }) => kept.has(row)) }];
-      },
-    };
-  }, [data, band, references, style, formatNumber, formatTime]);
   const model = data && band && new RangeModel(data, style, firstRow, band, labels);
 
   return (
