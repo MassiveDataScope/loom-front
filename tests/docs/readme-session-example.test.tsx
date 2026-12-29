@@ -3,9 +3,8 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryEventStream } from "../../src/testing";
+import { Documentation } from "../support/documentation";
 import { App } from "./readme-session-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 afterEach(() => {
   cleanup();
@@ -56,14 +55,11 @@ class SignInForm {
   }
 }
 
-describe("the README session example", () => {
+describe("the documented session example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-session-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-session-example:end -->/.exec(
-        readme,
-      )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-session-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-session-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-session-example.tsx"), "utf8"),
+    );
   });
 
   it("refuses without a hint, signs in, signs out and asks again until the server confirms", async () => {

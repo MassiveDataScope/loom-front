@@ -2,21 +2,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { Documentation } from "../support/documentation";
 import { Stock } from "./readme-table-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 afterEach(cleanup);
 
-describe("the README table example", () => {
+describe("the documented table example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-table-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-table-example:end -->/.exec(
-        readme,
-      )?.[1];
-
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-table-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-table-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-table-example.tsx"), "utf8"),
+    );
   });
 
   it("sorts when asked, selects a row and turns the page", () => {

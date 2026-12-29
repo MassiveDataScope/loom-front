@@ -1,0 +1,251 @@
+# Charts
+
+Use this to draw rows as charts. Import `LineChart`, `AreaChart`, `BarChart`, `RangeChart`, `Histogram`, `ScatterChart`, `Heatmap`, `StateTimeline` and `Figure` from `@massivedatascope/loom-front/charts`.
+
+See it in the playground: run `npm run playground` and open `#charts`.
+
+- [A chart as an image](#a-chart-as-an-image)
+- [A span of a chart](#a-span-of-a-chart)
+
+The charts read the same `TabularSource` as the grid: a `JsonTable`, a `LiveTable` or a `ResultBuffer`. The columns to
+draw are named; the rows are never copied into another shape by the product.
+
+<!-- readme-charts-example:start -->
+
+```tsx
+import { useState } from "react";
+import { LineChart, type RowSelection } from "@massivedatascope/loom-front/charts";
+import { JsonTable } from "@massivedatascope/loom-front/data";
+
+const latency = new JsonTable({
+  columns: [
+    { name: "hour", type: "timestamp" },
+    { name: "api", type: "float64" },
+    { name: "worker", type: "float64" },
+  ],
+});
+latency.open();
+latency.append([
+  { hour: "2026-07-01T10:00:00Z", api: 120.5, worker: 80 },
+  { hour: "2026-07-01T11:00:00Z", api: 157.9, worker: null },
+  { hour: "2026-07-01T12:00:00Z", api: 141, worker: 86.2 },
+]);
+latency.close("complete");
+
+export function Latency() {
+  const [picked, setPicked] = useState<RowSelection>();
+  return (
+    <>
+      <LineChart
+        source={latency}
+        label="Response time by hour"
+        x="hour"
+        series={[
+          { column: "api", label: "API" },
+          { column: "worker", label: "Worker" },
+        ]}
+        references={[{ label: "Target", value: 150 }]}
+        onSelect={setPicked}
+        {...(picked && { selection: picked })}
+      />
+      {picked && <p>Picked: {latency.cell(picked.row, 0).fullText()}</p>}
+    </>
+  );
+}
+```
+
+<!-- readme-charts-example:end -->
+
+This block is `tests/docs/readme-charts-example.tsx`, which its test runs.
+
+| Component                | Draws                                            | Columns                                                     |
+| ------------------------ | ------------------------------------------------ | ----------------------------------------------------------- |
+| `LineChart`, `AreaChart` | Values over numbers, dates or instants           | `x`, `series`                                               |
+| `BarChart`               | A group of bars per row, from zero               | `category`, `series`                                        |
+| `RangeChart`             | A typical value between its extremes             | `x`, `typical`, `min`, `max`                                |
+| `Heatmap`                | How much there is in each cell of two categories | `x`, `y`, `value`                                           |
+| `StateTimeline`          | What state each thing was in over time           | `lane`, `start`, `end`, `state`, and the `states` there are |
+| `Histogram`              | How the values of one column spread              | `value`, and `binCount` to fix the intervals                |
+| `ScatterChart`           | A point per row, by two measures                 | `x`, `y`, and `group` to tell them apart                    |
+
+- **What a person can do.** Point, touch or use the arrow keys to read exact values, Enter to select, and "Show table"
+  to see the same rows as a grid. Series also differ by dash, texture or shape, never by colour alone.
+- **Selection.** `onSelect` gives the row of the source as it is numbered then, or the interval in a histogram. Pass it
+  back as `selection` to mark it. Copy what you need from the row at once if the source is live: old rows leave it.
+- **Nulls.** A null breaks a line and leaves out a bar or a point. A histogram says how many rows it could not count.
+- **Many rows.** A line or a scatter chart draws the points its pixels can show, extremes and gaps included. Bars are
+  not reduced: aggregate before drawing thousands of them.
+- **Bars.** Every row is a bar group, in the order of the rows. A repeated category appears twice. `layout` is
+  `"grouped"`, `"stacked"` or `"percent"`, and `orientation="horizontal"` leaves room for long names.
+- **Rows that cannot be drawn.** A negative value in a stack, a minimum above its maximum, two rows for one cell or an
+  end before its start is said on screen, and `onProblem` gets its row and column, never the value.
+- **Texts and formats.** `labels` replaces any text, `formatNumber` and `formatTime` included. Time axes are in UTC.
+- **Content Security Policy.** Charts work under a strict one, with Trusted Types and no inline script.
+
+`Figure` shows one value with its name, its change and a small line of how it got there. The value and the change come
+already formatted, and `tone` says whether the change is good or bad news: without it, it is not judged.
+
+A `StateTimeline` ships no states: the product describes its own. It keeps no clock either, so a span with no end is
+drawn up to the `now` it is given.
+
+<!-- readme-timeline-example:start -->
+
+```tsx
+import { StateTimeline, type ChartState } from "@massivedatascope/loom-front/charts";
+import { JsonTable } from "@massivedatascope/loom-front/data";
+
+const jobs = new JsonTable({
+  columns: [
+    { name: "job", type: "utf8" },
+    { name: "started_at", type: "timestamp" },
+    { name: "ended_at", type: "timestamp" },
+    { name: "status", type: "utf8" },
+  ],
+});
+jobs.open();
+jobs.append([
+  { job: "extract", started_at: "2026-07-01T10:00:00Z", ended_at: "2026-07-01T10:20:00Z", status: "ok" },
+  { job: "extract", started_at: "2026-07-01T10:30:00Z", ended_at: null, status: "running" },
+]);
+jobs.close("complete");
+
+const STATES: readonly ChartState[] = [
+  { value: "ok", label: "Succeeded", tone: "success", texture: "solid" },
+  { value: "running", label: "Running", tone: "info", texture: "dots" },
+];
+
+export function Jobs({ now }: { readonly now: Date }) {
+  return (
+    <StateTimeline
+      source={jobs}
+      label="Jobs this morning"
+      lane="job"
+      start="started_at"
+      end="ended_at"
+      state="status"
+      states={STATES}
+      now={now}
+    />
+  );
+}
+```
+
+<!-- readme-timeline-example:end -->
+
+This block is `tests/docs/readme-timeline-example.tsx`, which its test runs.
+
+## A chart as an image
+
+Every chart drawn on a canvas takes a `ref`, and `toImage()` gives it as a PNG: its title, drawing, legend or scale,
+reference values and notes, in the theme of that moment and at the screen's pixel ratio. Data that is partial or still
+loading is said in the image as on screen. The focus, the detail, the selection and the table are left out. It answers
+`null` while nothing is drawn, the drawing is of rows from before (the chart dims it), or the chart is hidden or has no
+size. It rejects when the browser cannot encode the drawing. The library puts no button anywhere: that is the product's.
+`Figure` has no canvas, so it gives no image.
+
+<!-- readme-chart-image-example:start -->
+
+```tsx
+import { useRef } from "react";
+import { BarChart, type ChartHandle } from "@massivedatascope/loom-front/charts";
+import { JsonTable } from "@massivedatascope/loom-front/data";
+
+const orders = new JsonTable({
+  columns: [
+    { name: "region", type: "utf8" },
+    { name: "orders", type: "int64" },
+  ],
+});
+orders.open();
+orders.append([
+  { region: "North", orders: 120 },
+  { region: "South", orders: 87 },
+]);
+orders.close("complete");
+
+export function Orders({ onImage }: { readonly onImage: (png: Blob) => void }) {
+  const chart = useRef<ChartHandle>(null);
+  const takeImage = async () => {
+    const png = await chart.current?.toImage();
+    if (png) onImage(png);
+  };
+  return (
+    <>
+      <BarChart
+        ref={chart}
+        source={orders}
+        label="Orders by region"
+        category="region"
+        series={[{ column: "orders", label: "Orders" }]}
+      />
+      <button type="button" onClick={() => void takeImage()}>
+        Save image
+      </button>
+    </>
+  );
+}
+```
+
+<!-- readme-chart-image-example:end -->
+
+This block is `tests/docs/readme-chart-image-example.tsx`, which its test runs.
+
+## A span of a chart
+
+`LineChart`, `AreaChart` and `RangeChart` take a `span`, a stretch of x given in the values of the axis (milliseconds for
+dates and instants), and draw it alone: points are reduced within it, so looking closer shows detail, lines are cut at
+its edges and y stays as for all the rows. It is controlled: `onSpanChange` is told of what a person asks for, and of
+`null` to show everything. Without it nothing changes the span, and the chart behaves as one without.
+
+- **Mouse or pen.** Drag across the drawing; a move under 4 px is still a click, and Escape drops the drag. A finger
+  does not drag: that gesture scrolls the page.
+- **Keyboard.** From the point being read, Shift with Left, Right, Home or End extends a span, Enter shows it and
+  Escape drops it.
+- **Leaving.** With a span, a "Show all" button (`labels.showAll`) asks for `null`.
+
+The keys walk the points of the span; the table still lists every row, and the image shows what is on screen. A span
+with no points is said under the chart. `from` not below `to`, or an end that is not finite, is a `RangeError`. A
+product that wants finer data from its server has the two values.
+
+<!-- readme-chart-span-example:start -->
+
+```tsx
+import { useState } from "react";
+import { LineChart, type ChartSpan } from "@massivedatascope/loom-front/charts";
+import { JsonTable } from "@massivedatascope/loom-front/data";
+
+const queue = new JsonTable({
+  columns: [
+    { name: "minute", type: "int64" },
+    { name: "waiting", type: "float64" },
+  ],
+});
+queue.open();
+queue.append(Array.from({ length: 60 }, (_, minute) => ({ minute, waiting: minute % 7 })));
+queue.close("complete");
+
+export function Queue() {
+  const [span, setSpan] = useState<ChartSpan | null>(null);
+  return (
+    <>
+      <LineChart
+        source={queue}
+        label="Jobs waiting by minute"
+        x="minute"
+        series={[{ column: "waiting", label: "Waiting" }]}
+        span={span}
+        onSpanChange={setSpan}
+      />
+      {span && (
+        <p>
+          Minutes {Math.ceil(span.from)} to {Math.floor(span.to)}
+        </p>
+      )}
+    </>
+  );
+}
+```
+
+<!-- readme-chart-span-example:end -->
+
+This block is `tests/docs/readme-chart-span-example.tsx`, which its test runs.

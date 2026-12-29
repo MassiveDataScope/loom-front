@@ -176,6 +176,20 @@ const TYPED_RULES = {
   },
 };
 
+/**
+ * How much one function may hold. Those over a limit from before it are counted by file in `eslint-suppressions.json`:
+ * a file may not gain another, and one that is mended has to leave the list.
+ */
+const FUNCTION_LIMITS = [
+  { files: ["src/**/*.{ts,tsx}", "playground/**/*.{ts,tsx}"], rules: { complexity: ["error", 10] } },
+  {
+    files: ["src/**/*.{ts,tsx}", "playground/**/*.{ts,tsx}"],
+    // A battery is one function around all its tests.
+    ignores: ["src/testing/vitest/**"],
+    rules: { "max-lines-per-function": ["error", { max: 50, skipBlankLines: true, skipComments: true, IIFEs: true }] },
+  },
+];
+
 export default tseslint.config(
   { ignores: ["specs", "dist", "coverage", "node_modules", "playwright-report", "test-results"] },
   eslint.configs.recommended,
@@ -188,12 +202,13 @@ export default tseslint.config(
     },
   })),
   {
-    // The README example uses the package's published names, as a consumer does.
+    // The documented examples use the package's published names, as a consumer does.
     files: ["tests/docs/**"],
     rules: { "@typescript-eslint/no-restricted-imports": "off" },
   },
   ...SECURITY_RULES,
   TYPED_RULES,
+  ...FUNCTION_LIMITS,
   {
     // A product hands React an async handler as it is; in the library, whose failures are its own, none may.
     files: ["tests/**", "playground/**"],

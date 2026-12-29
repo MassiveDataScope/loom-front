@@ -14,5 +14,5 @@
 
 - [ ] The title follows Conventional Commits with a known scope.
 - [ ] Tests were written first and cover the change.
-- [ ] The README and CONTRIBUTING.md are updated where needed.
+- [ ] The README, the guides in `docs/` and CONTRIBUTING.md are updated where needed.
 - [ ] No credentials, tokens or personal data are included.

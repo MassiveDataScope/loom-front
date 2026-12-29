@@ -7,6 +7,25 @@
   padding: var(--nt-space-6) var(--nt-space-4);
 }
 
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nt-space-4);
+}
+
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nt-space-2) var(--nt-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents a {
+  color: var(--nt-color-accent);
+}
+
 .toolbar,
 .row {
   display: flex;

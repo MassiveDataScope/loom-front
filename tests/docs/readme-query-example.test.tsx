@@ -3,9 +3,8 @@ import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_QUERY_LABELS } from "../../src/query";
+import { Documentation } from "../support/documentation";
 import { App, store } from "./readme-query-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 afterEach(() => {
   cleanup();
@@ -13,15 +12,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the README query example", () => {
+describe("the documented query example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-query-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-query-example:end -->/.exec(
-        readme,
-      )?.[1];
-
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-query-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-query-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-query-example.tsx"), "utf8"),
+    );
   });
 
   it("reads once and shows the answer", async () => {

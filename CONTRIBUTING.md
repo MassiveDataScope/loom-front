@@ -19,7 +19,7 @@ Every pull request must pass the same checks as CI:
 ```sh
 npm run format:check && npm run lint && npm run typecheck && npm test   # unit, contract and architecture tests
 npm run build && npm run test:dist              # the package exactly as it is published, publint and attw included
-npm run test:e2e                                # the playground in Playwright with axe: desktop, plus notices on two mobile viewports
+npm run test:e2e                                # the playground in Playwright with axe: desktop, plus the specs of PHONE_SPECS on two phones
 ```
 
 `npm run playground` serves the playground locally.
@@ -60,11 +60,18 @@ weekly and on every push to `master`.
 whole program, so a file they lint has to be in `tsconfig.json`. A promise that is left on its own on purpose is
 written with `void`, after making sure that it cannot reject unheard: `void` hides the finding, not the failure.
 
-### Function complexity
+### Function limits
 
-ESLint is the project's linter. Oxlint is installed only for the maintainers' end-of-turn gate, which measures the
-functions a change touches: complexity 10 and 50 lines at most. Older functions above a limit do not fail until they
-grow.
+A function in `src/` or `playground/` has a complexity of 10 and 50 lines at most, blank lines and comments aside. When
+one goes over, split it by what it does. `eslint-suppressions.json` counts, by file, the older ones that already did:
+
+- A file may not go over its count.
+- The batteries in `src/testing/vitest/` have no limit of lines: each is one function around all its tests.
+- When you mend one, the lint fails until you run `npx eslint . --prune-suppressions` and commit the file.
+- Do not add to the list to get a change through.
+
+CI does not notice an older function that grows. The maintainers' end-of-turn gate does, and Oxlint is installed only
+for it.
 
 ### Git hooks
 

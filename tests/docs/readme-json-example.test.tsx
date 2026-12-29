@@ -4,9 +4,9 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { JsonRow } from "../../src/data";
 import { stubJsdomLayout } from "../support/jsdom-layout";
+import { Documentation } from "../support/documentation";
 import { loadOrders, Orders, orders } from "./readme-json-example";
 
-const ROOT = join(import.meta.dirname, "..", "..");
 const ROW = { order_id: "9007199254740993", amount: "10.50", created_at: "2026-07-01T10:00:00Z" };
 
 beforeAll(stubJsdomLayout);
@@ -15,13 +15,11 @@ afterEach(() => {
   orders.reset();
 });
 
-describe("the README JSON example", () => {
+describe("the documented JSON example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block = /<!-- readme-json-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-json-example:end -->/.exec(
-      readme,
-    )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-json-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-json-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-json-example.tsx"), "utf8"),
+    );
   });
 
   it("shows the rows with every digit", async () => {

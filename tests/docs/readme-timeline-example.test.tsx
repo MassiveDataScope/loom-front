@@ -4,9 +4,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PlotScales } from "../../src/charts/engine/canvas-plot";
 import { stubJsdomLayout } from "../support/jsdom-layout";
+import { Documentation } from "../support/documentation";
 import { Jobs } from "./readme-timeline-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 /** jsdom has no canvas: x and y map to themselves and nothing is drawn. */
 vi.mock("../../src/charts/engine/canvas-plot", () => ({
@@ -26,14 +25,11 @@ vi.mock("../../src/charts/engine/canvas-plot", () => ({
 beforeAll(stubJsdomLayout);
 afterEach(cleanup);
 
-describe("the README timeline example", () => {
+describe("the documented timeline example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-timeline-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-timeline-example:end -->/.exec(
-        readme,
-      )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-timeline-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-timeline-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-timeline-example.tsx"), "utf8"),
+    );
   });
 
   it("names the states the product describes and says how long a job has been running", () => {

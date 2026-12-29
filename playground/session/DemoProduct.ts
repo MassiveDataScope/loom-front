@@ -63,7 +63,7 @@ export interface DemoSnapshot {
 }
 
 /**
- * One product over one kind of session: the library's pieces wired as the README says, against the simulated
+ * One product over one kind of session: the library's pieces wired as the session guide says, against the simulated
  * server. Its methods are what the person does on the product's screens, or what is done to them elsewhere.
  */
 export class DemoProduct {
