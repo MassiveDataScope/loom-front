@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
+import { useRead } from "../src/query";
 import type { TableSort } from "../src/ui";
 import { TALL, type ListingShelf } from "./ListingShelf";
-import { useLastAnswer } from "./use-last-answer";
 
 const PAGE_HASH = /^#page-(\d+)$/;
 
@@ -22,7 +22,7 @@ export function useLampSearch(shelf: ListingShelf) {
   const [words, setWords] = useState<readonly string[]>([TALL, "vintage"]);
   const [sort, setSort] = useState<TableSort>({ column: "name", direction: "ascending" });
   const page = usePageInTheAddress();
-  const found = useLastAnswer(shelf.page({ finish, words, sort, page }));
+  const found = useRead(shelf.page({ finish, words, sort, page }), { keepsPrevious: true });
   const toFirstPage = () => {
     window.location.hash = "page-1";
   };

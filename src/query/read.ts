@@ -24,6 +24,8 @@ export type ReadState<Value> =
       readonly status: "ready";
       readonly value: Value;
       readonly isRefreshing: boolean;
+      /** Whether `value` answers an earlier key, shown while the current one has no answer. */
+      readonly isPrevious: boolean;
       /** Why the last refresh failed; `value` is what was known before it. */
       readonly refreshError?: ApiError;
     }
