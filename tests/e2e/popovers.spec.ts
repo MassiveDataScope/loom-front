@@ -127,13 +127,12 @@ for (const name of ["Page actions", "Page filters"]) {
 
   test(`leaves the focus on the control whose press closed ${name}`, async ({ page }) => {
     await button(page, name).click();
-    const after = page.getByRole("textbox", { name: "After" });
+    const before = page.getByRole("textbox", { name: "Before" });
 
-    // At its corner: what is open may lie over the middle of the control.
-    await after.click({ position: { x: 3, y: 3 } });
+    await before.click();
 
     await expect(button(page, name)).toHaveAttribute("aria-expanded", "false");
-    await expect(after).toBeFocused();
+    await expect(before).toBeFocused();
   });
 }
 

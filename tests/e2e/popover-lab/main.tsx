@@ -31,6 +31,10 @@ function Lab() {
   return (
     <main>
       <h1>Popover lab</h1>
+      {/* Above the buttons, so that no panel opens over it, whatever the font's width. */}
+      <label>
+        Before <input />
+      </label>
       {trio("Page")}
       <label>
         After <input />
