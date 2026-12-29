@@ -517,7 +517,7 @@ describe("LoomClient with a session", () => {
 
     it("never carries the other's token on a read started during the renewal", async () => {
       const { client, sent, hold, release } = await replacedTokenSession();
-      hold();
+      void hold();
       const first = failureOf(client.api.GET("/tables"));
       await vi.waitFor(() => expect(sent).toHaveLength(1));
       await new Promise((resolve) => setTimeout(resolve, 10));

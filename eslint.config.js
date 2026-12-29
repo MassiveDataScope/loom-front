@@ -159,6 +159,22 @@ const SECURITY_RULES = [
   },
 ];
 
+/**
+ * What only the types can tell: a promise nobody waits for hides its failure, and a `switch` that misses a new member
+ * of a union does nothing with it. The other rules with types refuse what this repository does on purpose, such as
+ * handing over a method its class has bound.
+ */
+const TYPED_RULES = {
+  files: ["**/*.{ts,tsx}"],
+  languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+  rules: {
+    "@typescript-eslint/no-floating-promises": "error",
+    "@typescript-eslint/no-misused-promises": "error",
+    "@typescript-eslint/await-thenable": "error",
+    "@typescript-eslint/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: true }],
+  },
+};
+
 export default tseslint.config(
   { ignores: ["specs", "dist", "coverage", "node_modules", "playwright-report", "test-results"] },
   eslint.configs.recommended,
@@ -176,6 +192,12 @@ export default tseslint.config(
     rules: { "@typescript-eslint/no-restricted-imports": "off" },
   },
   ...SECURITY_RULES,
+  TYPED_RULES,
+  {
+    // A product hands React an async handler as it is; in the library, whose failures are its own, none may.
+    files: ["tests/**", "playground/**"],
+    rules: { "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }] },
+  },
   {
     files: ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}", "playground/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
