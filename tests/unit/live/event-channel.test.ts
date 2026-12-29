@@ -405,6 +405,35 @@ describe("EventChannel", () => {
       expect(harness.snapshot.retryAt).toBe(delayMs);
     });
 
+    it("says which status refused the request, and how long the server asked to wait", async () => {
+      const harness = new Harness();
+      harness.channel.connect();
+      harness.attempt.answer(503, { "retry-after": "7" });
+      await harness.settle();
+
+      expect(harness.snapshot.error).toMatchObject({
+        status: 503,
+        code: "http_503",
+        message: "Request failed with status 503",
+        retryAfterSeconds: 7,
+      });
+    });
+
+    it("says why an answer that is no stream is refused", async () => {
+      const harness = new Harness();
+      harness.channel.connect();
+      harness.attempt.answer(201, { "content-type": "text/html" });
+      await harness.settle();
+
+      expect(harness.snapshot).toMatchObject({ state: "failed", retryAt: null });
+      expect(harness.snapshot.error).toMatchObject({
+        status: 0,
+        code: "event_stream_rejected",
+        message: "The server did not answer with an event stream",
+      });
+      expect(harness.time.pendingDelays).toEqual([]);
+    });
+
     it("classifies a rejected ApiError like a response", async () => {
       const harness = new Harness();
       harness.channel.connect();
@@ -617,6 +646,17 @@ describe("EventChannel", () => {
 
       expect(harness.data).toEqual(["a", "b"]);
       expect(harness.snapshot.lastEventId).toBe("1");
+    });
+
+    it("still remembers an id after close and connect", async () => {
+      const harness = await new Harness().connect();
+      await harness.send("id: 1\ndata: a\n\n");
+      harness.channel.close();
+      await harness.connect();
+
+      await harness.send("id: 1\ndata: again\n\n");
+
+      expect(harness.data).toEqual(["a"]);
     });
 
     it("never discards events without an id", async () => {
