@@ -22,6 +22,18 @@ export interface AllowedLooseFunction {
  */
 export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   {
+    file: "tests/unit/live/recent-event-ids.test.ts",
+    name: "filled",
+    motive: "pure",
+    why: "test data: the ids it has already seen, from a count",
+  },
+  {
+    file: "tests/unit/live/stream-answer.test.ts",
+    name: "answer",
+    motive: "pure",
+    why: "test data: an answer from a status and headers",
+  },
+  {
     file: "src/data/cell-value.ts",
     name: "NULL_CELL.fullText",
     motive: "pure",
