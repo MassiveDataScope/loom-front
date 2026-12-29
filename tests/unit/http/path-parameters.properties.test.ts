@@ -17,7 +17,7 @@ const PATH_PARAMETER = fc.oneof(
   fc.array(fc.oneof(TRAVERSALS, fc.string({ maxLength: 3 })), { maxLength: 6 }).map((parts) => parts.join("")),
 );
 
-/** README "What LoomClient guarantees": a path parameter can never turn the request into a different route. */
+/** Security guide, "What LoomClient guarantees": a path parameter can never turn the request into a different route. */
 describe("LoomClient path parameter properties", () => {
   it("either refuses a parameter or sends it inside its own segment of the base path", async () => {
     await fc.assert(

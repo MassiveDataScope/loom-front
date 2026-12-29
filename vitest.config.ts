@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 process.env.TZ = "UTC";
 
 export default defineConfig({
-  // The README example imports the package by its published names; tests resolve them to the source.
+  // The documented examples import the package by its published names; tests resolve them to the source.
   resolve: {
     alias: [
       { find: /^@massivedatascope\/loom-front\/([\w/]+)$/, replacement: join(import.meta.dirname, "src/$1/index.ts") },

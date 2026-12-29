@@ -7,22 +7,18 @@ import { ApiError } from "../../src/core";
 import { QueryStore, QueryStoreProvider } from "../../src/query";
 import { DescribedText } from "../support/described-text";
 import { JsdomDialog } from "../support/jsdom-dialog";
+import { Documentation } from "../support/documentation";
 import { BikeActions } from "./readme-form-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 beforeAll(() => JsdomDialog.install());
 
 afterEach(cleanup);
 
-describe("the README form example", () => {
+describe("the documented form example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block = /<!-- readme-form-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-form-example:end -->/.exec(
-      readme,
-    )?.[1];
-
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-form-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-form-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-form-example.tsx"), "utf8"),
+    );
   });
 
   it("shows what the server refused of a new name, field or no field", async () => {

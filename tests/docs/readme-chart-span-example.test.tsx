@@ -4,9 +4,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PlotScales } from "../../src/charts/engine/canvas-plot";
 import { stubJsdomLayout } from "../support/jsdom-layout";
+import { Documentation } from "../support/documentation";
 import { Queue } from "./readme-chart-span-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 /** jsdom has no canvas: only where values fall is answered. */
 vi.mock("../../src/charts/engine/canvas-plot", () => ({
@@ -27,14 +26,11 @@ vi.mock("../../src/charts/engine/canvas-plot", () => ({
 beforeAll(stubJsdomLayout);
 afterEach(cleanup);
 
-describe("the README chart span example", () => {
+describe("the documented chart span example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-chart-span-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-chart-span-example:end -->/.exec(
-        readme,
-      )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-chart-span-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-chart-span-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-chart-span-example.tsx"), "utf8"),
+    );
   });
 
   it("shows the span a person asks for, and everything again", () => {

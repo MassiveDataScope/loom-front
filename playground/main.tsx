@@ -1,4 +1,4 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/ui/tokens.css";
 import "./brands/massivedata.css";
@@ -152,27 +152,56 @@ function Listing() {
 }
 
 /** Every section of the page, in order: a new one is one line here. */
+const SECTIONS = [
+  { id: "grid", title: "Grid", content: <GridDemo /> },
+  { id: "sources", title: "Sources", content: <SourceDemo /> },
+  { id: "csv", title: "CSV and roles", content: <CsvDemo /> },
+  { id: "live", title: "Live", content: <LiveDemo /> },
+  { id: "queries", title: "Queries", content: <QueryDemo /> },
+  { id: "listing", title: "Listing", content: <Listing /> },
+  { id: "forms", title: "Forms", content: <FormsDemo /> },
+  { id: "charts", title: "Charts", content: <ChartDemo /> },
+  { id: "notices", title: "Notices", content: <NoticeDemo center={notices} /> },
+  { id: "server-notices", title: "Server notices", content: <ServerNoticeDemo center={notices} /> },
+  { id: "session", title: "Session", content: <SessionDemo /> },
+  { id: "tabs", title: "Tabs", content: <TabsDemo /> },
+  { id: "buttons", title: "Buttons", content: <ButtonsDemo /> },
+  { id: "popovers", title: "Menus and tips", content: <PopoversDemo /> },
+  { id: "status", title: "Status", content: <StatusDemo /> },
+  { id: "errors", title: "Errors", content: <ErrorsDemo /> },
+  { id: "empty-state", title: "Empty state", content: <EmptyStateDemo /> },
+];
+
+/** One link to each section, so that a guide can point at one. */
+function Contents() {
+  return (
+    <nav aria-label="Contents">
+      <ul className={styles.contents}>
+        {SECTIONS.map(({ id, title }) => (
+          <li key={id}>
+            <a href={`#${id}`}>{title}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 function Playground() {
+  // The browser looks for the address's anchor before React has drawn the section it names.
+  useEffect(() => {
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, []);
+
   return (
     <main className={styles.page}>
       <Toolbar />
-      <GridDemo />
-      <SourceDemo />
-      <CsvDemo />
-      <LiveDemo />
-      <QueryDemo />
-      <Listing />
-      <FormsDemo />
-      <ChartDemo />
-      <NoticeDemo center={notices} />
-      <ServerNoticeDemo center={notices} />
-      <SessionDemo />
-      <TabsDemo />
-      <ButtonsDemo />
-      <PopoversDemo />
-      <StatusDemo />
-      <ErrorsDemo />
-      <EmptyStateDemo />
+      <Contents />
+      {SECTIONS.map(({ id, content }) => (
+        <div key={id} id={id} className={styles.section}>
+          {content}
+        </div>
+      ))}
       <NoticeRegion center={notices} />
     </main>
   );

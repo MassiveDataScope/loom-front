@@ -2,9 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Documentation } from "../support/documentation";
 import { App, store } from "./readme-pages-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 afterEach(() => {
   cleanup();
@@ -12,15 +11,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the README example of turning pages", () => {
+describe("the documented example of turning pages", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-pages-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-pages-example:end -->/.exec(
-        readme,
-      )?.[1];
-
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-pages-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-pages-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-pages-example.tsx"), "utf8"),
+    );
   });
 
   it("keeps the page on screen, marked as busy, until the next one arrives", async () => {

@@ -4,9 +4,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MemoryEventStream } from "../../src/testing";
 import { stubJsdomLayout } from "../support/jsdom-layout";
+import { Documentation } from "../support/documentation";
 import { channel, Readings } from "./readme-live-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 beforeAll(stubJsdomLayout);
 afterEach(() => {
@@ -14,13 +13,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the README live example", () => {
+describe("the documented live example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block = /<!-- readme-live-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-live-example:end -->/.exec(
-      readme,
-    )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-live-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-live-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-live-example.tsx"), "utf8"),
+    );
   });
 
   it("shows the rows as they arrive, asks as LoomClient does and closes with the screen", async () => {

@@ -3,8 +3,7 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { JsdomDialog } from "../support/jsdom-dialog";
-
-const ROOT = join(import.meta.dirname, "..", "..");
+import { Documentation } from "../support/documentation";
 
 afterEach(() => {
   cleanup();
@@ -25,14 +24,11 @@ class Server {
   };
 }
 
-describe("the README expiry warning example", () => {
+describe("the documented expiry warning example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-session-expiry-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-session-expiry-example:end -->/.exec(
-        readme,
-      )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-session-expiry-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-session-expiry-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-session-expiry-example.tsx"), "utf8"),
+    );
   });
 
   it("warns before the session closes and extends it on request", async () => {

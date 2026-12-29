@@ -3,19 +3,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Table, TimeUnit } from "apache-arrow";
 import { recordBatchOf, timestampVector } from "../support/test-vectors";
+import { Documentation } from "../support/documentation";
 import { buffer } from "./readme-locale-example";
 
-const ROOT = join(import.meta.dirname, "..", "..");
-
-describe("the README locale example", () => {
+describe("the documented locale example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-locale-example:start -->\s*```ts\n([\s\S]*?)```\s*<!-- readme-locale-example:end -->/.exec(
-        readme,
-      )?.[1];
-
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-locale-example.ts"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-locale-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-locale-example.ts"), "utf8"),
+    );
   });
 
   it("shows a number in the locale and keeps its exact text for the copy", () => {
@@ -28,7 +23,7 @@ describe("the README locale example", () => {
     expect({ text: cell.text, fullText: cell.fullText() }).toEqual({ text: "1234,5", fullText: "1234.5" });
   });
 
-  it("shows a zoned timestamp in the README's time zone", () => {
+  it("shows a zoned timestamp in the guide's time zone", () => {
     const batch = new Table({ at: timestampVector([1782900000000n], TimeUnit.MILLISECOND, "UTC") }).batches[0];
     if (!batch) throw new Error("fixture has no batch");
     buffer.open(batch.schema);

@@ -3,9 +3,8 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { JsdomPopover } from "../support/jsdom-popover";
+import { Documentation } from "../support/documentation";
 import { RowActions } from "./readme-popovers-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 beforeAll(() => JsdomPopover.install());
 afterEach(() => {
@@ -13,15 +12,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the README popovers example", () => {
+describe("the documented popovers example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-popovers-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-popovers-example:end -->/.exec(
-        readme,
-      )?.[1];
-
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-popovers-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-popovers-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-popovers-example.tsx"), "utf8"),
+    );
   });
 
   it("copies the id and offers the actions, each described and named", async () => {

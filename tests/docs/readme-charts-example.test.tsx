@@ -4,9 +4,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PlotScales } from "../../src/charts/engine/canvas-plot";
 import { stubJsdomLayout } from "../support/jsdom-layout";
+import { Documentation } from "../support/documentation";
 import { Latency } from "./readme-charts-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 /** jsdom has no canvas: x and y map to themselves and nothing is drawn. */
 vi.mock("../../src/charts/engine/canvas-plot", () => ({
@@ -26,14 +25,11 @@ vi.mock("../../src/charts/engine/canvas-plot", () => ({
 beforeAll(stubJsdomLayout);
 afterEach(cleanup);
 
-describe("the README charts example", () => {
+describe("the documented charts example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-charts-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-charts-example:end -->/.exec(
-        readme,
-      )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-charts-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-charts-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-charts-example.tsx"), "utf8"),
+    );
   });
 
   it("tells the product which row of the source was picked, and marks it", () => {

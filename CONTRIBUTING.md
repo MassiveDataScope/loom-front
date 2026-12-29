@@ -19,7 +19,7 @@ Every pull request must pass the same checks as CI:
 ```sh
 npm run format:check && npm run lint && npm run typecheck && npm test   # unit, contract and architecture tests
 npm run build && npm run test:dist              # the package exactly as it is published, publint and attw included
-npm run test:e2e                                # the playground in Playwright with axe: desktop, plus notices on two mobile viewports
+npm run test:e2e                                # the playground in Playwright with axe: desktop, plus the specs of PHONE_SPECS on two phones
 ```
 
 `npm run playground` serves the playground locally.
