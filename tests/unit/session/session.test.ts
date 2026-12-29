@@ -829,4 +829,47 @@ describe("Session", () => {
       expect(tabs.announced.filter((change) => change.kind === "ended")).toHaveLength(1);
     });
   });
+
+  describe("signed out by its own gateway, while being asked something", () => {
+    /** Signs out the first time only: signing out compares the credential too. */
+    function signOutOnce(session: Session): () => void {
+      let isDone = false;
+      return () => {
+        if (isDone) return;
+        isDone = true;
+        void session.signOut();
+      };
+    }
+
+    it("stays ended when it happens as a renewal is asked for", async () => {
+      const { session, gateway } = await openSession({ tabs: undefined });
+      const signOut = signOutOnce(session);
+      vi.spyOn(gateway, "renew").mockImplementation(async () => {
+        signOut();
+        return "renewed";
+      });
+
+      const renewal = session.renew(session.epoch);
+
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", account: null, endReason: "signed_out" });
+      expect(await renewal).toBe(false);
+      await settled();
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", signOutState: "confirmed" });
+    });
+
+    it("opens nobody else's when it happens as another tab's news is followed", async () => {
+      const { session, gateway, tabs } = await openSession();
+      const signOut = signOutOnce(session);
+      gateway.signIn(BOB);
+      vi.spyOn(gateway, "compareCredential").mockImplementation(() => {
+        signOut();
+        return "other";
+      });
+
+      tabs.join().announce({ kind: "started" });
+      await settled();
+
+      expect(session.getSnapshot()).toMatchObject({ state: "ended", account: null, endReason: "signed_out" });
+    });
+  });
 });

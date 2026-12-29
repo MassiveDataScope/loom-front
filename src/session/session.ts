@@ -106,7 +106,10 @@ export class Session implements SessionGuard {
     if (this.store.snapshot.state === "ended") return Promise.resolve(false);
     if (refusedEpoch < this.currentEpoch) return Promise.resolve(true);
     if (this.renewal) return this.renewal;
-    const renewal = this.askToRenew(this.controller, isHearsay);
+    const session = this.controller;
+    const renewal = this.askToRenew(session, isHearsay);
+    // The gateway may have signed out on being asked: what has ended must not show as being renewed.
+    if (session.signal.aborted) return renewal;
     this.renewal = renewal;
     this.store.publish({ state: "renewing", account: this.store.snapshot.account, ...NOT_OVER });
     return renewal;
@@ -266,10 +269,11 @@ export class Session implements SessionGuard {
   /** What another tab says is followed, never announced back, so that tabs cannot echo each other. */
   private follow(change: SessionChange): void {
     if (change.kind === "ended") return this.endHere(change.reason, false);
+    const comparison = this.server.gateway.compareCredential?.();
+    // Read after comparing, on which the gateway may have signed out.
     const { account, signOutState } = this.store.snapshot;
     // Only an explicit `start` reopens a session the person signed out of here.
     if (signOutState !== "none") return;
-    const comparison = this.server.gateway.compareCredential?.();
     // The same cookie: nothing to read.
     if (account && comparison === "same") return;
     void this.load(true).catch(() => {
