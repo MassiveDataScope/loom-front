@@ -36,7 +36,7 @@ export interface ChartViewProps<Selection extends ChartSelection> extends Omit<C
 
 /**
  * What the plot holds from one render to another, whether it has a drawing and where that puts its values, and what a
- * pointer over it does with the element it is on.
+ * pointer or a key over it does with the element it is on.
  *
  * @param drawing - What `PlotView` is given.
  */
@@ -51,7 +51,7 @@ function usePlot<Selection extends ChartSelection>(
   const [scales, setScales] = useState<PlotScales>();
   const onScales = useCallback((next: PlotScales | undefined) => setScales(next), []);
   const pick = (pointer: ChartPointer) => (model && scales ? model.pick(pointer, scales) : undefined);
-  const pointerHandlers = {
+  const handlers = {
     onHover: (pointer: ChartPointer) => {
       const at = pick(pointer);
       if (at) focus.show(at, true);
@@ -65,8 +65,9 @@ function usePlot<Selection extends ChartSelection>(
     },
     onPointerLeave: focus.leave,
     onBlur: focus.close,
+    onKeyDown: focus.onKeyDown,
   };
-  return { hasDrawing, scales, onScales, pointerHandlers };
+  return { hasDrawing, scales, onScales, handlers };
 }
 
 /** A chart of any kind: its drawing, the element being read with its detail and marks, and what surrounds them. */
@@ -88,13 +89,14 @@ export function ChartView<Selection extends ChartSelection>({
   note,
   summary,
   scaleKey,
+  ref,
 }: Readonly<ChartViewProps<Selection>>) {
   const { snapshot, columns, firstRow } = rows;
   const isLoading = status ? status.kind === "running" : snapshot.completeness === "open";
   // With nothing to draw: kept while the next rows are on their way, cleared once there will be none.
   const drawing = content ?? (isLoading && refusal === undefined ? undefined : null);
   const focus = useChartFocus({ model, columns, firstRow, labels, onSelect, selection });
-  const { hasDrawing, scales, onScales, pointerHandlers } = usePlot(drawing, model, focus);
+  const { hasDrawing, scales, onScales, handlers } = usePlot(drawing, model, focus);
 
   return (
     <ChartFrame
@@ -114,10 +116,9 @@ export function ChartView<Selection extends ChartSelection>({
       note={note}
       summary={summary}
       scaleKey={scaleKey}
-      onKeyDown={focus.onKeyDown}
-      {...pointerHandlers}
+      {...handlers}
     >
-      <PlotView label={label} content={drawing} onScales={onScales} />
+      <PlotView label={label} content={drawing} onScales={onScales} imageRef={ref} />
       <ChartMarks model={model} reading={focus} scales={scales} references={references} labels={labels} />
     </ChartFrame>
   );

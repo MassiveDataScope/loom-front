@@ -12,7 +12,7 @@ export function TileKey({ name, entries }: Readonly<TileKeyProps>) {
   return (
     <ul className={styles.legend} aria-label={name}>
       {entries.map(({ text, ...look }) => (
-        <li key={`${look.paint} ${text}`}>
+        <li key={`${look.paint} ${text}`} data-picture="entry">
           <TileSwatch {...look} />
           {text}
         </li>

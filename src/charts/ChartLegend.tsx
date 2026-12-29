@@ -79,13 +79,13 @@ export function ChartLegend({ series, references, labels }: Readonly<ChartLegend
   return (
     <ul className={styles.legend} aria-label={labels.legend}>
       {named.map(({ column, label, paint, dash, glyph }) => (
-        <li key={column}>
+        <li key={column} data-picture="entry">
           <Swatch paint={paint} dash={dash} glyph={glyph} />
           {label}
         </li>
       ))}
       {references.map(({ label, value }) => (
-        <li key={`reference-${label}`}>
+        <li key={`reference-${label}`} data-picture="entry">
           <Swatch paint="var(--nt-color-text-muted)" dash="2 3" />
           {label}: {labels.formatNumber(value)}
         </li>

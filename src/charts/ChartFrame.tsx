@@ -43,6 +43,15 @@ export interface ChartFrameProps {
   onBlur(): void;
 }
 
+/** Said under the chart, and carried by its picture. */
+function ChartNote({ text }: Readonly<{ text: string | undefined }>) {
+  return text === undefined ? null : (
+    <p className={styles.note} data-picture="note">
+      {text}
+    </p>
+  );
+}
+
 /**
  * What every chart has around its drawing: one tab stop named by the label, the state of the source, the legend, the
  * announcement and the table of the same rows.
@@ -81,7 +90,7 @@ export function ChartFrame({
   };
 
   return (
-    <div className={styles.chart}>
+    <div className={styles.chart} data-chart={state.loadingText}>
       <div
         className={styles.plot}
         style={height === undefined ? undefined : { blockSize: height }}
@@ -107,7 +116,7 @@ export function ChartFrame({
         <div className={styles.overlay}>
           {isBusy ? <Progress label={labels.running} /> : null}
           {notice === null ? null : (
-            <div role="status" data-kind={state.kind} className={styles.notice}>
+            <div role="status" data-kind={state.kind} data-picture="notice" className={styles.notice}>
               <strong>{notice}</strong>
               {state.message ? <span> — {state.message}</span> : null}
             </div>
@@ -123,7 +132,7 @@ export function ChartFrame({
       </span>
       <ChartLegend series={series} references={references} labels={labels} />
       {scaleKey}
-      {note === undefined ? null : <p className={styles.note}>{note}</p>}
+      <ChartNote text={note} />
       {snapshot.rowCount > 0 ? (
         <ChartTable
           label={label}

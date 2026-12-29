@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, normalize } from "node:path";
+import { basename, dirname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
 import ts from "typescript";
 import { build } from "vite";
@@ -54,6 +54,8 @@ const FORMS_KIT = [
   "DEFAULT_PERIOD_LABELS",
   "DEFAULT_CONFIRM_DIALOG_LABELS",
 ];
+/** What a product downloads the first time it asks for a chart as an image (spec 014, delivery 6b). */
+const IMAGE_BUDGET_BYTES = 2 * 1024;
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
@@ -271,6 +273,22 @@ describe("the built package", () => {
   it("loads a chart's table, and what only the table needs, when it is opened", () => {
     expect([...built.externalsOf("charts.js", "at once")]).not.toContain("@tanstack/react-virtual");
     expect([...built.externalsOf("charts.js")]).toContain("@tanstack/react-virtual");
+  });
+
+  it("loads the code of a chart as an image only when one is asked for, in at most 2 kB", async () => {
+    const drawsPicture = (file: string) => readFileSync(file, "utf8").includes("image/png");
+    const atOnce = built.filesReachedFrom("charts.js", "at once");
+    const later = [...built.filesReachedFrom("charts.js")].filter((file) => !atOnce.has(file));
+    expect([...atOnce].filter(drawsPicture)).toEqual([]);
+    const [picture, ...others] = later.filter(drawsPicture).map((file) => basename(file));
+    if (picture === undefined) throw new Error("No file of charts draws a picture");
+    expect(others).toEqual([]);
+
+    // Its own code alone: not packages, nor what charts has already loaded by then.
+    const isElsewhere = (id: string) => atOnce.has(id) || /^[@a-z]/.test(id);
+    const bytes = await built.downloadOf(picture, built.exportedNamesOf(picture), isElsewhere);
+    expect(bytes).toBeGreaterThan(1024);
+    expect(bytes).toBeLessThanOrEqual(IMAGE_BUDGET_BYTES);
   });
 
   it("publishes no type that mentions the drawing engine (FR-017)", () => {
