@@ -92,6 +92,8 @@ test.describe("on a phone", () => {
 
 test("is filled and sent with the keyboard, and the focus goes to the first refused field", async ({ page }) => {
   const booking = new BookingPage(page);
+  // The page loads before React draws the form, and a Tab in between reaches nothing.
+  await expect(booking.guest).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(booking.guest).toBeFocused();
   await page.keyboard.type("Ana");
