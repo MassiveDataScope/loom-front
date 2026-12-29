@@ -76,7 +76,7 @@ export function Stock() {
   selecting redraws only two rows.
 - With no row in `rows` or in any group, `empty` is shown in one cell over all the columns, under the headings of the
   empty groups. Give it only once the answer has arrived: the table cannot tell "none" from "still loading", so without
-  it there is only the header.
+  it only the header and any group headings are drawn.
 - `Pagination` shows "1–50 of 120" and the pages beside; `CursorPagination` goes back to the first page or on to the
   next. A control that leads nowhere stays focusable, marked `aria-disabled`. Numbers are formatted by
   `labels.range`.

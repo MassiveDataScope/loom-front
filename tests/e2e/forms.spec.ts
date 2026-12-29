@@ -97,6 +97,9 @@ test("draws the select as tall as the text field beside it, and taller when its 
 
   expect(await heightOf(room)).toBe(await heightOf(booking.guest));
 
+  await room.evaluate((select: HTMLSelectElement) => (select.size = 1));
+  expect(await heightOf(room)).toBe(await heightOf(booking.guest));
+
   await room.evaluate((select: HTMLSelectElement) => (select.style.fontSize = "3rem"));
   expect(await heightOf(room)).toBeGreaterThanOrEqual(48 * 1.2);
 });

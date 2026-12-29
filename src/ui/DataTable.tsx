@@ -84,7 +84,7 @@ interface EmptyBodyProps {
 
 /** The one cell of a table without rows; none when there are rows or nothing to say. */
 function EmptyBody({ isEmpty, colSpan, children }: EmptyBodyProps) {
-  if (!isEmpty || children === undefined || children === null || children === false) return null;
+  if (!isEmpty || children === undefined || children === null || typeof children === "boolean") return null;
   return (
     <tbody>
       <tr>

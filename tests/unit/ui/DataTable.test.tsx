@@ -227,6 +227,7 @@ describe("a table with no rows", () => {
     ["without it", undefined],
     ["given null", null],
     ["given false", false],
+    ["given true", true],
   ])("has only its header %s", (_how, empty) => {
     render(<DataTable label="Parts" columns={COLUMNS} rows={[]} rowKey={keyOf} empty={empty} />);
     expect(screen.getAllByRole("row")).toHaveLength(1);
