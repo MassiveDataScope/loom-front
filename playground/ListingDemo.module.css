@@ -1,0 +1,21 @@
+.listing {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--nt-space-4);
+}
+
+/* A height of its own, so that the header stays while the rows scroll. */
+.frame {
+  max-block-size: 18rem;
+}
+
+@media (max-width: 40rem) {
+  .listing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wideOnly {
+    display: none;
+  }
+}

@@ -23,6 +23,20 @@ const SESSION_BUDGET_BYTES = 5 * 1024;
 const WARNING_BUDGET_BYTES = 2.5 * 1024;
 /** The query layer's own code: not TanStack Query, React, `ui` or `core` (spec 014, delivery 2). */
 const QUERY_BUDGET_BYTES = 3.5 * 1024;
+/** What tables and listings add to `ui` (spec 014, delivery 3). */
+const LISTING_BUDGET_BYTES = 3.25 * 1024;
+const LISTING_PIECES = [
+  "DataTable",
+  "Pagination",
+  "CursorPagination",
+  "FacetList",
+  "FilterTags",
+  "DEFAULT_PAGINATION_LABELS",
+  "DEFAULT_CURSOR_PAGINATION_LABELS",
+  "DEFAULT_FILTER_TAGS_LABELS",
+  "SELECTION_SOURCES",
+  "SORT_DIRECTIONS",
+];
 const QUERY_LAYER = ["QueryStore", "QueryStoreProvider", "useRead", "useCommand", "QueryView", "DEFAULT_QUERY_LABELS"];
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
@@ -210,6 +224,17 @@ describe("the built package", () => {
     const withWarning = await built.downloadOf("session.js", [...COOKIE_SESSION, ...CLOSING_WARNING]);
     expect(withWarning).toBeGreaterThan(session);
     expect(withWarning - session).toBeLessThanOrEqual(WARNING_BUDGET_BYTES);
+  });
+
+  it("adds at most 3.25 kB to ui for tables and listings", async () => {
+    const isPackage = (id: string) => /^[@a-z]/.test(id);
+    const all = built.exportedNamesOf("ui.js");
+    const before = all.filter((name) => !LISTING_PIECES.includes(name));
+    expect(all.length - before.length).toBe(LISTING_PIECES.length);
+    const added =
+      (await built.downloadOf("ui.js", all, isPackage)) - (await built.downloadOf("ui.js", before, isPackage));
+    expect(added).toBeGreaterThan(1024);
+    expect(added).toBeLessThanOrEqual(LISTING_BUDGET_BYTES);
   });
 
   it("adds at most 3.5 kB of its own for reading and sending", async () => {

@@ -1,0 +1,48 @@
+.list {
+  display: grid;
+  gap: var(--nt-space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list .choice {
+  display: flex;
+  inline-size: 100%;
+  padding: 0 var(--nt-space-3);
+  text-align: start;
+}
+
+.choice::before {
+  content: "";
+  flex: none;
+  inline-size: var(--nt-space-2);
+  block-size: var(--nt-space-2);
+  border-radius: var(--nt-radius-full);
+}
+
+.choice[aria-current="true"],
+.choice[aria-pressed="true"] {
+  font-weight: var(--nt-font-weight-strong);
+}
+
+.choice[aria-current="true"]::before,
+.choice[aria-pressed="true"]::before {
+  background: var(--nt-color-brand);
+}
+
+.count {
+  margin-inline-start: auto;
+  color: var(--nt-color-text-subtle);
+  font-size: var(--nt-font-size-sm);
+  font-feature-settings: var(--nt-font-features-data);
+}
+
+/* Forced colours drop backgrounds: the mark keeps the system's highlight. */
+@media (forced-colors: active) {
+  .choice[aria-current="true"]::before,
+  .choice[aria-pressed="true"]::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

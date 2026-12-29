@@ -72,6 +72,7 @@ describe("the surfaces' shared corner", () => {
     ["src/grid/ResultsGrid.module.css", ".scroll"],
     ["src/grid/ResultsGrid.module.css", ".notice"],
     ["src/grid/ResultsGrid.module.css", ".detail"],
+    ["src/ui/DataTable.module.css", ".frame"],
   ])("rounds %s %s alike", (path, selector) => {
     expect(CssModule.read(path).rule(selector)).toMatch(/border-radius:\s*var\(--nt-radius-md\)/);
   });

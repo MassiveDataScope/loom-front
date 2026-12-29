@@ -1,0 +1,124 @@
+/* Wide tables scroll inside their frame, never the page. */
+.frame {
+  overflow: auto;
+  max-inline-size: 100%;
+  border: var(--nt-border-width) solid var(--nt-color-border);
+  border-radius: var(--nt-radius-md);
+  background: var(--nt-color-bg);
+}
+
+.frame:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
+/* Separate borders: collapsed ones do not travel with a header that stays. */
+.table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--nt-font-size-md);
+  font-feature-settings: var(--nt-font-features-data);
+  text-align: start;
+}
+
+.table th,
+.table td {
+  padding: var(--nt-space-2) var(--nt-space-3);
+  border-block-end: var(--nt-border-width) solid var(--nt-color-border-subtle);
+  font-weight: var(--nt-font-weight-regular);
+  text-align: start;
+}
+
+.table [data-align="end"] {
+  text-align: end;
+}
+
+.table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  border-block-end-color: var(--nt-color-border);
+  background: var(--nt-color-surface);
+  color: var(--nt-color-text-muted);
+  font-size: var(--nt-font-size-sm);
+  font-weight: var(--nt-font-weight-medium);
+}
+
+.table .group th {
+  background: var(--nt-color-surface-sunken);
+  font-weight: var(--nt-font-weight-strong);
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nt-space-1);
+  min-block-size: var(--nt-size-control);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation; /* no wait for a double tap */
+}
+
+.sort:hover {
+  color: var(--nt-color-text);
+}
+
+.sort:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+  border-radius: var(--nt-radius-sm);
+}
+
+/* Room for the arrow on every sortable header, so that sorting moves nothing. */
+.arrow {
+  inline-size: 1em;
+}
+
+[aria-sort="ascending"] .arrow::after {
+  content: "↑";
+}
+
+[aria-sort="descending"] .arrow::after {
+  content: "↓";
+}
+
+.row[tabindex] {
+  cursor: pointer;
+}
+
+.row[tabindex]:hover {
+  background: var(--nt-color-surface-hover);
+}
+
+.row[aria-selected="true"],
+.row[aria-selected="true"]:hover {
+  background: var(--nt-color-selection);
+}
+
+/* The selected row's mark, which tells it apart without its ground. */
+.row[aria-selected="true"] > :first-child {
+  box-shadow: inset var(--nt-focus-width) 0 var(--nt-color-brand);
+}
+
+.row:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: calc(-1 * var(--nt-focus-width));
+}
+
+/* Forced colours drop grounds and shadows: the selected row takes the system's highlight. */
+@media (forced-colors: active) {
+  .row[aria-selected="true"] > * {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .row[aria-selected="true"] a {
+    color: HighlightText;
+  }
+}

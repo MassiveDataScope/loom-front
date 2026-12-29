@@ -1,0 +1,40 @@
+/* The link or button the pieces of navigation share: its reset, its focus and how it looks when it leads nowhere. */
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nt-space-2);
+  box-sizing: border-box;
+  min-inline-size: var(--nt-size-control);
+  min-block-size: var(--nt-size-control);
+  border: var(--nt-border-width) solid transparent;
+  border-radius: var(--nt-radius-full);
+  background: none;
+  color: var(--nt-color-text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation; /* no wait for a double tap */
+}
+
+.control:hover {
+  background: var(--nt-color-surface-hover);
+  color: var(--nt-color-text);
+  text-decoration: none;
+}
+
+.control:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
+.control[aria-disabled="true"] {
+  background: none;
+  color: var(--nt-color-text-subtle);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .control[aria-disabled="true"] {
+    color: GrayText;
+  }
+}

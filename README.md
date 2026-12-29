@@ -19,6 +19,7 @@ from which each product, or each client, assembles its own front end. It never i
 - [Entry points](#entry-points)
 - [Usage](#usage)
 - [Rows from JSON or Arrow](#rows-from-json-or-arrow)
+- [Tables and listings](#tables-and-listings)
 - [Charts](#charts)
 - [Live data](#live-data)
 - [Reading and sending](#reading-and-sending)
@@ -51,22 +52,22 @@ Requirements:
 
 Each layer is a subpath export. Code that only speaks JSON installs neither Arrow nor React.
 
-| Subpath                    | Provides                                                                                                                                                                                                                                | Requires                                                                |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`, `SignInFailure`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices))                     | nothing                                                                 |
-| `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                                                            | `openapi-fetch` (installed as a dependency)                             |
-| `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                                                         | `apache-arrow` ^18.1                                                    |
-| `data`                     | `TabularSource`, the one way the grid reads rows, `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow)), and `LiveTable`, for rows that keep arriving                                         | nothing                                                                 |
-| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))                                               | nothing                                                                 |
-| `session`                  | `Session`, `CookieSessionGateway`, `TokenSessionGateway`, `WebSessionTabs`, `ReturnPath`; `SessionExpiry`, the closing warning, with `WebPersonActivity` and the `SessionClock` and `PersonActivity` ports (see [Session](#session))    | nothing                                                                 |
-| `react`                    | `useQuerySession`, `useSession`, `useSessionExpiry`                                                                                                                                                                                     | `react` ^19                                                             |
-| `query`                    | `QueryStore`, `useRead`, `useCommand` and `QueryView`: one request for each piece of data, commands sent once (see [Reading and sending](#reading-and-sending))                                                                         | `react` ^19, `@tanstack/react-query` ^5.108.9                           |
-| `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`; `SignInError`, `AccountMenu`, `AccessDenied`, `SessionExpiryDialog`; `ErrorBoundary` | `react` ^19                                                             |
-| `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                                                             | `react` ^19, `@tanstack/react-virtual` ^3.14                            |
-| `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `RangeChart`, `Histogram`, `ScatterChart`, `Heatmap` and `StateTimeline` over any `TabularSource`, and `Figure` (see [Charts](#charts))                                                           | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
-| `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                                                         | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport`                  |
-| `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                                                        | `vitest` ^4, `apache-arrow` ^18.1                                       |
-| `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                                                          | —                                                                       |
+| Subpath                    | Provides                                                                                                                                                                                                                                                                                                                                                            | Requires                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`, `SignInFailure`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices))                                                                                                                                                 | nothing                                                                 |
+| `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                                                                                                                                                                                        | `openapi-fetch` (installed as a dependency)                             |
+| `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                                                                                                                                                                                     | `apache-arrow` ^18.1                                                    |
+| `data`                     | `TabularSource`, the one way the grid reads rows, `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow)), and `LiveTable`, for rows that keep arriving                                                                                                                                                                     | nothing                                                                 |
+| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))                                                                                                                                                                           | nothing                                                                 |
+| `session`                  | `Session`, `CookieSessionGateway`, `TokenSessionGateway`, `WebSessionTabs`, `ReturnPath`; `SessionExpiry`, the closing warning, with `WebPersonActivity` and the `SessionClock` and `PersonActivity` ports (see [Session](#session))                                                                                                                                | nothing                                                                 |
+| `react`                    | `useQuerySession`, `useSession`, `useSessionExpiry`                                                                                                                                                                                                                                                                                                                 | `react` ^19                                                             |
+| `query`                    | `QueryStore`, `useRead`, `useCommand` and `QueryView`: one request for each piece of data, commands sent once (see [Reading and sending](#reading-and-sending))                                                                                                                                                                                                     | `react` ^19, `@tanstack/react-query` ^5.108.9                           |
+| `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `DataTable`, `Pagination`, `CursorPagination`, `FacetList`, `FilterTags` (see [Tables and listings](#tables-and-listings)), `Column`/`ColumnType`, `ThemePreference`; `SignInError`, `AccountMenu`, `AccessDenied`, `SessionExpiryDialog`; `ErrorBoundary` | `react` ^19                                                             |
+| `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                                                                                                                                                                                         | `react` ^19, `@tanstack/react-virtual` ^3.14                            |
+| `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `RangeChart`, `Histogram`, `ScatterChart`, `Heatmap` and `StateTimeline` over any `TabularSource`, and `Figure` (see [Charts](#charts))                                                                                                                                                                                       | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
+| `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                                                                                                                                                                                     | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport`                  |
+| `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                                                                                                                                                                                    | `vitest` ^4, `apache-arrow` ^18.1                                       |
+| `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                                                                                                                                                                                      | —                                                                       |
 
 The library ships no product vocabulary. `Icon` draws the SVG path it receives in `path`; each product keeps its
 own icons and components.
@@ -226,6 +227,87 @@ Columns are declared, never guessed. Their types are:
   position on an axis, rounded to the nearest double.
 - **Language.** `JsonTable` accepts the same `locale` and `timeZone` as `CellFormatter` (see
   [Locale-aware values](#locale-aware-values)).
+
+## Tables and listings
+
+`DataTable` (`ui`) draws a real `<table>` from columns declared as data, with rows or groups of rows. It is
+controlled: the selection, the order, the page and the filters are the host's, and the rows stay as they are until
+the host gives others.
+
+<!-- readme-table-example:start -->
+
+```tsx
+import { useState } from "react";
+import { DataTable, Pagination, type DataTableColumn, type TableSort } from "@massivedatascope/loom-front/ui";
+
+interface Part {
+  readonly id: string;
+  readonly name: string;
+  readonly stock: number;
+}
+
+const PARTS: readonly Part[] = [
+  { id: "a", name: "Axle", stock: 4 },
+  { id: "b", name: "Bolt", stock: 90 },
+  { id: "c", name: "Cam", stock: 12 },
+];
+const LIMIT = 2;
+const COLUMNS: readonly DataTableColumn<Part>[] = [
+  { key: "name", header: "Part", cell: (part) => part.name, isRowHeader: true, isSortable: true },
+  { key: "stock", header: "Stock", cell: (part) => part.stock, alignment: "end" },
+];
+
+export function Stock() {
+  const [sort, setSort] = useState<TableSort>({ column: "name", direction: "ascending" });
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<string | null>(null);
+  // A server does this part: the table only asks for an order.
+  const sorted = sort.direction === "ascending" ? PARTS : [...PARTS].reverse();
+
+  return (
+    <>
+      <DataTable
+        label="Parts"
+        columns={COLUMNS}
+        rows={sorted.slice((page - 1) * LIMIT, page * LIMIT)}
+        rowKey={(part) => part.id}
+        selection={{ selectedKey: selected, onSelect: (part) => setSelected(part.id) }}
+        sorting={{ current: sort, onSort: setSort }}
+      />
+      <Pagination
+        label="Pages of parts"
+        page={page}
+        limit={LIMIT}
+        totalCount={PARTS.length}
+        hasNext={page * LIMIT < PARTS.length}
+        onChoose={setPage}
+      />
+    </>
+  );
+}
+```
+
+<!-- readme-table-example:end -->
+
+- With `selection` (`{ selectedKey, onSelect, onOpen? }`) the table is a grid with one tab stop: arrows, Home and End
+  move and select, Space selects, Enter and a double click open. `onSelect` says whether the pointer or the keyboard
+  chose, to add a history entry or replace it. A click or a key born in a control inside a cell stays with that control.
+- The row with the focus is the tab stop while it has it. If a redraw moves it or takes it away, the focus goes to the
+  same row, or to the tab stop; it is never taken from another control.
+- The selected row is brought into view when the table arrives or the selection comes from outside. Give the frame a
+  height with `className` and the header stays at its top, never over the row in use. `ref` gives `focusRow(key)`, to
+  give the focus back after closing a panel.
+- With `sorting` (`{ current, onSort }`) each column marked `isSortable` has a button in its header. A column's
+  `className` goes on its header and cells, to hide it on a narrow screen. Keep `columns` and `rows` between draws and
+  selecting redraws only two rows.
+- `Pagination` shows "1–50 of 120" and the pages beside; `CursorPagination` goes back to the first page or on to the
+  next. A control that leads nowhere stays focusable, marked `aria-disabled`. Numbers are formatted by
+  `labels.range`.
+- `FacetList` is one choice among several with optional counts, an option with none cannot be chosen. `FilterTags`
+  shows the filters in force, each removable; a tag with `isIdle` says that it filters nothing.
+- The pieces of navigation take `hrefOf`, to be links, or `onChoose`, to be buttons: exactly one of the two.
+- A listing that reads from the server has to keep the last answer while the next one comes, or what had the focus
+  leaves the screen with it.
 
 ## Charts
 
