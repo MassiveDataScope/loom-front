@@ -1,17 +1,18 @@
 import { useCallback, useMemo } from "react";
-import { BarModel } from "./bar-model.js";
+import type { TabularSource } from "../data/index.js";
+import { BarDrawing } from "./bar-drawing.js";
+import { BarModels } from "./bar-models.js";
 import { BarStack, type BarLayout } from "./bar-stack.js";
 import { BarTableSource } from "./bar-table-source.js";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
-import type { PlotContent } from "./engine/canvas-plot.js";
-import { DEFAULT_CHART_LABELS } from "./labels.js";
+import { DEFAULT_CHART_LABELS, type ChartLabels } from "./labels.js";
 import type { ChartProblem, ChartSeries, ReferenceLine, RowSelection } from "./series.js";
 import { SeriesPalette } from "./series-palette.js";
 import { SeriesData } from "./series-data.js";
 import { useByValue } from "./use-by-value.js";
 import { useProblemReport } from "./use-problem-report.js";
-import { useChartSource, useSeriesStyles, useSourceRead } from "./use-chart-source.js";
+import { useChartSource, useSeriesStyles, useSourceRead, type ChartSource } from "./use-chart-source.js";
 
 export type BarChartProps = ChartProps<RowSelection> & {
   /** The column that names each group of bars. Every row is a group, in the order of the rows, repeated name or not. */
@@ -35,36 +36,25 @@ export type BarChartProps = ChartProps<RowSelection> & {
 
 const NO_REFERENCES: readonly ReferenceLine[] = [];
 
-/** Bars per row from zero, one per series. */
-export function BarChart({
-  labels: labelOverrides,
-  category,
-  series: seriesProp,
-  references: referencesProp = NO_REFERENCES,
-  orientation = "vertical",
-  layout = "grouped",
-  onProblem,
-  ...props
-}: Readonly<BarChartProps>) {
-  const labels = { ...DEFAULT_CHART_LABELS, ...labelOverrides };
+interface BarRowsOptions {
+  readonly source: TabularSource;
+  readonly category: string;
+  readonly series: readonly ChartSeries[];
+  readonly layout: BarLayout;
+  readonly labels: ChartLabels;
+  readonly onProblem: ((problem: ChartProblem) => void) | undefined;
+}
+
+/** The rows of a bar chart, what its layout refuses of them, told to the product, and what its table lists. */
+function useBarRows(rows: ChartSource, { source, category, series, layout, labels, onProblem }: BarRowsOptions) {
   const { total: totalName, shareColumn, formatNumber, formatShare } = labels;
-  // The axis and the references of shares are written as shares.
-  const formatAxis = layout === "percent" ? formatShare : formatNumber;
-  const series = useByValue(seriesProp);
-  const references = useByValue(referencesProp);
-  const rows = useChartSource(props.source);
-  const { firstRow } = rows;
-  const lineStyles = useSeriesStyles(series, true);
-  const styles = useByValue(
-    lineStyles.map((style) => ({ ...style, glyph: { hatch: SeriesPalette.variantOf(style) } })),
-  );
   const data = useSourceRead(
     rows,
     useCallback(() => {
       const names = series.map(({ column }) => column);
-      const read = SeriesData.readRows(props.source, category, names);
+      const read = SeriesData.readRows(source, category, names);
       return read?.hasValues ? read : undefined;
-    }, [props.source, category, series]),
+    }, [source, category, series]),
   );
   const refused = useMemo(
     () => (data && layout !== "grouped" ? new BarStack(data, series.length).firstRefused() : undefined),
@@ -79,41 +69,60 @@ export function BarChart({
           write: refused.kind === "negative_in_stack" ? labels.negativeInStack : labels.totalTooLarge,
         }
       : undefined,
-    firstRow,
+    rows.firstRow,
     onProblem,
   );
-  const model = data && !refused ? new BarModel(data, styles, firstRow, layout, labels) : undefined;
   const tableSource = useMemo(
     () =>
       layout === "grouped"
         ? undefined
-        : new BarTableSource(props.source, series, layout === "percent", {
+        : new BarTableSource(source, series, layout === "percent", {
             total: totalName,
             shareColumn,
             formatNumber,
             formatShare,
           }),
-    [props.source, series, layout, totalName, shareColumn, formatNumber, formatShare],
+    [source, series, layout, totalName, shareColumn, formatNumber, formatShare],
   );
 
-  const content = useMemo((): PlotContent | undefined => {
+  return { data, refused, problem, tableSource };
+}
+
+/** Bars per row from zero, one per series. */
+export function BarChart({
+  labels: labelOverrides,
+  category,
+  series: seriesProp,
+  references: referencesProp = NO_REFERENCES,
+  orientation = "vertical",
+  layout = "grouped",
+  onProblem,
+  ...props
+}: Readonly<BarChartProps>) {
+  const labels = { ...DEFAULT_CHART_LABELS, ...labelOverrides };
+  const { formatNumber, formatShare } = labels;
+  // The axis and the references of shares are written as shares.
+  const formatAxis = layout === "percent" ? formatShare : formatNumber;
+  const series = useByValue(seriesProp);
+  const references = useByValue(referencesProp);
+  const rows = useChartSource(props.source);
+  const { firstRow } = rows;
+  const lineStyles = useSeriesStyles(series, true);
+  const styles = useByValue(
+    lineStyles.map((style) => ({ ...style, glyph: { hatch: SeriesPalette.variantOf(style) } })),
+  );
+  const { data, refused, problem, tableSource } = useBarRows(rows, {
+    source: props.source,
+    category,
+    series,
+    layout,
+    labels,
+    onProblem,
+  });
+  const model = data && !refused ? BarModels.of(data, styles, firstRow, layout, labels) : undefined;
+  const content = useMemo(() => {
     if (!data || refused) return undefined;
-    const rules = references.map(({ value }) => value);
-    const geometry = new BarModel(data, styles, firstRow, layout, DEFAULT_CHART_LABELS);
-    // Read now, so that a drawing kept while the next rows load does not ask a source that has moved on.
-    const names = Array.from({ length: data.count }, (_, position) => data.xText(position));
-    return {
-      isTime: false,
-      isHorizontal: orientation === "horizontal",
-      x: [-0.5, data.count - 0.5],
-      y: geometry.valueSpan(rules),
-      rules,
-      formatNumber: formatAxis,
-      categories: { count: data.count, label: (place) => names[place] ?? "" },
-      lines: () => [],
-      shapes: () =>
-        styles.map(({ paint, glyph }, index) => ({ paint, hatch: glyph.hatch, boxes: geometry.boxesOf(index) })),
-    };
+    return BarDrawing.of(data, styles, { firstRow, layout, orientation, references, formatNumber: formatAxis });
   }, [data, refused, references, styles, firstRow, layout, orientation, formatAxis]);
 
   return (
