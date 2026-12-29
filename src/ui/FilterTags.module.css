@@ -1,0 +1,30 @@
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nt-space-2);
+}
+
+.tags:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
+.tags .tag {
+  padding: 0 var(--nt-space-3);
+  border-color: var(--nt-color-border-strong);
+}
+
+.tags .tag[data-idle] {
+  border-style: dashed;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nt-space-1);
+}
+
+.idle {
+  color: var(--nt-color-text-muted);
+  font-size: var(--nt-font-size-xs);
+}

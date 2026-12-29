@@ -1,0 +1,30 @@
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--nt-space-2);
+}
+
+.range {
+  margin-inline-end: auto;
+  color: var(--nt-color-text-muted);
+  font-size: var(--nt-font-size-sm);
+  font-feature-settings: var(--nt-font-features-data);
+}
+
+/* Two classes, so that the outline wins over the shared reset whatever the order of the sheets. */
+.pages .step {
+  padding: 0 var(--nt-space-4);
+  border-color: var(--nt-color-border-strong);
+}
+
+.pages .step[aria-disabled="true"] {
+  border-color: var(--nt-color-border);
+}
+
+@media (forced-colors: active) {
+  .pages .step[aria-disabled="true"] {
+    border-color: GrayText;
+  }
+}

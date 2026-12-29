@@ -47,3 +47,26 @@ export {
   type SessionExpiryLabels,
   type SignInErrorLabels,
 } from "./session-labels.js";
+export { DataTable, type DataTableProps } from "./DataTable.js";
+export {
+  SELECTION_SOURCES,
+  SORT_DIRECTIONS,
+  type DataTableColumn,
+  type DataTableGroup,
+  type SelectionSource,
+  type TableSelection,
+  type TableSort,
+  type TableSorting,
+} from "./table-types.js";
+export type { DataTableHandle } from "./use-table-handle.js";
+export { CursorPagination, Pagination, type CursorPaginationProps, type PaginationProps } from "./Pagination.js";
+export {
+  DEFAULT_CURSOR_PAGINATION_LABELS,
+  DEFAULT_PAGINATION_LABELS,
+  type CursorPaginationLabels,
+  type PaginationLabels,
+} from "./pagination-labels.js";
+export { FacetList, type FacetListProps, type FacetOption } from "./FacetList.js";
+export { FilterTags, type FilterTag, type FilterTagsProps } from "./FilterTags.js";
+export { DEFAULT_FILTER_TAGS_LABELS, type FilterTagsLabels } from "./filter-tags-labels.js";
+export type { Destination } from "./destination.js";
