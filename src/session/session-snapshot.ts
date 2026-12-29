@@ -1,3 +1,4 @@
+import { KeptSnapshot } from "../core/kept-snapshot.js";
 import { Listeners } from "../core/listeners.js";
 import type { SessionAccount } from "../core/index.js";
 
@@ -12,27 +13,36 @@ export type EndReason = (typeof END_REASONS)[number];
 export const SIGN_OUT_STATES = ["none", "pending", "confirmed", "unconfirmed"] as const;
 export type SignOutState = (typeof SIGN_OUT_STATES)[number];
 
-/** What the session is doing. Immutable: a change makes a new snapshot. */
-export interface SessionSnapshot {
-  readonly state: SessionState;
-  /** Who is signed in; `null` unless a session is open or being renewed. */
-  readonly account: SessionAccount | null;
-  readonly endReason: EndReason;
-  readonly signOutState: SignOutState;
+/** Why a session is over and how its sign-out goes. `signed_out` with `none`: it was asked from another tab. */
+export type SessionEnd =
+  | { readonly endReason: "none" | "expired"; readonly signOutState: "none" }
+  | { readonly endReason: "signed_out"; readonly signOutState: SignOutState };
+
+interface NotOver {
+  readonly endReason: "none";
+  readonly signOutState: "none";
 }
+
+/**
+ * What the session is doing. Immutable: a change makes a new snapshot. `account` is who is signed in: always there
+ * while open, never once ended.
+ */
+export type SessionSnapshot =
+  | ({ readonly state: "checking"; readonly account: null } & NotOver)
+  | ({ readonly state: "open"; readonly account: SessionAccount } & NotOver)
+  | ({ readonly state: "renewing"; readonly account: SessionAccount | null } & NotOver)
+  | ({ readonly state: "ended"; readonly account: null } & SessionEnd);
+
+/** What every session that is not over says of its end. */
+export const NOT_OVER: NotOver = /* @__PURE__ */ Object.freeze({ endReason: "none", signOutState: "none" });
 
 /** The snapshot in force and those to be told when it changes. */
 export class SnapshotStore {
-  private current: SessionSnapshot = Object.freeze({
-    state: "checking",
-    account: null,
-    endReason: "none",
-    signOutState: "none",
-  });
+  private readonly kept = new KeptSnapshot<SessionSnapshot>({ state: "checking", account: null, ...NOT_OVER });
   private readonly listeners = new Listeners();
 
   get snapshot(): SessionSnapshot {
-    return this.current;
+    return this.kept.value;
   }
 
   subscribe(listener: () => void): () => void {
@@ -40,21 +50,16 @@ export class SnapshotStore {
   }
 
   /** @returns Whether anything changed; nobody is told yet. */
-  store(change: Partial<SessionSnapshot>): boolean {
-    const next = { ...this.current, ...change };
-    if (change.account) next.account = this.keptAccount(change.account);
-    const keys = Object.keys(next) as (keyof SessionSnapshot)[];
-    if (keys.every((key) => next[key] === this.current[key])) return false;
-    this.current = Object.freeze(next);
-    return true;
+  store(next: SessionSnapshot): boolean {
+    return this.kept.replace(next.account ? { ...next, account: this.keptAccount(next.account) } : next);
   }
 
   announce(): void {
     this.listeners.tell();
   }
 
-  publish(change: Partial<SessionSnapshot>): void {
-    if (this.store(change)) this.announce();
+  publish(next: SessionSnapshot): void {
+    if (this.store(next)) this.announce();
   }
 
   /**
@@ -62,7 +67,7 @@ export class SnapshotStore {
    * same object as before while they say the same.
    */
   private keptAccount({ id, name, roles }: SessionAccount): SessionAccount {
-    const held = this.current.account;
+    const held = this.snapshot.account;
     const isSame =
       held?.id === id &&
       held.name === name &&
