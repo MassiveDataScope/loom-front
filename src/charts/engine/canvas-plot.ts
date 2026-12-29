@@ -53,7 +53,7 @@ interface PlotStyle {
   readonly isForced: boolean;
   readonly lineWidth: number;
   readonly fontSize: number;
-  /** The colour of the labels and of the rules. */
+  /** The colour of the labels and of what parts named rows. */
   readonly text: string;
   readonly grid: string;
   /** The colour a series or a mark is drawn with: forced colours leave one tone. */
@@ -62,6 +62,8 @@ interface PlotStyle {
 
 const FORCED_COLOURS = "(forced-colors: active)";
 const FALLBACK_LINE_WIDTH = 2;
+/** Of a rule's halo: the pixels of its line and those of ground on each side. */
+const HALO_WIDTH = 4;
 const FALLBACK_FONT_SIZE = 12;
 /** Of the font size: how wide a character of a label is, on the generous side. */
 const CHARACTER_WIDTH = 0.62;
@@ -188,7 +190,8 @@ export class CanvasPlot {
   }
 
   /** From the bottom of the drawing up: bands, lines, shapes and the rules. */
-  private marks({ width, height }: PlotSize, { isForced, lineWidth, text, paintOf }: PlotStyle) {
+  private marks({ width, height }: PlotSize, style: PlotStyle) {
+    const { isForced, lineWidth, paintOf } = style;
     const content = this.content!;
     const isHorizontal = content.isHorizontal === true;
     const x = (value: number): number | Date => (content.isTime ? new Date(value) : value);
@@ -199,13 +202,23 @@ export class CanvasPlot {
     const bands = (content.bands?.(width) ?? []).flatMap((band, index) =>
       BandMarks.of(band, index, painted(band.paint)),
     );
-    const rule = { stroke: text, strokeWidth: 1, strokeDasharray: "2 3" };
     return [
       ...bands,
       ...lines,
       ...shapes.map((shape, index) => ShapeMarks.of(shape, index, painted(shape.paint))),
-      isHorizontal ? ruleX(content.rules, rule) : ruleY(content.rules, rule),
+      ...this.ruleMarks(style),
     ];
+  }
+
+  /** With named rows the rules only part one row from the next; otherwise they are references, over a halo. */
+  private ruleMarks({ isForced, text, paintOf }: PlotStyle) {
+    const { rules, rows, isHorizontal } = this.content!;
+    const across = (look: Parameters<typeof ruleY>[1]) => (isHorizontal ? ruleX(rules, look) : ruleY(rules, look));
+    const dashed = { strokeWidth: 1, strokeDasharray: "2 3" };
+    if (rows) return [across({ ...dashed, stroke: text })];
+    // The engine would otherwise draw a rule at half strength.
+    const halo = { stroke: isForced ? "Canvas" : "var(--nt-color-bg)", strokeWidth: HALO_WIDTH, strokeOpacity: 1 };
+    return [across(halo), across({ ...dashed, stroke: paintOf("var(--nt-color-text)"), strokeOpacity: 1 })];
   }
 
   /** The scale of the values: down the side, or along the foot of a horizontal plot. */
@@ -215,7 +228,8 @@ export class CanvasPlot {
     return {
       scale: scaleLinear().domain(content.y),
       nice: true,
-      grid: { stroke: grid },
+      // The engine would otherwise fade the token to a tenth.
+      grid: { stroke: grid, strokeOpacity: 1 },
       axis: this.axis(fontSize, number),
     };
   }

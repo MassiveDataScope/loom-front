@@ -86,7 +86,7 @@ export function ChartLegend({ series, references, labels }: Readonly<ChartLegend
       ))}
       {references.map(({ label, value }) => (
         <li key={`reference-${label}`} data-picture="entry">
-          <Swatch paint="var(--nt-color-text-muted)" dash="2 3" />
+          <Swatch paint="var(--nt-color-text)" dash="2 3" />
           {label}: {labels.formatNumber(value)}
         </li>
       ))}

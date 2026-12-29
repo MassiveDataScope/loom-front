@@ -72,11 +72,18 @@ test("tells the series apart by their patterns in forced colours", async ({ page
   await page.goto("/");
   const chart = new ChartPanel(page);
   await chart.show("Three series");
-  await expect.poll(async () => Object.keys(await chart.colours()).length).toBeGreaterThan(0);
+  await expect.poll(async () => (await chart.colours())[BLUE] ?? 0).toBeGreaterThan(0);
+  const themed = Object.keys(await chart.colours());
 
   await page.emulateMedia({ forcedColors: "active" });
 
-  await expect.poll(async () => Object.keys(await chart.colours())).toEqual([]);
+  // The system's own tones stay, such as that of the grid: none of the theme's does.
+  await expect
+    .poll(async () => {
+      const left = await chart.colours();
+      return themed.filter((colour) => colour in left);
+    })
+    .toEqual([]);
   const patterns = await page
     .getByRole("list", { name: "Legend" })
     .locator("line")

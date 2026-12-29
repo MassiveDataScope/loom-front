@@ -1,3 +1,4 @@
+import { ruleX, ruleY } from "@tanstack/charts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CanvasPlot, type PlotContent, type PlotScales } from "../../../src/charts/engine/canvas-plot";
 
@@ -9,7 +10,10 @@ const engine = vi.hoisted(() => {
   }
   interface Spec {
     marks: unknown[];
-    scales: { x: { axis: { ticks: Axis } }; y: { axis: { ticks: Axis }; scale: { domain(): number[] } } };
+    scales: {
+      x: { axis: { ticks: Axis }; grid?: unknown };
+      y: { axis: { ticks: Axis }; scale: { domain(): number[] }; grid?: unknown };
+    };
     theme: { foreground: string; grid: string };
   }
   interface Scene {
@@ -26,6 +30,18 @@ const engine = vi.hoisted(() => {
 });
 
 vi.mock("@tanstack/charts/canvas", () => ({ mountCanvasChart: engine.mount }));
+
+/** The options of each rule the plot asks the engine for, in drawing order. */
+const ruled = vi.hoisted(() => [] as { values: readonly number[]; options: Record<string, unknown> }[]);
+vi.mock("@tanstack/charts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@tanstack/charts")>();
+  const recorded = (values: readonly number[], options: Record<string, unknown>) => {
+    ruled.push({ values, options });
+    return original.ruleY(values);
+  };
+  return { ...original, ruleX: vi.fn(recorded), ruleY: vi.fn(recorded) };
+});
+
 const widths: number[] = [];
 const content = (extra: Partial<PlotContent> = {}): PlotContent => ({
   isTime: false,
@@ -64,6 +80,7 @@ function mounted(plotContent: PlotContent = content()) {
 
 beforeEach(() => {
   widths.length = 0;
+  ruled.length = 0;
   frames.length = 0;
   vi.clearAllMocks();
   vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
@@ -91,8 +108,8 @@ describe("CanvasPlot", () => {
     const spec = options.definition.chart({ width: 320 });
 
     expect(widths).toEqual([320]);
-    // One line, its lone values and the reference rules.
-    expect(spec.marks).toHaveLength(3);
+    // One line, its lone values and the reference rules with their halo.
+    expect(spec.marks).toHaveLength(4);
     expect(spec.scales.y.axis.ticks.format?.(2)).toBe("n2");
     expect(spec.scales.x.axis.ticks.format?.(7)).toBe("n7");
     expect(spec.theme.foreground).toBe("var(--nt-color-text-muted)");
@@ -114,6 +131,50 @@ describe("CanvasPlot", () => {
     const spec = mounted().options.definition.chart({ width: 100 });
 
     expect(spec.theme).toMatchObject({ foreground: "CanvasText", grid: "GrayText" });
+  });
+
+  it.each([false, true])("paints the grid lines at full strength, horizontal: %s", (isHorizontal) => {
+    const categories = isHorizontal ? { count: 2, label: () => "" } : undefined;
+    const spec = mounted(content({ isHorizontal, ...(categories && { categories }) })).options.definition.chart({
+      width: 100,
+      height: 100,
+    });
+
+    expect(spec.scales[isHorizontal ? "x" : "y"].grid).toEqual({
+      stroke: "var(--nt-chart-grid-color)",
+      strokeOpacity: 1,
+    });
+  });
+
+  it.each([
+    ["in the theme's colours", false, false, "var(--nt-color-text)", "var(--nt-color-bg)"],
+    ["in the system's, under forced colours", true, false, "CanvasText", "Canvas"],
+    ["down a horizontal plot", false, true, "var(--nt-color-text)", "var(--nt-color-bg)"],
+  ])("draws a reference line dashed over a solid halo, %s", (_case, matches, isHorizontal, ink, ground) => {
+    vi.stubGlobal("matchMedia", () => ({ matches }));
+    const categories = isHorizontal ? { count: 2, label: () => "" } : undefined;
+
+    mounted(content({ isHorizontal, ...(categories && { categories }) })).options.definition.chart({
+      width: 100,
+      height: 100,
+    });
+
+    expect(ruled.map(({ values }) => values)).toEqual([[3], [3]]);
+    expect(ruled.map(({ options }) => options)).toEqual([
+      { stroke: ground, strokeWidth: 4, strokeOpacity: 1 },
+      { stroke: ink, strokeWidth: 1, strokeDasharray: "2 3", strokeOpacity: 1 },
+    ]);
+    expect(isHorizontal ? vi.mocked(ruleX) : vi.mocked(ruleY)).toHaveBeenCalledTimes(2);
+  });
+
+  it("parts named rows with muted rules and no halo", () => {
+    const rows = { places: [1], label: () => "" };
+
+    mounted(content({ rows, rules: [1.5] })).options.definition.chart({ width: 100, height: 100 });
+
+    expect(ruled).toEqual([
+      { values: [1.5], options: { stroke: "var(--nt-color-text-muted)", strokeWidth: 1, strokeDasharray: "2 3" } },
+    ]);
   });
 
   it.each([false, true])("tells where values fall once drawn, on a time axis: %s", (isTime) => {
@@ -159,8 +220,8 @@ describe("CanvasPlot", () => {
       content({ lines: () => [], rules: [], bands: () => [{ paint: "var(--nt-color-text)", points }] }),
     );
 
-    // The rules are a mark of their own even when there are none.
-    expect(options.definition.chart({ width: 100 }).marks).toHaveLength(marks + 1);
+    // The rules and their halo are marks of their own even when there are none.
+    expect(options.definition.chart({ width: 100 }).marks).toHaveLength(marks + 2);
   });
 
   it("labels rows down the side, the first on top, at the places it is given", () => {

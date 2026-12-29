@@ -68,7 +68,7 @@ This block is `tests/docs/readme-charts-example.tsx`, which its test runs.
 | `Histogram`              | How the values of one column spread              | `value`, and `binCount` to fix the intervals                |
 | `ScatterChart`           | A point per row, by two measures                 | `x`, `y`, and `group` to tell them apart                    |
 
-- **What a person can do.** Point, touch or use the arrow keys to read exact values, Enter to select, and "Show table"
+- **What a person can do.** Point, touch or use the arrow keys to read each value, Enter to select, and "Show table"
   to see the same rows as a grid. Series also differ by dash, texture or shape, never by colour alone.
 - **Selection.** `onSelect` gives the row of the source as it is numbered then, or the interval in a histogram. Pass it
   back as `selection` to mark it. Copy what you need from the row at once if the source is live: old rows leave it.
@@ -79,7 +79,11 @@ This block is `tests/docs/readme-charts-example.tsx`, which its test runs.
   `"grouped"`, `"stacked"` or `"percent"`, and `orientation="horizontal"` leaves room for long names.
 - **Rows that cannot be drawn.** A negative value in a stack, a minimum above its maximum, two rows for one cell or an
   end before its start is said on screen, and `onProblem` gets its row and column, never the value.
-- **Texts and formats.** `labels` replaces any text, `formatNumber` and `formatTime` included. Time axes are in UTC.
+- **Texts and formats.** `labels` replaces any text, `formatNumber` and `formatTime` included.
+- **Language and zone.** The detail, the announcement, the names along a category axis or a lane and "Show table"
+  read as the source's cells do, so its `locale` and `timeZone` rule them (see [Locale-aware values](locale.md)).
+  `formatNumber` and `formatTime` rule the numbers and instants of the axes, which are in UTC without them: give both
+  the same zone.
 - **Content Security Policy.** Charts work under a strict one, with Trusted Types and no inline script.
 
 `Figure` shows one value with its name, its change and a small line of how it got there. The value and the change come

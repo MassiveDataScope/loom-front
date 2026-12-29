@@ -76,7 +76,7 @@ export class TimelineRows {
       const state = this.source.cell(row, this.indexes.state);
       this.spans.push({
         row,
-        lane: this.lanes.add(lane.fullText()),
+        lane: this.lanes.add(lane),
         start,
         end,
         state: state.kind === "null" ? undefined : state.fullText(),
@@ -95,8 +95,8 @@ export class TimelineRows {
     return [first, last];
   }
 
-  /** The exact text of the start or the end of a span. */
+  /** The start or the end of a span as the source shows it. */
   textOf(row: number, column: "start" | "end"): string {
-    return this.source.cell(row, this.indexes[column]).fullText();
+    return this.source.cell(row, this.indexes[column]).text;
   }
 }
