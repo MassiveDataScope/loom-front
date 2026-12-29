@@ -62,11 +62,11 @@ const CSV_PIECES = ["CsvButton", "DEFAULT_CSV_BUTTON_LABELS"];
 const IMAGE_BUDGET_BYTES = 2 * 1024;
 /**
  * What the span adds to the charts that take it (spec 014, delivery 6c). It lives inside them, so it is measured against
- * what the three downloaded before it, at commit a6632f2.
+ * what the three downloaded before it, at commit 966258f and compressed on Linux as in CI: a Mac's zlib gives 24 B less.
  */
 const SPAN_BUDGET_BYTES = 2.5 * 1024;
 const SPAN_CHARTS = ["LineChart", "AreaChart", "RangeChart"];
-const SPAN_CHARTS_BEFORE_BYTES = 22_152;
+const SPAN_CHARTS_BEFORE_BYTES = 22_191;
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
