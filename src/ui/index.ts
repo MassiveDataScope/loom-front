@@ -8,6 +8,8 @@ export {
 } from "./Button.js";
 export { DIALOG_ANCHORS, Dialog, type DialogAnchor, type DialogProps, type DialogSize } from "./Dialog.js";
 export { EmptyState, type EmptyStateProps } from "./EmptyState.js";
+export { ErrorBoundary, type BoundaryFailure, type ErrorBoundaryProps, type ErrorReport } from "./ErrorBoundary.js";
+export { DEFAULT_ERROR_BOUNDARY_LABELS, type ErrorBoundaryLabels } from "./error-boundary-labels.js";
 export { ErrorNotice, type ErrorNoticeProps } from "./ErrorNotice.js";
 export { Icon, type IconProps } from "./Icon.js";
 export { NoticeRegion, type NoticeRegionProps } from "./NoticeRegion.js";

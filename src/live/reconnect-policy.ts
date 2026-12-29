@@ -40,8 +40,13 @@ export class ReconnectPolicy {
     this.capMs = FIRST_CAP_MS;
   }
 
-  /** Whether another attempt may succeed: a network failure, a 408, 425, 429 or a 5xx. */
+  /** Whether another attempt may succeed: a network failure, a timeout, a 408, 425, 429 or a 5xx. */
   mayRetry({ code, status }: ApiError): boolean {
-    return code === "network_error" || RETRYABLE_STATUSES.has(status) || (status >= 500 && status <= 599);
+    return (
+      code === "network_error" ||
+      code === "timeout" ||
+      RETRYABLE_STATUSES.has(status) ||
+      (status >= 500 && status <= 599)
+    );
   }
 }

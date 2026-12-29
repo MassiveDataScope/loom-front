@@ -3,6 +3,7 @@ import { ApiError, type CsrfTokenSource, type SessionGuard, type TokenSource } f
 import { LinkedAbort } from "../core/linked-abort.js";
 import { HttpErrorResponse } from "./http-error-response.js";
 import { LinkedBody } from "./linked-body.js";
+import { RequestDeadline } from "./request-deadline.js";
 import { SessionExchange } from "./session-exchange.js";
 
 /** BFF mode's double-submit protection: the token's source, and the header it travels in. */
@@ -31,6 +32,13 @@ export interface LoomClientOptions {
   readonly session?: SessionGuard;
   /** Cookie policy; `"same-origin"` unless the BFF lives on another origin and the consumer asks for `"include"`. */
   readonly credentials?: RequestCredentials;
+  /**
+   * How long each send may wait for the answer's headers, in milliseconds; no limit when left out. It covers the
+   * headers only (and the body of a refusal): a successful body is never cut, however long it lasts. A `GET` or
+   * `HEAD` that runs out fails with `timeout`, which may be retried; a command ends as `unconfirmed`, as the server
+   * may have applied it. A slow query needs a client with a longer limit, or with none.
+   */
+  readonly timeoutMs?: number;
   readonly fetch?: (request: Request) => Promise<Response>;
 }
 
@@ -66,6 +74,13 @@ const SEGMENT_SEPARATOR = /[\\/]/;
  * - A command never follows a redirect.
  * - Once the session ends, nothing is sent and what was in flight fails with `ApiError` `session_ended`.
  *
+ * With `timeoutMs`, for requests to any origin:
+ * - Each send has its own time, from the moment it is handed to `fetch` until the headers arrive; a repeat after a
+ *   renewal gets another, and the renewal is not under it. A successful body is never cut.
+ * - A `GET` or `HEAD` that runs out fails with `timeout`; a command ends as `unconfirmed` and is not sent again.
+ * - A refusal whose body runs out keeps its status: the server has answered.
+ * - A slow query needs a client with a longer limit, or with none.
+ *
  * Security (architecture §4.5):
  * - The credential and the CSRF token only go to `baseUrl`'s origin, compared with the WHATWG URL
  *   algorithm, never with text patterns.
@@ -87,11 +102,13 @@ export class LoomClient<Paths extends object> {
   readonly #tokenSource?: TokenSource;
   readonly #csrf?: Required<CsrfOptions>;
   readonly #credentials: RequestCredentials;
+  readonly #timeoutMs?: number;
   readonly #sessionExchange?: SessionExchange;
 
   /**
    * @throws TypeError when `baseUrl` is relative outside a browser, where there is no page to resolve it
-   *   against, when it is not an http(s) URL, or when it carries a query, a fragment or userinfo.
+   *   against, when it is not an http(s) URL, when it carries a query, a fragment or userinfo, or when `timeoutMs`
+   *   is not a number above 0 that a timer can wait for.
    */
   constructor(options: LoomClientOptions) {
     const baseUrl = LoomClient.#absoluteBaseUrl(options.baseUrl);
@@ -103,8 +120,10 @@ export class LoomClient<Paths extends object> {
       headerName: options.csrf.headerName ?? DEFAULT_CSRF_HEADER,
     };
     this.#credentials = options.credentials ?? "same-origin";
+    if (options.timeoutMs !== undefined) RequestDeadline.assertLimit(options.timeoutMs);
+    this.#timeoutMs = options.timeoutMs;
     this.#sessionExchange =
-      options.session && new SessionExchange(options.session, (request, session) => this.#sendWithin(request, session));
+      options.session && new SessionExchange(options.session, (request, session) => this.#send(request, session));
     this.api = createClient<Paths>({
       baseUrl: baseUrl.href,
       fetch: (request) => this.#fetchGuarded(request),
@@ -164,49 +183,70 @@ export class LoomClient<Paths extends object> {
   async #fetchGuarded(request: Request): Promise<Response> {
     // Another origin's answers say nothing about the session, and it is told nothing of it.
     if (this.#sessionExchange && this.#isSameOrigin(request.url)) return this.#sessionExchange.fetch(request);
-    return this.#exchange(await this.#authorize(request));
+    return this.#send(request);
   }
 
-  async #sendWithin(request: Request, session: AbortSignal): Promise<Response> {
-    const link = new LinkedAbort([request.signal, session]);
+  /** One send, authorised afresh, under the session in force and a time limit of its own where there are such. */
+  async #send(request: Request, session?: AbortSignal): Promise<Response> {
+    const deadline = this.#timeoutMs === undefined ? undefined : new RequestDeadline(this.#timeoutMs, request.method);
+    if (!session && !deadline) return this.#exchange(await this.#authorize(request));
+    const sources = [request.signal, session, deadline?.signal].filter((source) => source !== undefined);
+    const link = new LinkedAbort(sources);
     try {
-      const authorized = await this.#authorize(request, link.signal);
-      // The session may have ended while the credential was loaded, and an injected fetch may not check.
+      const authorized = await this.#authorize(request, { signal: link.signal, session });
+      // It may have been aborted while the credential was loaded, and an injected fetch may not check.
       link.signal.throwIfAborted();
-      return await this.#exchange(authorized, link);
+      return await this.#exchange(authorized, link, deadline);
     } catch (error) {
       link.release();
       throw error;
     }
   }
 
-  async #exchange(authorized: Request, link?: LinkedAbort): Promise<Response> {
-    let response: Response;
+  async #exchange(authorized: Request, link?: LinkedAbort, deadline?: RequestDeadline): Promise<Response> {
     try {
-      response = await this.#fetch(authorized);
-      if (link) response = LinkedBody.of(response, link);
+      const response = await this.#answerTo(authorized, link, deadline);
+      // Read within the same time: the link cuts the body when it runs out.
+      if (!response.ok) throw await new HttpErrorResponse(response).toApiError();
+      return response;
+    } finally {
+      deadline?.stop();
+    }
+  }
+
+  async #answerTo(authorized: Request, link?: LinkedAbort, deadline?: RequestDeadline): Promise<Response> {
+    try {
+      const response = await (link && deadline
+        ? deadline.headersOf(() => this.#fetch(authorized), link.signal)
+        : this.#fetch(authorized));
+      return link ? LinkedBody.of(response, link) : response;
     } catch (error) {
+      // An engine or an injected fetch may fail an aborted request with an error of its own.
+      if (deadline && link?.signal.aborted) throw link.signal.reason;
       throw this.#isAbort(error) ? error : ApiError.fromNetworkFailure(error);
     }
-    if (!response.ok) throw await new HttpErrorResponse(response).toApiError();
-    return response;
   }
 
   /** The request with its credential and CSRF token when it goes to the API's origin, and the client's policies. */
-  async #authorize(request: Request, signal?: AbortSignal): Promise<Request> {
+  async #authorize(
+    request: Request,
+    { signal, session }: { signal?: AbortSignal; session?: AbortSignal } = {},
+  ): Promise<Request> {
     const headers = new Headers(request.headers);
-    if (this.#isSameOrigin(request.url)) {
-      const token = await this.#loadToken();
-      if (token) headers.set("Authorization", `Bearer ${this.#wellFormed(token, BEARER_TOKEN)}`);
-      if (this.#csrf && this.#isStateChanging(request.method)) {
-        const csrfToken = this.#loadCsrfToken(this.#csrf.source);
-        if (csrfToken) headers.set(this.#csrf.headerName, this.#wellFormed(csrfToken, HEADER_TOKEN));
-      }
-    }
+    if (this.#isSameOrigin(request.url)) await this.#attachCredentials(headers, request.method);
     // Under a session a followed command could be refused at the next address, renewed and applied again.
-    const isSessionCommand = signal !== undefined && this.#isStateChanging(request.method);
+    const isSessionCommand = session !== undefined && this.#isStateChanging(request.method);
     const redirect = isSessionCommand || this.#carriesCredential(headers) ? "error" : request.redirect;
     return new Request(request, { headers, redirect, credentials: this.#credentials, ...(signal && { signal }) });
+  }
+
+  /** For requests to the API's origin only: the caller has checked it. */
+  async #attachCredentials(headers: Headers, method: string): Promise<void> {
+    const token = await this.#loadToken();
+    if (token) headers.set("Authorization", `Bearer ${this.#wellFormed(token, BEARER_TOKEN)}`);
+    if (!this.#csrf || !this.#isStateChanging(method)) return;
+    const csrfToken = this.#loadCsrfToken(this.#csrf.source);
+    if (csrfToken) headers.set(this.#csrf.headerName, this.#wellFormed(csrfToken, HEADER_TOKEN));
   }
 
   /** Whether the request carries a credential or a CSRF token, attached here or by the caller. */

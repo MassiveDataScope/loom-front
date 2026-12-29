@@ -17,6 +17,7 @@ export const CLIENT_ERROR_CODES = [
   "stream_incomplete",
   "client_limit_exceeded",
   "unconfirmed",
+  "timeout",
   "query_running",
   "query_failed",
   "query_cancelled",
@@ -164,6 +165,21 @@ export class ApiError extends Error {
       isRetryable: true,
       cause,
     });
+  }
+
+  /** No answer within the client's time limit to a request that changes nothing; trying again may work. */
+  static fromTimeout(): ApiError {
+    return new ApiError({
+      status: NO_RESPONSE,
+      code: "timeout",
+      message: "The server did not answer in time",
+      isRetryable: true,
+    });
+  }
+
+  /** A command that went out and may have been applied: sending it again could apply it twice. */
+  static fromUnknownOutcome(): ApiError {
+    return ApiError.fromClientFailure("unconfirmed", "The command was sent and its outcome is unknown");
   }
 
   /** A failure on the client side, with its own code; trying again will not help. */

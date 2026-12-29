@@ -50,21 +50,21 @@ Requirements:
 
 Each layer is a subpath export. Code that only speaks JSON installs neither Arrow nor React.
 
-| Subpath                    | Provides                                                                                                                                                                                                                             | Requires                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`, `SignInFailure`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices))                  | nothing                                                                 |
-| `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                                                         | `openapi-fetch` (installed as a dependency)                             |
-| `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                                                      | `apache-arrow` ^18.1                                                    |
-| `data`                     | `TabularSource`, the one way the grid reads rows, `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow)), and `LiveTable`, for rows that keep arriving                                      | nothing                                                                 |
-| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))                                            | nothing                                                                 |
-| `session`                  | `Session`, `CookieSessionGateway`, `TokenSessionGateway`, `WebSessionTabs`, `ReturnPath`; `SessionExpiry`, the closing warning, with `WebPersonActivity` and the `SessionClock` and `PersonActivity` ports (see [Session](#session)) | nothing                                                                 |
-| `react`                    | `useQuerySession`, `useSession`, `useSessionExpiry`                                                                                                                                                                                  | `react` ^19                                                             |
-| `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`; `SignInError`, `AccountMenu`, `AccessDenied`, `SessionExpiryDialog`               | `react` ^19                                                             |
-| `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                                                          | `react` ^19, `@tanstack/react-virtual` ^3.14                            |
-| `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `RangeChart`, `Histogram`, `ScatterChart`, `Heatmap` and `StateTimeline` over any `TabularSource`, and `Figure` (see [Charts](#charts))                                                        | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
-| `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                                                      | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport`                  |
-| `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                                                     | `vitest` ^4, `apache-arrow` ^18.1                                       |
-| `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                                                       | —                                                                       |
+| Subpath                    | Provides                                                                                                                                                                                                                                | Requires                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `core`                     | `ApiError` (the only error screens see), `Violation`, the `TokenSource` and `CsrfTokenSource` ports, `CLIENT_ERROR_CODES`, `SignInFailure`; `NoticeCenter` and `Notice`, the notice queue (see [Notices](#notices))                     | nothing                                                                 |
+| `http`                     | `LoomClient<Paths>` over `openapi-fetch`, with safe credential handling (see [Security](#security)); `CookieCsrfTokenSource`                                                                                                            | `openapi-fetch` (installed as a dependency)                             |
+| `arrow`                    | `ArrowStreamReader`, `ResultBuffer`, `CellFormatter`, the `ArrowQueryTransport` port and `ArrowQueryController`                                                                                                                         | `apache-arrow` ^18.1                                                    |
+| `data`                     | `TabularSource`, the one way the grid reads rows, `JsonTable`, its source for JSON rows (see [Rows from JSON or Arrow](#rows-from-json-or-arrow)), and `LiveTable`, for rows that keep arriving                                         | nothing                                                                 |
+| `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))                                               | nothing                                                                 |
+| `session`                  | `Session`, `CookieSessionGateway`, `TokenSessionGateway`, `WebSessionTabs`, `ReturnPath`; `SessionExpiry`, the closing warning, with `WebPersonActivity` and the `SessionClock` and `PersonActivity` ports (see [Session](#session))    | nothing                                                                 |
+| `react`                    | `useQuerySession`, `useSession`, `useSessionExpiry`                                                                                                                                                                                     | `react` ^19                                                             |
+| `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`; `SignInError`, `AccountMenu`, `AccessDenied`, `SessionExpiryDialog`; `ErrorBoundary` | `react` ^19                                                             |
+| `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                                                             | `react` ^19, `@tanstack/react-virtual` ^3.14                            |
+| `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `RangeChart`, `Histogram`, `ScatterChart`, `Heatmap` and `StateTimeline` over any `TabularSource`, and `Figure` (see [Charts](#charts))                                                           | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
+| `testing`                  | In-memory doubles of the ports a consumer implements, for any test runner (see [Testing your adapters](#testing-your-adapters))                                                                                                         | `apache-arrow` ^18.1 for `ScriptedArrowQueryTransport`                  |
+| `testing/vitest`           | Contract suites for those ports, run from Vitest                                                                                                                                                                                        | `vitest` ^4, `apache-arrow` ^18.1                                       |
+| `tokens.css`, `styles.css` | Neutral design tokens and the component styles                                                                                                                                                                                          | —                                                                       |
 
 The library ships no product vocabulary. `Icon` draws the SVG path it receives in `path`; each product keeps its
 own icons and components.
@@ -112,6 +112,30 @@ export function CreateTable() {
 
 This block is the very file that `tests/docs/readme-example.test.tsx` runs against a mocked API answering with a
 loom 422, so the example cannot silently go stale.
+
+### A time limit for requests
+
+`new LoomClient<paths>({ baseUrl: "/api/v1", timeoutMs: 10_000 })` gives each send that long to receive the
+answer's headers. Without `timeoutMs` there is no limit.
+
+- A `GET` or `HEAD` that runs out fails with `timeout`, which may be retried. A command ends as `unconfirmed`: the
+  server may have applied it, and the library never sends it again.
+- A successful body is never cut, so an Arrow stream may last longer. The body of a refusal is read within the same
+  time; if it runs out, the `ApiError` still has the status the server answered.
+- A slow query answers its headers late: give it a client with a longer limit, or with none.
+
+### A screen that fails
+
+```tsx
+<ErrorBoundary resetKey={path} onError={(error, { traceId }) => report(error, traceId)}>
+  <Screen />
+</ErrorBoundary>
+```
+
+`ErrorBoundary`, from `ui`, shows in place of its children that something failed, with a retry and the trace id
+when there is one, never the error's message or stack. A change of `resetKey` shows the children again. `labels`
+translates its words and `fallback` replaces it. Like any React error boundary, it does not see failures of event
+handlers or of asynchronous work.
 
 ### Arrow query status belongs to the product
 

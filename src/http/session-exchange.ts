@@ -1,8 +1,6 @@
 import { ApiError, type SessionGuard } from "../core/index.js";
 import { AbortRace } from "../core/abort-race.js";
-
-/** The methods that change nothing, so one may always be sent again. */
-const SAFE_METHODS = new Set(["GET", "HEAD"]);
+import { SAFE_METHODS } from "./safe-methods.js";
 
 /** An answer that arrived once the browser's credential had stopped being the session's. */
 const STALE_ANSWER = Symbol("stale answer");
@@ -42,7 +40,7 @@ export class SessionExchange {
       const isUnapplied =
         SessionExchange.isCsrfRejection(error) || (error as ApiError).challenge?.isCredentialRefused === true;
       let outcome: unknown = null;
-      if (!SAFE_METHODS.has(request.method) && !isUnapplied) outcome = isStale ? SessionExchange.unknown() : error;
+      if (!SAFE_METHODS.has(request.method) && !isUnapplied) outcome = isStale ? ApiError.fromUnknownOutcome() : error;
       await this.renewKeeping(outcome, epoch, session, request.signal);
       isRepeating = true;
       return await this.repeat(spare, session);
@@ -124,16 +122,12 @@ export class SessionExchange {
       return await this.answered(request, session);
     } catch (error) {
       if (error === STALE_ANSWER) {
-        throw SAFE_METHODS.has(request.method) ? ApiError.fromNetworkFailure(undefined) : SessionExchange.unknown();
+        throw SAFE_METHODS.has(request.method) ? ApiError.fromNetworkFailure(undefined) : ApiError.fromUnknownOutcome();
       }
       if (!SessionExchange.isSessionRefusal(error) || !error.challenge?.isCredentialRefused) throw error;
       this.guard.reportRenewedRefusal(epoch);
       throw session.aborted ? ApiError.fromSessionEnd() : error;
     }
-  }
-
-  private static unknown(): ApiError {
-    return ApiError.fromClientFailure("unconfirmed", "The command was sent and its outcome is unknown");
   }
 
   private static isRefusal(error: unknown): boolean {
