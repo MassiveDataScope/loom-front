@@ -67,6 +67,11 @@ describe("layer boundaries (constitution IV)", () => {
     ["src/session/x.ts", importOf("../live")],
     ["src/react/x.ts", importOf("../session")],
     ["src/http/x.ts", typeImportOf("../session")],
+    ["src/query/x.ts", importOf("../session")],
+    ["src/query/x.ts", importOf("../http")],
+    ["src/query/x.ts", importOf("@tanstack/react-virtual")],
+    ["src/ui/x.ts", importOf("@tanstack/react-query")],
+    ["src/react/x.ts", importOf("@tanstack/react-query")],
   ])("rejects a forbidden import in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).not.toEqual([]);
   });
@@ -95,6 +100,9 @@ describe("layer boundaries (constitution IV)", () => {
     ["src/charts/engine/x.ts", importOf("../point-reduction.js")],
     ["src/session/x.ts", importOf("../core")],
     ["src/react/x.ts", typeImportOf("../session")],
+    ["src/query/x.ts", importOf("@tanstack/react-query")],
+    ["src/query/x.ts", importOf("../ui")],
+    ["src/query/x.ts", typeImportOf("../session")],
   ])("allows the declared dependency in %s: %s", async (file, code) => {
     expect(await restrictedImports(file, code)).toEqual([]);
   });
@@ -115,6 +123,7 @@ const LAYER_TABLE = {
   ui: { values: [], types: ["core"] },
   grid: { values: ["data", "ui"], types: ["core", "arrow"] },
   charts: { values: ["data", "ui", "grid"], types: ["core"] },
+  query: { values: ["core", "ui"], types: ["session"] },
   testing: { values: [], types: ["core", "arrow", "ui", "live", "session"] },
   "testing/vitest": { values: [], types: ["core", "data", "live", "session", "arrow", "ui", "testing"] },
 } as const satisfies Record<string, { values: readonly string[]; types: readonly string[] }>;

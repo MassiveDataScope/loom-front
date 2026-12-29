@@ -21,6 +21,7 @@ from which each product, or each client, assembles its own front end. It never i
 - [Rows from JSON or Arrow](#rows-from-json-or-arrow)
 - [Charts](#charts)
 - [Live data](#live-data)
+- [Reading and sending](#reading-and-sending)
 - [Session](#session)
 - [Styles, theme and branding](#styles-theme-and-branding)
 - [Notices](#notices)
@@ -59,6 +60,7 @@ Each layer is a subpath export. Code that only speaks JSON installs neither Arro
 | `live`                     | `EventChannel`, a reconnecting Server-Sent Events channel (see [Live data](#live-data)); `EventNotices` and `WebSystemNotifier` (see [Notices from the server](#notices-from-the-server))                                               | nothing                                                                 |
 | `session`                  | `Session`, `CookieSessionGateway`, `TokenSessionGateway`, `WebSessionTabs`, `ReturnPath`; `SessionExpiry`, the closing warning, with `WebPersonActivity` and the `SessionClock` and `PersonActivity` ports (see [Session](#session))    | nothing                                                                 |
 | `react`                    | `useQuerySession`, `useSession`, `useSessionExpiry`                                                                                                                                                                                     | `react` ^19                                                             |
+| `query`                    | `QueryStore`, `useRead`, `useCommand` and `QueryView`: one request for each piece of data, commands sent once (see [Reading and sending](#reading-and-sending))                                                                         | `react` ^19, `@tanstack/react-query` ^5.108.9                           |
 | `ui`                       | Accessible components (`Button`, `Dialog`, `Tabs`, `ErrorNotice`, `NoticeRegion`, `TypeBadge`, `Icon`…), `Column`/`ColumnType`, `ThemePreference`; `SignInError`, `AccountMenu`, `AccessDenied`, `SessionExpiryDialog`; `ErrorBoundary` | `react` ^19                                                             |
 | `grid`                     | `ResultsGrid`, a virtualized table over any `TabularSource`                                                                                                                                                                             | `react` ^19, `@tanstack/react-virtual` ^3.14                            |
 | `charts`                   | `LineChart`, `AreaChart`, `BarChart`, `RangeChart`, `Histogram`, `ScatterChart`, `Heatmap` and `StateTimeline` over any `TabularSource`, and `Figure` (see [Charts](#charts))                                                           | `react` ^19, `@tanstack/charts` ^1.5.1, `@tanstack/react-virtual` ^3.14 |
@@ -441,6 +443,66 @@ A browser cannot receive a webhook. The third party calls your server, and your 
 3. The server drops the ones it already has, stores the event with an increasing `id` and answers at once.
 4. The server sends it to the connected pages the person may see it on, as `id:`, `event:` and `data:`. To a page that
    comes back with `Last-Event-ID`, it first sends what came after that id.
+
+## Reading and sending
+
+`query` reads from the server once for each piece of data and sends each command once. It builds on
+[TanStack Query](https://tanstack.com/query) (`@tanstack/react-query`, an optional peer).
+
+<!-- readme-query-example:start -->
+
+```tsx
+import { LoomClient } from "@massivedatascope/loom-front/http";
+import { QueryStore, QueryStoreProvider, QueryView, useRead, type Read } from "@massivedatascope/loom-front/query";
+import type { paths } from "./schema";
+
+const client = new LoomClient<paths>({ baseUrl: "/api/v1" });
+const bike = (id: string): Read<{ name: string }> => ({
+  key: ["bikes", id],
+  load: async ({ signal }) => (await client.api.GET("/bikes/{id}", { params: { path: { id } }, signal })).data!,
+});
+export const store = new QueryStore();
+
+function Bike({ id }: { readonly id: string }) {
+  return <QueryView query={useRead(bike(id))}>{({ name }) => <h2>{name}</h2>}</QueryView>;
+}
+
+export const App = () => (
+  <QueryStoreProvider store={store}>
+    <Bike id="7" />
+  </QueryStoreProvider>
+);
+```
+
+<!-- readme-query-example:end -->
+
+- A `Read` is `{ key, load, freshForMs? }`: the key is made of the data of the request, and `load` gets a `signal`
+  and a `load` for reading other reads through the cache. It never answers `undefined`.
+- Components with the same key share one request, started while they are drawn, so a view transition does not delay
+  it. It is cancelled once nobody waits. An answer stays fresh for 30 s; drawing again asks nothing.
+- `new QueryStore({ session })` forgets everything when the session ends or another person takes over, asks nothing
+  while it is closed, and reads what is mounted again on the next one. Renewing changes nothing.
+- `store.refresh(...prefixes)` reads again what is shown and marks the rest. `put` paints a known answer, still to be
+  read, and drops an older one on its way; `peek` gives the server's last one without asking.
+- `useCommand({ send, refreshes })` sends once at a time and never retries. It refreshes after a success and after
+  `unconfirmed`, since the server may have applied it.
+- `QueryView` draws progress, the content, a not-found, or the `ApiError` with a retry only where it may help; its
+  words are `labels`.
+
+Nothing is retried, nor asked for on window focus or on reconnecting.
+
+### Avoiding cascades of requests
+
+A request starts when something that reads it is drawn. If a child is drawn only once its parent has its answer, the
+child's request waits for the parent's.
+
+- Call every `useRead` a screen needs in the screen itself, not only in the children that show them: they all go out
+  together, and the children share them.
+- A list and a detail are two keys: changing the open record does not read the list again. `put` the summary the list
+  already has under the detail's key to paint it while the whole record arrives.
+- Data made of several answers is one composed read, `load: async ({ load }) => Promise.all(ids.map((id) =>
+load(part(id))))`: each part is asked for at most once, however many reads need it.
+- Refreshing a part does not refresh what was composed from it: give `refreshes` both keys.
 
 ## Session
 

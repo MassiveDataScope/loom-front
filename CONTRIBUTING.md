@@ -94,7 +94,7 @@ Logic lives in the object that holds the data. A module-level function is accept
 and an architecture test (`tests/architecture/loose-functions.test.ts`) enforces it:
 
 - **pure**: it works on primitive or third-party data;
-- **framework**: a component (`UpperCamelCase`) or a hook (`use…`) in `react/`, `ui/` or `grid/`, or a callback a
+- **framework**: a component (`UpperCamelCase`) or a hook (`use…`) in `react/`, `ui/`, `grid/`, `charts/` or `query/`, or a callback a
   library requires;
 - **composition**: it assembles several objects and belongs to none of them.
 
