@@ -20,6 +20,7 @@ import {
 import { ChartDemo } from "./ChartDemo";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { ErrorsDemo } from "./ErrorsDemo";
+import { FormsDemo } from "./FormsDemo";
 import { GridDemo } from "./GridDemo";
 import { ListingDemo } from "./ListingDemo";
 import { LiveDemo } from "./LiveDemo";
@@ -158,6 +159,7 @@ function Playground() {
       <LiveDemo />
       <QueryDemo />
       <Listing />
+      <FormsDemo />
       <ChartDemo />
       <NoticeDemo center={notices} />
       <ServerNoticeDemo center={notices} />

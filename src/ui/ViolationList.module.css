@@ -1,0 +1,8 @@
+.list {
+  margin: 0;
+  padding-inline-start: var(--nt-space-4);
+}
+
+.list code {
+  font-family: var(--nt-font-family-mono);
+}

@@ -38,6 +38,22 @@ const LISTING_PIECES = [
   "SORT_DIRECTIONS",
 ];
 const QUERY_LAYER = ["QueryStore", "QueryStoreProvider", "useRead", "useCommand", "QueryView", "DEFAULT_QUERY_LABELS"];
+/** What the form kit adds to `ui`, beyond the pieces it composes (spec 014, delivery 4). */
+const FORMS_BUDGET_BYTES = 3.5 * 1024;
+const FORMS_COMPOSED = ["Button", "Dialog"];
+const FORMS_KIT = [
+  "Form",
+  "TextField",
+  "SelectField",
+  "CheckboxField",
+  "RadioField",
+  "DateField",
+  "PeriodField",
+  "ConfirmDialog",
+  "DEFAULT_FORM_LABELS",
+  "DEFAULT_PERIOD_LABELS",
+  "DEFAULT_CONFIRM_DIALOG_LABELS",
+];
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
@@ -242,6 +258,14 @@ describe("the built package", () => {
     const bytes = await built.downloadOf("query.js", QUERY_LAYER, (id) => shared.has(id) || /^[@a-z]/.test(id));
     expect(bytes).toBeGreaterThan(1024);
     expect(bytes).toBeLessThanOrEqual(QUERY_BUDGET_BYTES);
+  });
+
+  it("adds at most 3.5 kB to ui for forms and dates", async () => {
+    const isPackage = (id: string) => /^[@a-z]/.test(id);
+    const composed = await built.downloadOf("ui.js", FORMS_COMPOSED, isPackage);
+    const withForms = await built.downloadOf("ui.js", [...FORMS_COMPOSED, ...FORMS_KIT], isPackage);
+    expect(withForms - composed).toBeGreaterThan(1024);
+    expect(withForms - composed).toBeLessThanOrEqual(FORMS_BUDGET_BYTES);
   });
 
   it("loads a chart's table, and what only the table needs, when it is opened", () => {

@@ -25,6 +25,16 @@ describe("ErrorNotice", () => {
     expect(within(alert).getByText("too long")).toBeTruthy();
   });
 
+  it("lists a violation the server repeats as many times as it sends it, without complaint", () => {
+    const complaints = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const twice = [new Violation("sql", "too long"), new Violation("sql", "too long")];
+    render(<ErrorNotice error={new ApiError({ status: 422, code: "c", message: "m", violations: twice })} />);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(complaints).not.toHaveBeenCalled();
+    complaints.mockRestore();
+  });
+
   it("shows no trace id and no list when the error has none", () => {
     render(<ErrorNotice error={ApiError.fromClientFailure("over_budget", "Too big")} />);
     const alert = screen.getByRole("alert");
