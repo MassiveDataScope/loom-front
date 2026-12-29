@@ -1,11 +1,11 @@
 import { useState } from "react";
+import { DEFAULT_QUERY_LABELS, QueryView } from "../src/query";
 import {
   DataTable,
   EmptyState,
   FacetList,
   FilterTags,
   Pagination,
-  Progress,
   type DataTableColumn,
   type TableSort,
 } from "../src/ui";
@@ -93,26 +93,30 @@ function LampTable({ found, sort, onSort }: LampTableProps) {
   );
 }
 
+const LOADING_LAMPS = { ...DEFAULT_QUERY_LABELS, loading: "Loading lamps" };
+
 /** The lamps, narrowed by facets and words, in a grouped and sortable table with numbered pages. */
 export function LampListing({ shelf }: { readonly shelf: ListingShelf }) {
   const search = useLampSearch(shelf);
-  const { found } = search;
-  if (!found) return <Progress label="Loading lamps" />;
   return (
-    <div className={styles.listing}>
-      <FinishFacets found={found} selected={search.finish} onChoose={search.chooseFinish} />
-      <div className={page.stack}>
-        <SearchWords words={search.words} known={shelf.knownWords} onRemove={search.removeWord} />
-        <LampTable found={found} sort={search.sort} onSort={search.setSort} />
-        <Pagination
-          label="Pages of lamps"
-          page={search.page}
-          limit={found.limit}
-          totalCount={found.totalCount}
-          hasNext={found.hasNext}
-          hrefOf={(target) => `#page-${target}`}
-        />
-      </div>
-    </div>
+    <QueryView query={search.found} labels={LOADING_LAMPS}>
+      {(found) => (
+        <div className={styles.listing}>
+          <FinishFacets found={found} selected={search.finish} onChoose={search.chooseFinish} />
+          <div className={page.stack}>
+            <SearchWords words={search.words} known={shelf.knownWords} onRemove={search.removeWord} />
+            <LampTable found={found} sort={search.sort} onSort={search.setSort} />
+            <Pagination
+              label="Pages of lamps"
+              page={search.page}
+              limit={found.limit}
+              totalCount={found.totalCount}
+              hasNext={found.hasNext}
+              hrefOf={(target) => `#page-${target}`}
+            />
+          </div>
+        </div>
+      )}
+    </QueryView>
   );
 }

@@ -1,5 +1,5 @@
 import { act, render, type RenderResult } from "@testing-library/react";
-import { StrictMode, type ReactNode } from "react";
+import { StrictMode, useLayoutEffect, type ReactNode } from "react";
 import { QueryStore, QueryStoreProvider, useRead, type Read } from "../../../src/query";
 
 export const MODES = [
@@ -30,15 +30,26 @@ export class Screen {
   }
 }
 
+interface ProbeProps {
+  readonly read: Read<string>;
+  readonly label?: string;
+  readonly keepsPrevious?: boolean;
+  /** Told what each commit of the probe says. */
+  readonly onPaint?: (words: string) => void;
+}
+
 /** What a read says, in one line. */
-export function Probe({ read, label = "probe" }: { readonly read: Read<string>; readonly label?: string }) {
-  const { state, retry } = useRead(read);
+export function Probe({ read, label = "probe", keepsPrevious, onPaint }: ProbeProps) {
+  const { state, retry } = useRead(read, { keepsPrevious });
   const words =
     state.status === "ready"
-      ? `${state.value}${state.isRefreshing ? " refreshing" : ""}${state.refreshError ? ` !${state.refreshError.code}` : ""}`
+      ? `${state.value}${state.isPrevious ? " previous" : ""}${state.isRefreshing ? " refreshing" : ""}${state.refreshError ? ` !${state.refreshError.code}` : ""}`
       : state.status === "failed"
         ? `failed ${state.error.code}`
         : "loading";
+  useLayoutEffect(() => {
+    onPaint?.(words);
+  });
   return (
     <p>
       [{words}]<button onClick={retry}>{`retry ${label}`}</button>

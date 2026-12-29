@@ -22,6 +22,12 @@ export interface AllowedLooseFunction {
  */
 export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   {
+    file: "src/query/use-read.ts",
+    name: "isSameOrigin",
+    motive: "pure",
+    why: "whether two answers come from the same store and generation",
+  },
+  {
     file: "tests/unit/live/recent-event-ids.test.ts",
     name: "filled",
     motive: "pure",
@@ -100,6 +106,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "registers a Vitest contract battery any OpenEventStream runs",
   },
   {
+    file: "tests/docs/readme-pages-example.tsx",
+    name: "bikes",
+    motive: "composition",
+    why: "the consumer's composition: how one of its pages is read from its server",
+  },
+  {
     file: "tests/docs/readme-query-example.tsx",
     name: "bike",
     motive: "composition",
@@ -122,6 +134,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "failed",
     motive: "pure",
     why: "a failed ReadState of an error",
+  },
+  {
+    file: "tests/unit/query/keep-previous.test.tsx",
+    name: "retry",
+    motive: "framework",
+    why: "Testing Library step: clicks the probe's retry inside act",
   },
   {
     file: "tests/unit/query/use-command.test.tsx",
