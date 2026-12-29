@@ -1,0 +1,27 @@
+/* What a menu, a panel and a tip share: a native popover, placed by use-anchored-popover. */
+.surface {
+  box-sizing: border-box;
+  position: fixed;
+  inset: auto; /* the browser centres a popover by default */
+  margin: 0;
+  inline-size: max-content;
+  max-inline-size: min(20rem, calc(100vw - 2 * var(--nt-space-2)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: var(--nt-border-width) solid var(--nt-color-border);
+  border-radius: var(--nt-radius-md);
+  background: var(--nt-color-surface-raised);
+  box-shadow: var(--nt-shadow-overlay);
+  color: var(--nt-color-text);
+  font-weight: var(--nt-font-weight-regular);
+  text-align: start;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal; /* a popover still inherits from where it sits, such as a header cell */
+  overflow-wrap: anywhere;
+}
+
+.surface:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}

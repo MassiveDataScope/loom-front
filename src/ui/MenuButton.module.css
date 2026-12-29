@@ -1,0 +1,58 @@
+/* Above the specificity of the button it narrows, whichever stylesheet loads first. */
+button.iconOnly {
+  padding-inline: 0;
+}
+
+.menu {
+  min-inline-size: min(10rem, calc(100vw - 2 * var(--nt-space-2)));
+  padding: var(--nt-space-1);
+}
+
+.item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--nt-size-control-lg);
+  padding: var(--nt-space-1) var(--nt-space-3);
+  border: 0;
+  border-radius: var(--nt-radius-sm);
+  background: none;
+  color: var(--nt-color-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--nt-color-surface-hover);
+}
+
+.item:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: calc(-1 * var(--nt-focus-width)); /* inside: the menu clips what overflows it */
+}
+
+.item[data-danger] {
+  color: var(--nt-color-danger);
+}
+
+.item[aria-disabled="true"] {
+  color: var(--nt-color-text-subtle);
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .item {
+    min-block-size: var(--nt-size-touch);
+  }
+}
+
+@media (forced-colors: active) {
+  .item[aria-disabled="true"] {
+    color: GrayText;
+  }
+}

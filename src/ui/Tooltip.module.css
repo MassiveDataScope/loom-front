@@ -1,0 +1,9 @@
+.anchor {
+  display: inline-flex;
+}
+
+.tip {
+  max-inline-size: min(16rem, calc(100vw - 2 * var(--nt-space-2)));
+  padding: var(--nt-space-1-5) var(--nt-space-2-5);
+  font-size: var(--nt-font-size-sm);
+}
