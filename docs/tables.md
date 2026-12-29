@@ -74,6 +74,9 @@ export function Stock() {
 - With `sorting` (`{ current, onSort }`) each column marked `isSortable` has a button in its header. A column's
   `className` goes on its header and cells, to hide it on a narrow screen. Keep `columns` and `rows` between draws and
   selecting redraws only two rows.
+- With no row in `rows` or in any group, `empty` is shown in one cell over all the columns, under the headings of the
+  empty groups. Give it only once the answer has arrived: the table cannot tell "none" from "still loading", so without
+  it there is only the header.
 - `Pagination` shows "1–50 of 120" and the pages beside; `CursorPagination` goes back to the first page or on to the
   next. A control that leads nowhere stays focusable, marked `aria-disabled`. Numbers are formatted by
   `labels.range`.

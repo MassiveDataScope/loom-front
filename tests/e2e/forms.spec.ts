@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { AxeFindings } from "../support/axe-findings";
 import { StrictSite } from "../support/strict-site";
 
@@ -88,6 +88,17 @@ test.describe("on a phone", () => {
     const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
   });
+});
+
+test("draws the select as tall as the text field beside it, and taller when its text grows", async ({ page }) => {
+  const booking = new BookingPage(page);
+  const room = page.getByRole("combobox", { name: "Room" });
+  const heightOf = async (field: Locator) => (await field.boundingBox())!.height;
+
+  expect(await heightOf(room)).toBe(await heightOf(booking.guest));
+
+  await room.evaluate((select: HTMLSelectElement) => (select.style.fontSize = "3rem"));
+  expect(await heightOf(room)).toBeGreaterThanOrEqual(48 * 1.2);
 });
 
 test("is filled and sent with the keyboard, and the focus goes to the first refused field", async ({ page }) => {

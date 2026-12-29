@@ -1,4 +1,4 @@
-import { useRef, type Ref } from "react";
+import { useRef, type ReactNode, type Ref } from "react";
 import { BodyRow } from "./BodyRow.js";
 import { classNames } from "./class-names.js";
 import styles from "./DataTable.module.css";
@@ -25,6 +25,8 @@ export type DataTableProps<Row> = TableName &
     /** With it the table is a grid whose rows are selected; without it, a plain table. */
     readonly selection?: TableSelection<Row>;
     readonly sorting?: TableSorting;
+    /** Shown over all the columns when there is no row. Give it once the answer has arrived, not while loading. */
+    readonly empty?: ReactNode;
     /** Put on the frame that scrolls: give it a height for the header to stay at its top. */
     readonly className?: string;
     readonly ref?: Ref<DataTableHandle>;
@@ -74,6 +76,26 @@ function TableBody<Row>({ section, isGrouped, columns, rowKey, selectedKey, tabS
   );
 }
 
+interface EmptyBodyProps {
+  readonly isEmpty: boolean;
+  readonly colSpan: number;
+  readonly children: ReactNode;
+}
+
+/** The one cell of a table without rows; none when there are rows or nothing to say. */
+function EmptyBody({ isEmpty, colSpan, children }: EmptyBodyProps) {
+  if (!isEmpty || children === undefined || children === null || children === false) return null;
+  return (
+    <tbody>
+      <tr>
+        <td colSpan={colSpan}>
+          <div className={styles.empty}>{children}</div>
+        </td>
+      </tr>
+    </tbody>
+  );
+}
+
 /** A table of rows, plain or in groups; with `selection`, a grid with one tab stop walked with the arrows. */
 export function DataTable<Row>(props: DataTableProps<Row>) {
   const { columns, rowKey, selection, sorting, groups, label, labelledBy, className, ref } = props;
@@ -115,6 +137,9 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
             tabStop={focus.tabStop}
           />
         ))}
+        <EmptyBody isEmpty={rows.isEmpty} colSpan={columns.length}>
+          {props.empty}
+        </EmptyBody>
       </table>
     </div>
   );
