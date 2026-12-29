@@ -9,8 +9,10 @@ export class AxeFindings {
     return results.violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target).join(" | ")}`);
   }
 
-  /** Waits for what is changing colour, whose contrast axe would measure halfway. What never ends, or is
-   * paused, is not waited for. */
+  /**
+   * Waits for what is changing colour, whose contrast axe would measure halfway. What never ends, or is paused, is not
+   * waited for.
+   */
   private static async stillness(page: Page): Promise<void> {
     await page.evaluate(async () => {
       const ending = document
