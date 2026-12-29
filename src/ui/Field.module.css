@@ -1,0 +1,104 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nt-space-1);
+  min-inline-size: 0;
+}
+
+.group {
+  min-inline-size: 0; /* a fieldset is otherwise never narrower than its content */
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label {
+  padding: 0;
+  font-weight: var(--nt-font-weight-medium);
+}
+
+.group > .label {
+  margin-block-end: var(--nt-space-1); /* a legend takes no part in a flex gap */
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: var(--nt-space-2);
+  min-block-size: var(--nt-size-control);
+}
+
+.control {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--nt-size-control);
+  padding: 0 var(--nt-space-2-5);
+  border: var(--nt-border-width) solid var(--nt-color-border-strong);
+  border-radius: var(--nt-radius-sm);
+  background: var(--nt-color-bg);
+  color: var(--nt-color-text);
+  font: inherit;
+}
+
+.control:focus-visible,
+.choice:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-color-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
+.control[aria-invalid="true"] {
+  border-color: var(--nt-color-danger);
+}
+
+.control:disabled {
+  border-color: var(--nt-color-border);
+  background: var(--nt-color-surface-sunken);
+  color: var(--nt-color-text-subtle);
+}
+
+.choice {
+  flex: none;
+  inline-size: var(--nt-size-icon);
+  block-size: var(--nt-size-icon);
+  margin: 0;
+  accent-color: var(--nt-color-accent);
+}
+
+.hint,
+.errors,
+.error {
+  margin: 0;
+  font-size: var(--nt-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  color: var(--nt-color-text-muted);
+}
+
+.error {
+  color: var(--nt-color-danger);
+}
+
+/* A phone zooms the page into a field whose text is smaller than this. */
+@media (pointer: coarse) {
+  .control {
+    font-size: var(--nt-font-size-lg);
+  }
+}
+
+@media (forced-colors: active) {
+  .control[aria-invalid="true"] {
+    border-width: var(--nt-border-width-strong);
+  }
+}
+
+.ends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nt-space-2);
+}
+
+.ends > * {
+  flex: 1 1 10rem;
+}
