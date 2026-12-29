@@ -6,7 +6,8 @@ import { SeriesModel } from "./series-model.js";
 /** Lines and areas: every series is read at once at one x. */
 export class LineModel extends SeriesModel {
   /** The nearest x, and there the series nearest in height; the first one when none has a value there. */
-  pick({ x, y }: ChartPointer, scales: PlotScales): ChartPlace {
+  pick({ x, y }: ChartPointer, scales: PlotScales): ChartPlace | undefined {
+    if (this.data.count === 0) return undefined;
     const position = this.data.nearest(scales.xValueAt(x));
     const distances = this.styles.map((_, series) => {
       const value = this.data.valueAt(series, position);

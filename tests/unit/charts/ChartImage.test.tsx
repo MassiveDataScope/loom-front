@@ -287,3 +287,16 @@ describe("what is on screen when the picture is taken", () => {
     await expect(act(() => ref.current!.toImage())).rejects.toThrow("could not be encoded");
   });
 });
+
+describe("the picture of a chart with a span", () => {
+  it("says that the span holds no point, and not the way out of it", async () => {
+    const ref = createRef<ChartHandle>();
+    const span = { from: 1.2, to: 1.8 };
+    render(<LineChart {...common} ref={ref} x="at" series={series} span={span} onSpanChange={() => undefined} />);
+
+    await act(() => ref.current!.toImage());
+
+    expect(canvas.texts).toContain("No points in this span");
+    expect(canvas.texts).not.toContain("Show all");
+  });
+});

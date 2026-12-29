@@ -60,6 +60,13 @@ const CAN_BUDGET_BYTES = 0.3 * 1024;
 const CSV_PIECES = ["CsvButton", "DEFAULT_CSV_BUTTON_LABELS"];
 /** What a product downloads the first time it asks for a chart as an image (spec 014, delivery 6b). */
 const IMAGE_BUDGET_BYTES = 2 * 1024;
+/**
+ * What the span adds to the charts that take it (spec 014, delivery 6c). It lives inside them, so it is measured against
+ * what the three downloaded before it, at commit a6632f2.
+ */
+const SPAN_BUDGET_BYTES = 2.5 * 1024;
+const SPAN_CHARTS = ["LineChart", "AreaChart", "RangeChart"];
+const SPAN_CHARTS_BEFORE_BYTES = 22_152;
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
@@ -317,6 +324,13 @@ describe("the built package", () => {
     const bytes = await built.downloadOf(picture, built.exportedNamesOf(picture), isElsewhere);
     expect(bytes).toBeGreaterThan(1024);
     expect(bytes).toBeLessThanOrEqual(IMAGE_BUDGET_BYTES);
+  });
+
+  it("adds at most 2.5 kB to line, area and range charts for their span", async () => {
+    const isPackage = (id: string) => /^[@a-z]/.test(id);
+    const added = (await built.downloadOf("charts.js", SPAN_CHARTS, isPackage)) - SPAN_CHARTS_BEFORE_BYTES;
+    expect(added).toBeGreaterThan(1024);
+    expect(added).toBeLessThanOrEqual(SPAN_BUDGET_BYTES);
   });
 
   it("publishes no type that mentions the drawing engine (FR-017)", () => {

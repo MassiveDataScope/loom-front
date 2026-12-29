@@ -19,7 +19,8 @@ export class RangeModel extends SeriesModel {
     super(data, [typical], firstRow);
   }
 
-  pick({ x }: ChartPointer, scales: PlotScales): ChartPlace {
+  pick({ x }: ChartPointer, scales: PlotScales): ChartPlace | undefined {
+    if (this.data.count === 0) return undefined;
     return { position: this.data.nearest(scales.xValueAt(x)), series: 0 };
   }
 

@@ -23,6 +23,18 @@ export interface ChartFocusOptions<Selection extends ChartSelection> {
   readonly selection: ChartSelection | undefined;
 }
 
+/** The focused element and where it is now: nowhere in another result, or while the chart does not show it. */
+function useFocusedPlace(model: ChartModel | undefined, columns: readonly DataColumn[]) {
+  const [focus, setFocus] = useState<Focus>();
+  const place = ((): ChartPlace | undefined => {
+    if (!model || focus?.columns !== columns) return undefined;
+    const series = Math.min(model.seriesOf?.(focus.id) ?? focus.series, model.seriesCount - 1);
+    const position = model.countOf(series) ? model.positionOf(focus.id, series) : undefined;
+    return position === undefined ? undefined : { position, series };
+  })();
+  return { focus, setFocus, place };
+}
+
 /** The element a person is reading, what is announced about it and what they select. */
 export function useChartFocus<Selection extends ChartSelection>({
   model,
@@ -32,16 +44,10 @@ export function useChartFocus<Selection extends ChartSelection>({
   onSelect,
   selection,
 }: ChartFocusOptions<Selection>) {
-  const [focus, setFocus] = useState<Focus>();
-  const [announcement, setAnnouncement] = useState("");
+  const { focus, setFocus, place } = useFocusedPlace(model, columns);
+  const [announcement, announce] = useState("");
   // The place in the whole result a row was selected at, so that its mark follows it while older rows leave.
   const [selectedRows] = useState(() => new WeakMap<RowSelection, number>());
-
-  const place = ((): ChartPlace | undefined => {
-    if (!model || focus?.columns !== columns) return undefined;
-    const series = Math.min(model.seriesOf?.(focus.id) ?? focus.series, model.seriesCount - 1);
-    return model.countOf(series) === 0 ? undefined : { position: model.positionOf(focus.id, series), series };
-  })();
 
   function show(next: ChartPlace, byPointer: boolean): void {
     if (model) setFocus({ columns, id: model.idOf(next), series: next.series, byPointer });
@@ -53,7 +59,7 @@ export function useChartFocus<Selection extends ChartSelection>({
     show(next, false);
     const { name, at, series, value, total } = model.read(next);
     const said = labels.announce(name, at, series, value);
-    setAnnouncement(total === undefined ? said : labels.announceTotal(said, total));
+    announce(total === undefined ? said : labels.announceTotal(said, total));
   }
 
   function select(at: ChartPlace): void {
@@ -65,7 +71,7 @@ export function useChartFocus<Selection extends ChartSelection>({
 
   function close(): void {
     setFocus(undefined);
-    setAnnouncement("");
+    announce("");
   }
 
   /** A pointer that leaves takes with it only what it opened. */
@@ -99,5 +105,5 @@ export function useChartFocus<Selection extends ChartSelection>({
     return model.locate({ ...selection, row: held - firstRow });
   }
 
-  return { place, announcement, selected: selected(), show, select, close, leave, onKeyDown };
+  return { place, announcement, selected: selected(), show, moveTo, announce, select, close, leave, onKeyDown };
 }

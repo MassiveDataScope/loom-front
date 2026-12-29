@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  AreaChart,
   BarChart,
   Figure,
   Heatmap,
   Histogram,
-  LineChart,
-  RangeChart,
   ScatterChart,
   StateTimeline,
   type ChartHandle,
@@ -20,6 +17,7 @@ import { JsonTable, LiveTable, type JsonColumn, type JsonRow, type TabularSource
 import { Panel } from "../src/ui";
 import { ChartDownload } from "./ChartDownload";
 import { ChoiceGroup } from "./ChoiceGroup";
+import { SpannedAreaChart, SpannedLineChart, SpannedRangeChart } from "./SpannedCharts";
 import styles from "./playground.module.css";
 
 const SAMPLES = [
@@ -296,7 +294,7 @@ export function ChartDemo() {
     switch (kind) {
       case "Line":
         return (
-          <LineChart
+          <SpannedLineChart
             key={key}
             {...common}
             label="Load over time"
@@ -308,7 +306,7 @@ export function ChartDemo() {
         );
       case "Area":
         return (
-          <AreaChart
+          <SpannedAreaChart
             key={key}
             {...common}
             label="Load volume"
@@ -360,7 +358,7 @@ export function ChartDemo() {
         );
       case "Range":
         return (
-          <RangeChart
+          <SpannedRangeChart
             key={key}
             {...common}
             label="Load range over time"

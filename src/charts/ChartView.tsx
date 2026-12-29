@@ -70,56 +70,51 @@ function usePlot<Selection extends ChartSelection>(
   return { hasDrawing, scales, onScales, handlers };
 }
 
-/** A chart of any kind: its drawing, the element being read with its detail and marks, and what surrounds them. */
-export function ChartView<Selection extends ChartSelection>({
-  source,
-  label,
-  height,
-  status,
-  labels,
+/**
+ * What a chart of any kind is made of: the props of its frame, what a pointer and a key do with it, what goes inside
+ * and the reading a person has of it.
+ */
+export function useChartView<Selection extends ChartSelection>({
   onSelect,
   selection,
   rows,
   model,
   content,
   legend,
-  references,
-  refusal,
-  tableSource,
-  note,
-  summary,
-  scaleKey,
   ref,
+  ...shown
 }: Readonly<ChartViewProps<Selection>>) {
+  const { label, labels, references, refusal } = shown;
   const { snapshot, columns, firstRow } = rows;
-  const isLoading = status ? status.kind === "running" : snapshot.completeness === "open";
+  const isLoading = shown.status ? shown.status.kind === "running" : snapshot.completeness === "open";
   // With nothing to draw: kept while the next rows are on their way, cleared once there will be none.
   const drawing = content ?? (isLoading && refusal === undefined ? undefined : null);
   const focus = useChartFocus({ model, columns, firstRow, labels, onSelect, selection });
   const { hasDrawing, scales, onScales, handlers } = usePlot(drawing, model, focus);
 
-  return (
-    <ChartFrame
-      label={label}
-      labels={labels}
-      height={height}
-      source={source}
-      snapshot={snapshot}
-      status={status}
-      hasData={model !== undefined}
-      hasDrawing={hasDrawing}
-      series={legend}
-      references={references}
-      announcement={focus.announcement}
-      refusal={refusal}
-      tableSource={tableSource}
-      note={note}
-      summary={summary}
-      scaleKey={scaleKey}
-      {...handlers}
-    >
+  const frame = {
+    ...shown,
+    snapshot,
+    hasData: model !== undefined,
+    hasDrawing,
+    series: legend,
+    announcement: focus.announcement,
+  };
+  const children = (
+    <>
       <PlotView label={label} content={drawing} onScales={onScales} imageRef={ref} />
       <ChartMarks model={model} reading={focus} scales={scales} references={references} labels={labels} />
+    </>
+  );
+  return { frame, handlers, children, focus, scales };
+}
+
+/** A chart of any kind: its drawing, the element being read with its detail and marks, and what surrounds them. */
+export function ChartView<Selection extends ChartSelection>(props: Readonly<ChartViewProps<Selection>>) {
+  const { frame, handlers, children } = useChartView(props);
+  return (
+    <ChartFrame {...frame} {...handlers}>
+      {children}
     </ChartFrame>
   );
 }

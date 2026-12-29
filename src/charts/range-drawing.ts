@@ -1,3 +1,4 @@
+import type { SpanWindow } from "./chart-span.js";
 import type { PlotContent } from "./engine/canvas-plot.js";
 import type { PlotBand } from "./engine/band-marks.js";
 import { PointReduction } from "./point-reduction.js";
@@ -12,6 +13,8 @@ export interface RangeDrawingOptions {
   formatNumber(value: number): string;
   /** Absent for the format the span of x asks for. */
   readonly formatTime: ((value: Date) => string) | undefined;
+  /** The stretch of x to draw; absent for all of it. */
+  readonly span?: SpanWindow | undefined;
 }
 
 /** The two ends of the band at one x; both null where there is no band. */
@@ -28,11 +31,14 @@ export class RangeDrawing {
     data: SeriesData,
     band: RangeBand,
     { paint, dash }: SeriesStyle,
-    { references, formatNumber, formatTime }: RangeDrawingOptions,
+    { references, formatNumber, formatTime, span }: RangeDrawingOptions,
   ): PlotContent {
     const rules = references.map(({ value }) => value);
-    const xSpan = data.xSpan;
+    const xSpan = span?.domain ?? data.xSpan;
     const ends = RangeDrawing.ends(data, band);
+    const typical = data.pointsOf(RANGE_SERIES.typical);
+    const line = span?.cut(typical, ["y"]) ?? typical;
+    const shownEnds = span?.cut(ends, ["low", "high"]) ?? ends;
     return {
       isTime: data.isTime,
       x: xSpan,
@@ -44,10 +50,8 @@ export class RangeDrawing {
       rules,
       formatNumber,
       formatTime: TimeAxisFormat.of(xSpan, formatTime),
-      lines: (width) => [
-        { paint, dash, points: PointReduction.across(xSpan, width).reduce(data.pointsOf(RANGE_SERIES.typical)) },
-      ],
-      bands: (width) => [RangeDrawing.band(ends, paint, PointReduction.across(xSpan, width))],
+      lines: (width) => [{ paint, dash, points: PointReduction.across(xSpan, width).reduce(line) }],
+      bands: (width) => [RangeDrawing.band(shownEnds, paint, PointReduction.across(xSpan, width))],
     };
   }
 

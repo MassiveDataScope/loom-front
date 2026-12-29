@@ -13,6 +13,26 @@
   border-radius: var(--nt-radius-sm);
 }
 
+/* A drag marks a span: it must not select the text around. */
+.plot[data-draggable] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Its own size, as the button of the table has: the chart is a grid, which would stretch it. */
+.spanReset {
+  justify-self: start;
+}
+
+.spanMark {
+  position: absolute;
+  inset-block: 0;
+  box-sizing: border-box;
+  border-inline: var(--nt-border-width) solid var(--nt-color-text-muted);
+  background: color-mix(in srgb, var(--nt-color-text-muted) 15%, transparent);
+  pointer-events: none;
+}
+
 .plot:focus-visible {
   outline: var(--nt-focus-width) solid var(--nt-color-focus);
   outline-offset: var(--nt-focus-offset);
@@ -292,6 +312,11 @@
 
   .swatchBand {
     fill: none;
+  }
+
+  .spanMark {
+    border-inline-color: Highlight;
+    background: transparent;
   }
 
   .marker {
