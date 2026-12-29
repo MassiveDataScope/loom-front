@@ -87,8 +87,10 @@ export function Tooltip({ text, children }: Readonly<TooltipProps>) {
   const describedBy = classNames(children.props["aria-describedby"], id);
 
   return (
+    // Presentation: it only hears what bubbles from the control, which is what a person operates.
     <span
       ref={anchorRef}
+      role="presentation"
       className={styles.anchor}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
