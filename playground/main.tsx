@@ -25,6 +25,7 @@ import { GridDemo } from "./GridDemo";
 import { ListingDemo } from "./ListingDemo";
 import { LiveDemo } from "./LiveDemo";
 import { NoticeDemo } from "./NoticeDemo";
+import { PopoversDemo } from "./PopoversDemo";
 import { QueryDemo } from "./QueryDemo";
 import { ServerNoticeDemo } from "./ServerNoticeDemo";
 import { SessionDemo } from "./session/SessionDemo";
@@ -166,6 +167,7 @@ function Playground() {
       <SessionDemo />
       <TabsDemo />
       <ButtonsDemo />
+      <PopoversDemo />
       <StatusDemo />
       <ErrorsDemo />
       <EmptyStateDemo />

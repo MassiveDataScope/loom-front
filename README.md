@@ -25,6 +25,7 @@ from which each product, or each client, assembles its own front end. It never i
 - [Reading and sending](#reading-and-sending)
 - [Forms and dates](#forms-and-dates)
 - [Session](#session)
+- [Menus, panels, tips and copying](#menus-panels-tips-and-copying)
 - [Styles, theme and branding](#styles-theme-and-branding)
 - [Notices](#notices)
 - [Locale-aware values](#locale-aware-values)
@@ -1045,6 +1046,58 @@ Known limits:
 - With an idle time no longer than the warning, the warning shows almost at once.
 - Build it outside the render and call `dispose()` when its session object goes away: built in an effect or in state,
   StrictMode disposes or duplicates it.
+
+## Menus, panels, tips and copying
+
+Four pieces of `ui` on the native `popover` attribute. A panel opens in the browser's top layer, below its button or
+above it when there is no room, aligned with its start in either text direction, never outside the window, and
+without portals or `z-index`.
+
+<!-- readme-popovers-example:start -->
+
+```tsx
+import { Button, CopyButton, MenuButton, Popover, Tooltip } from "@massivedatascope/loom-front/ui";
+
+export function RowActions({ id, onDelete }: { id: string; onDelete: () => void }) {
+  return (
+    <>
+      <CopyButton text={id} label="Copy" name="Copy the order id" />
+      <MenuButton
+        label="Order actions"
+        isIconOnly
+        items={[
+          { key: "open", label: "Open", href: `/orders/${id}` },
+          { key: "delete", label: "Delete", isDangerous: true, onChoose: onDelete },
+        ]}
+      />
+      <Popover label="About" title="About this order">
+        <p>Order {id}</p>
+      </Popover>
+      <Tooltip text="Reads the order again">
+        <Button>Refresh</Button>
+      </Tooltip>
+    </>
+  );
+}
+```
+
+<!-- readme-popovers-example:end -->
+
+| Piece        | What it is                                                                | Keyboard                                                                                         |
+| ------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `MenuButton` | a menu of actions (`onChoose`) and destinations (`href`, real links)      | Enter, Space or ↓ open on the first item, ↑ on the last; arrows, Home, End, letters; Escape, Tab |
+| `Popover`    | a button that discloses a panel with any content, as a non-modal dialog   | the panel takes the focus; Escape gives it back; Tab out closes it                               |
+| `Tooltip`    | a short text that describes one control, on `aria-describedby`            | shows with the keyboard's focus; Escape closes it                                                |
+| `CopyButton` | copies `text` and says whether it could, on itself and to a screen reader | a button                                                                                         |
+
+- A `Tooltip` is not the name of its control, holds only text and does not show on touch: put nothing a person needs
+  in it. Its child must be one focusable element that passes `aria-describedby` on.
+- `MenuButton`, `Popover` and `CopyButton` pass `aria-describedby` to their button, so a `Tooltip` can go around any
+  of them, such as a menu button that is an icon alone.
+- Escape closes only the menu, panel or tip, not a `Dialog` around it.
+- `CopyButton` uses `navigator.clipboard`, which a page only has over HTTPS or on localhost; pass `copy` to use
+  something else. It never says "Copied" for a copy that failed. Its `name` should contain its `label`.
+- In jsdom, which has no `popover` API, a test that opens one has to stub `togglePopover` and `ResizeObserver`.
 
 ## Styles, theme and branding
 
