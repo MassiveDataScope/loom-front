@@ -18,7 +18,7 @@ export interface AllowedLooseFunction {
 /**
  * Module-level functions allowed outside a class, each with its motive (constitution III).
  * A component (a function returning JSX) or a hook (one calling a hook) in `src/react`, `src/ui`, `src/grid`,
- * `src/charts`, `tests/` or `playground/` needs no entry.
+ * `src/charts`, `src/query`, `tests/` or `playground/` needs no entry.
  */
 export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   {
@@ -86,6 +86,48 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "describeEventStreamContract",
     motive: "framework",
     why: "registers a Vitest contract battery any OpenEventStream runs",
+  },
+  {
+    file: "tests/docs/readme-query-example.tsx",
+    name: "bike",
+    motive: "composition",
+    why: "the consumer's composition: how one of its reads asks its server",
+  },
+  {
+    file: "tests/e2e/query-lab/main.tsx",
+    name: "detail.load",
+    motive: "framework",
+    why: "the load a Read asks for: answers the lab's one request",
+  },
+  {
+    file: "tests/unit/query/QueryView.test.tsx",
+    name: "view",
+    motive: "framework",
+    why: "renders a QueryView of a state with Testing Library",
+  },
+  {
+    file: "tests/unit/query/QueryView.test.tsx",
+    name: "failed",
+    motive: "pure",
+    why: "a failed ReadState of an error",
+  },
+  {
+    file: "tests/unit/query/use-command.test.tsx",
+    name: "click",
+    motive: "framework",
+    why: "Testing Library step: clicks a text inside act",
+  },
+  {
+    file: "tests/unit/query/use-read.test.tsx",
+    name: "five",
+    motive: "pure",
+    why: "five elements reading the same key",
+  },
+  {
+    file: "src/query/use-read.ts",
+    name: "readStateOf",
+    motive: "pure",
+    why: "reads TanStack's own query state as a ReadState",
   },
   {
     file: "src/ui/class-names.ts",
@@ -1243,7 +1285,15 @@ export interface ModuleFunction {
 /** The scanned trees: the library, its tests and the playground. */
 const SCANNED_ROOTS = ["src", "tests", "playground"] as const;
 /** Where a component or a hook may live without an entry: React's own layers, test fixtures and the playground. */
-const FRAMEWORK_SCOPES = ["src/react/", "src/ui/", "src/grid/", "src/charts/", "tests/", "playground/"] as const;
+const FRAMEWORK_SCOPES = [
+  "src/react/",
+  "src/ui/",
+  "src/grid/",
+  "src/charts/",
+  "src/query/",
+  "tests/",
+  "playground/",
+] as const;
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const HOOK_NAME = /^use[A-Z][A-Za-z0-9]*$/;
 const HOOK_CALL = /^use([A-Z]|$)/;

@@ -59,5 +59,17 @@ interface SessionPaths {
   };
 }
 
+/** A product's read of one thing by its id. */
+interface BikePaths {
+  "/bikes/{id}": {
+    parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+    get: {
+      parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+      requestBody?: never;
+      responses: { 200: { headers: Record<string, unknown>; content: { "application/json": { name: string } } } };
+    };
+  };
+}
+
 /** Stands in for the `paths` a consumer generates with openapi-typescript from its loom API's contract. */
-export type paths = Paths & SessionPaths;
+export type paths = Paths & SessionPaths & BikePaths;

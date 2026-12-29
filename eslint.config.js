@@ -36,6 +36,7 @@ const LAYERS = {
   ui: { packages: ["react"], typeLayers: ["core"] },
   grid: { packages: ["react", "@tanstack/react-virtual"], layers: ["data", "ui"], typeLayers: ["core", "arrow"] },
   charts: { packages: ["react"], layers: ["data", "ui", "grid"], typeLayers: ["core"] },
+  query: { packages: ["react", "@tanstack/react-query"], layers: ["core", "ui"], typeLayers: ["session"] },
   // Loaded only by tests: doubles that run anywhere, and the batteries a consumer runs under Vitest.
   testing: { packages: ["apache-arrow"], typeLayers: ["core", "arrow", "ui", "live", "session"] },
   "testing/vitest": {

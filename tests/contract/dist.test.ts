@@ -21,6 +21,9 @@ const PACKAGE = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as 
 /** What a product downloads for its session, and what the closing warning adds to it (spec 010, SC-007). */
 const SESSION_BUDGET_BYTES = 5 * 1024;
 const WARNING_BUDGET_BYTES = 2.5 * 1024;
+/** The query layer's own code: not TanStack Query, React, `ui` or `core` (spec 014, delivery 2). */
+const QUERY_BUDGET_BYTES = 3.5 * 1024;
+const QUERY_LAYER = ["QueryStore", "QueryStoreProvider", "useRead", "useCommand", "QueryView", "DEFAULT_QUERY_LABELS"];
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
@@ -46,6 +49,7 @@ const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
     "@tanstack/charts/scales/linear",
     "@tanstack/charts/scales/time",
   ],
+  "query.js": ["react", ...JSX, "@tanstack/react-query"],
   "testing.js": ["apache-arrow"],
   "testing/vitest.js": ["vitest", "apache-arrow"],
 };
@@ -120,8 +124,16 @@ class BuiltPackage {
     return forms.flatMap((form) => [...source.matchAll(form)].map((match) => match[1] ?? ""));
   }
 
-  /** Bytes a product downloads for these names: bundled, tree-shaken, minified and compressed. */
-  async downloadOf(entry: string, names: readonly string[]): Promise<number> {
+  /**
+   * Bytes a product downloads for these names: bundled, tree-shaken, minified and compressed.
+   *
+   * @param isElsewhere - What is left out, as downloaded for another reason: a package or a built file.
+   */
+  async downloadOf(
+    entry: string,
+    names: readonly string[],
+    isElsewhere: (id: string) => boolean = () => false,
+  ): Promise<number> {
     const id = "virtual:product";
     const output = await build({
       configFile: false,
@@ -129,7 +141,13 @@ class BuiltPackage {
       plugins: [
         {
           name: "product",
-          resolveId: (source) => (source === id ? id : null),
+          // Before Vite's own resolver, which would turn a package into its file.
+          enforce: "pre",
+          resolveId: (source, importer) => {
+            if (source === id) return id;
+            const file = source.startsWith(".") && importer ? normalize(join(dirname(importer), source)) : source;
+            return isElsewhere(file) ? { id: file, external: true } : null;
+          },
           load: (source) =>
             source === id ? `export { ${names.join(", ")} } from ${JSON.stringify(join(DIST, entry))};` : null,
         },
@@ -194,6 +212,13 @@ describe("the built package", () => {
     expect(withWarning - session).toBeLessThanOrEqual(WARNING_BUDGET_BYTES);
   });
 
+  it("adds at most 3.5 kB of its own for reading and sending", async () => {
+    const shared = new Set([...built.filesReachedFrom("ui.js"), ...built.filesReachedFrom("core.js")]);
+    const bytes = await built.downloadOf("query.js", QUERY_LAYER, (id) => shared.has(id) || /^[@a-z]/.test(id));
+    expect(bytes).toBeGreaterThan(1024);
+    expect(bytes).toBeLessThanOrEqual(QUERY_BUDGET_BYTES);
+  });
+
   it("loads a chart's table, and what only the table needs, when it is opened", () => {
     expect([...built.externalsOf("charts.js", "at once")]).not.toContain("@tanstack/react-virtual");
     expect([...built.externalsOf("charts.js")]).toContain("@tanstack/react-virtual");
@@ -209,7 +234,7 @@ describe("the built package", () => {
     const targets = Object.values(PACKAGE.exports).flatMap((target) =>
       typeof target === "string" ? [target] : [target.types, target.import],
     );
-    expect(targets).toHaveLength(27);
+    expect(targets).toHaveLength(29);
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 
@@ -242,6 +267,7 @@ import { ResultsGrid, type GridColumn } from "${PACKAGE.name}/grid";
 import { LineChart, type ChartSeries } from "${PACKAGE.name}/charts";
 import { MemoryCsrfTokenSource } from "${PACKAGE.name}/testing";
 import { describeCsrfTokenSourceContract } from "${PACKAGE.name}/testing/vitest";
+import { QueryStore, useRead, type Read } from "${PACKAGE.name}/query";
 
 const header: GridColumn = { index: 0, column: new Column("id", ColumnType.parse("int64")) };
 const status: number = ApiError.fromClientFailure("over_budget", "message").status;
@@ -250,9 +276,10 @@ const sources: TabularSource[] = [new JsonTable({ columns: [{ name: "id", type: 
 // The one expected error: if types were lost to \`any\`, this would compile.
 const wrong: number = header.column.name;
 
+const one: Read<number> = { key: ["one"], load: async () => 1 };
 const series: ChartSeries = { column: "id", label: "Id", color: 2 };
 
-export { LineChart, series, LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, describeCsrfTokenSourceContract, status, csrf, sources, wrong };
+export { QueryStore, useRead, one, LineChart, series, LoomClient, ResultBuffer, useQuerySession, ErrorNotice, ThemePreference, ResultsGrid, describeCsrfTokenSourceContract, status, csrf, sources, wrong };
 `;
 
 function diagnosticsFor(options: ts.CompilerOptions): string[] {

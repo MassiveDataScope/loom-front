@@ -1,0 +1,5 @@
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 3s;
+}

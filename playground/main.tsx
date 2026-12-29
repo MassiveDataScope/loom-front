@@ -23,6 +23,7 @@ import { ErrorsDemo } from "./ErrorsDemo";
 import { GridDemo } from "./GridDemo";
 import { LiveDemo } from "./LiveDemo";
 import { NoticeDemo } from "./NoticeDemo";
+import { QueryDemo } from "./QueryDemo";
 import { ServerNoticeDemo } from "./ServerNoticeDemo";
 import { SessionDemo } from "./session/SessionDemo";
 import { SourceDemo } from "./SourceDemo";
@@ -38,6 +39,21 @@ const TABS = [
 const themePreference = new ThemePreference(new LocalStoragePreferenceStore());
 const ROOM_FOR_A_NOTICE_OF_EACH_TONE = NOTICE_TONES.length;
 const notices = new NoticeCenter({ maxVisible: ROOM_FOR_A_NOTICE_OF_EACH_TONE });
+
+function ButtonsDemo() {
+  return (
+    <Panel title="Buttons" actions={<Button>Panel action</Button>}>
+      <div className={styles.row}>
+        <Button variant="primary">Run query</Button>
+        <Button>Secondary</Button>
+        <Button variant="danger">Cancel</Button>
+        <Button variant="primary" disabled>
+          Disabled
+        </Button>
+      </div>
+    </Panel>
+  );
+}
 
 function Playground() {
   const [theme, setTheme] = useState<Theme>(() => themePreference.load());
@@ -75,6 +91,8 @@ function Playground() {
 
       <LiveDemo />
 
+      <QueryDemo />
+
       <ChartDemo />
 
       <NoticeDemo center={notices} />
@@ -90,16 +108,7 @@ function Playground() {
         </TabPanel>
       </Panel>
 
-      <Panel title="Buttons" actions={<Button>Panel action</Button>}>
-        <div className={styles.row}>
-          <Button variant="primary">Run query</Button>
-          <Button>Secondary</Button>
-          <Button variant="danger">Cancel</Button>
-          <Button variant="primary" disabled>
-            Disabled
-          </Button>
-        </div>
-      </Panel>
+      <ButtonsDemo />
 
       <Panel title="Status and progress">
         <div className={styles.stack}>

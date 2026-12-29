@@ -15,6 +15,7 @@ const LAYERS = [
   "ui",
   "grid",
   "charts",
+  "query",
   "testing",
   "testing/vitest",
 ] as const;
