@@ -61,6 +61,14 @@ interface SessionPaths {
 
 /** A product's read of one thing by its id. */
 interface BikePaths {
+  "/bikes": {
+    parameters: { query: { page: number }; header?: never; path?: never; cookie?: never };
+    get: {
+      parameters: { query: { page: number }; header?: never; path?: never; cookie?: never };
+      requestBody?: never;
+      responses: { 200: { headers: Record<string, unknown>; content: { "application/json": { names: string[] } } } };
+    };
+  };
   "/bikes/{id}": {
     parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
     get: {

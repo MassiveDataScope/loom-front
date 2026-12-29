@@ -17,7 +17,7 @@ describe("QueryView", () => {
   });
 
   it("shows the content", () => {
-    view({ status: "ready", value: "one", isRefreshing: false });
+    view({ status: "ready", value: "one", isPrevious: false, isRefreshing: false });
     expect(screen.getByText("value one")).toBeTruthy();
   });
 
@@ -52,7 +52,7 @@ describe("QueryView", () => {
 
   it("warns of a failed refresh without covering the content", () => {
     const refreshError = ApiError.fromNetworkFailure(null);
-    view({ status: "ready", value: "one", isRefreshing: false, refreshError });
+    view({ status: "ready", value: "one", isPrevious: false, isRefreshing: false, refreshError });
     expect(screen.getByRole("alert").textContent).toContain(DEFAULT_QUERY_LABELS.refreshFailed);
     expect(screen.getByText("value one")).toBeTruthy();
   });

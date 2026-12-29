@@ -1,13 +1,6 @@
 import { useRef } from "react";
-import {
-  Button,
-  CursorPagination,
-  DataTable,
-  FacetList,
-  Progress,
-  type DataTableColumn,
-  type DataTableHandle,
-} from "../src/ui";
+import { DEFAULT_QUERY_LABELS, QueryView } from "../src/query";
+import { Button, CursorPagination, DataTable, FacetList, type DataTableColumn, type DataTableHandle } from "../src/ui";
 import styles from "./ListingDemo.module.css";
 import page from "./playground.module.css";
 import { ENTRY_KINDS, type Entry, type ListingShelf } from "./ListingShelf";
@@ -67,30 +60,34 @@ function EntryTable({ entries, picked, onPick }: EntryTableProps) {
   );
 }
 
+const LOADING_HISTORY = { ...DEFAULT_QUERY_LABELS, loading: "Loading history" };
+
 /** What happened to the lamps, narrowed by a facet of buttons, with pages by cursor. */
 export function HistoryListing({ shelf }: { readonly shelf: ListingShelf }) {
   const history = useHistory(shelf);
-  const { found } = history;
-  if (!found) return <Progress label="Loading history" />;
   return (
-    <div className={styles.listing}>
-      <FacetList
-        label="What happened"
-        all={{ label: "Everything" }}
-        options={ENTRY_KINDS.map((each) => ({ key: each, label: each }))}
-        selected={history.kind}
-        onChoose={history.chooseKind}
-      />
-      <div className={page.stack}>
-        <EntryTable entries={found.entries} picked={history.picked} onPick={history.setPicked} />
-        <CursorPagination
-          label="Pages of history"
-          isFirstPage={history.after === null}
-          nextCursor={found.nextCursor}
-          labels={{ first: "Latest", next: "Older" }}
-          onChoose={history.setAfter}
-        />
-      </div>
-    </div>
+    <QueryView query={history.found} labels={LOADING_HISTORY}>
+      {(found) => (
+        <div className={styles.listing}>
+          <FacetList
+            label="What happened"
+            all={{ label: "Everything" }}
+            options={ENTRY_KINDS.map((each) => ({ key: each, label: each }))}
+            selected={history.kind}
+            onChoose={history.chooseKind}
+          />
+          <div className={page.stack}>
+            <EntryTable entries={found.entries} picked={history.picked} onPick={history.setPicked} />
+            <CursorPagination
+              label="Pages of history"
+              isFirstPage={history.after === null}
+              nextCursor={found.nextCursor}
+              labels={{ first: "Latest", next: "Older" }}
+              onChoose={history.setAfter}
+            />
+          </div>
+        </div>
+      )}
+    </QueryView>
   );
 }

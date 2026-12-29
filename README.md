@@ -559,6 +559,57 @@ export const App = () => (
 
 <!-- readme-query-example:end -->
 
+Turning a page, ordering or filtering changes the key, and a new key has nothing to show yet. `keepsPrevious` keeps
+the last answer on screen meanwhile, so that the list and its focus stay where they are:
+
+<!-- readme-pages-example:start -->
+
+```tsx
+import { useState } from "react";
+import { LoomClient } from "@massivedatascope/loom-front/http";
+import { QueryStore, QueryStoreProvider, QueryView, useRead, type Read } from "@massivedatascope/loom-front/query";
+import type { paths } from "./schema";
+
+const client = new LoomClient<paths>({ baseUrl: "/api/v1" });
+const bikes = (page: number): Read<{ names: string[] }> => ({
+  key: ["bikes", page],
+  load: async ({ signal }) => (await client.api.GET("/bikes", { params: { query: { page } }, signal })).data!,
+});
+export const store = new QueryStore();
+
+function Bikes() {
+  const [page, setPage] = useState(1);
+  const query = useRead(bikes(page), { keepsPrevious: true });
+  const isPrevious = query.state.status === "ready" && query.state.isPrevious;
+  return (
+    <>
+      <QueryView query={query}>
+        {({ names }) => (
+          <ul aria-busy={isPrevious}>
+            {names.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        )}
+      </QueryView>
+      <button onClick={() => setPage(page + 1)}>Next page</button>
+    </>
+  );
+}
+
+export const App = () => (
+  <QueryStoreProvider store={store}>
+    <Bikes />
+  </QueryStoreProvider>
+);
+```
+
+<!-- readme-pages-example:end -->
+
+The state is then `ready` with `isPrevious` and `isRefreshing`. The first read is still `loading`, a key that fails is
+`failed` rather than silently showing the old answer, and nothing is kept from an earlier session. Use it only for the
+same list: between two records it would show the data of one as the other's.
+
 - A `Read` is `{ key, load, freshForMs? }`: the key is made of the data of the request, and `load` gets a `signal`
   and a `load` for reading other reads through the cache. It never answers `undefined`.
 - Components with the same key share one request, started while they are drawn, so a view transition does not delay
