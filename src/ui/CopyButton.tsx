@@ -1,9 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button.js";
 import { DEFAULT_COPY_LABELS, type CopyLabels } from "./copy-labels.js";
-
-/** How long the outcome stands in the button's place of its words. */
-const OUTCOME_MS = 2000;
+import { useCopyOutcome } from "./use-copy-outcome.js";
 
 export interface CopyButtonProps {
   /** What is copied. */
@@ -29,34 +26,7 @@ export function CopyButton({
   "aria-describedby": describedBy,
 }: Readonly<CopyButtonProps>) {
   const labels = { ...DEFAULT_COPY_LABELS, ...labelOverrides };
-  const [outcome, setOutcome] = useState<keyof CopyLabels>();
-  const latest = useRef(0);
-  const reset = useRef<number>(undefined);
-
-  // What was said, and any answer still to come, is about this text alone.
-  useLayoutEffect(
-    () => () => {
-      latest.current += 1;
-      window.clearTimeout(reset.current);
-      setOutcome(undefined);
-    },
-    [text],
-  );
-
-  const handleClick = async () => {
-    const attempt = ++latest.current;
-    window.clearTimeout(reset.current);
-    setOutcome(undefined);
-    let result: keyof CopyLabels = "copied";
-    try {
-      await copy(text);
-    } catch {
-      result = "failed";
-    }
-    if (attempt !== latest.current) return;
-    setOutcome(result);
-    reset.current = window.setTimeout(() => setOutcome(undefined), OUTCOME_MS);
-  };
+  const { outcome, run } = useCopyOutcome(text, copy);
 
   const said = outcome === undefined ? undefined : labels[outcome];
 
@@ -65,7 +35,7 @@ export function CopyButton({
       <Button
         aria-label={said === undefined ? name : undefined}
         aria-describedby={describedBy}
-        onClick={() => void handleClick()}
+        onClick={() => void run()}
       >
         {said ?? label}
       </Button>
