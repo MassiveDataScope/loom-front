@@ -3,6 +3,8 @@ coverage/
 playwright-report/
 test-results/
 package-lock.json
+# ESLint writes this in its own format.
+eslint-suppressions.json
 # release-please writes these in its own format.
 CHANGELOG.md
 .release-please-manifest.json

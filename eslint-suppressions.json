@@ -1,0 +1,131 @@
+{
+  "playground/ChartDemo.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "playground/NoticeDemo.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "playground/session/ProductScreen.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "playground/session/ServerControls.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "playground/session/SimulatedServer.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/arrow/cell-formatter.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/arrow/stream-reader.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/charts/ChartFrame.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/charts/ChartLegend.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/charts/Heatmap.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/charts/StateTimeline.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/charts/chart-keys.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/charts/edges.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/charts/scatter-model.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/charts/use-chart-focus.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/core/auth-challenge.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/data/json-column.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/grid/GridRows.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/grid/PlaceKeeper.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/grid/grid-places.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/http/session-exchange.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/live/event-notices.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/ui/AccountMenu.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/ui/SessionExpiryDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  }
+}
