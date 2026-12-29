@@ -12,6 +12,12 @@ describe("ChannelSnapshot, by its state", () => {
     expectTypeOf<ChannelSnapshot & { state: Quiet | "failed" }>().toExtend<{ readonly retryAt: null }>();
   });
 
+  it("can be told apart by each state", () => {
+    expectTypeOf<{ [State in ChannelSnapshot["state"]]: In<State>["state"] }>().toEqualTypeOf<{
+      [State in ChannelSnapshot["state"]]: State;
+    }>();
+  });
+
   it("has an error once failed, and none in the states where nothing went wrong", () => {
     expectTypeOf<In<"failed">["error"]>().toEqualTypeOf<ApiError>();
     expectTypeOf<ChannelSnapshot & { state: Quiet }>().toExtend<{ readonly error: null }>();

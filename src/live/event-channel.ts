@@ -36,7 +36,9 @@ type ChannelEnd =
  */
 export type ChannelSnapshot = ChannelProgress &
   (
-    | { readonly state: "idle" | "connecting" | "open"; readonly retryAt: null; readonly error: null }
+    | { readonly state: "idle"; readonly retryAt: null; readonly error: null }
+    | { readonly state: "connecting"; readonly retryAt: null; readonly error: null }
+    | { readonly state: "open"; readonly retryAt: null; readonly error: null }
     | { readonly state: "retrying"; readonly retryAt: number; readonly error: ApiError }
     | ({ readonly retryAt: null } & ChannelEnd)
   );
@@ -344,7 +346,8 @@ export class EventChannel implements ServerEventSource {
       // Checked again: a scheduler may fail to cancel.
       if (this.connection === connection) this.attempt();
     }, delayMs);
-    this.publish({ ...this.current, state: "retrying", retryAt: this.now() + delayMs, error });
+    const retryAt = this.now() + delayMs;
+    this.publish({ ...this.current, state: "retrying", retryAt, error });
   }
 
   private end(end: ChannelEnd): void {
