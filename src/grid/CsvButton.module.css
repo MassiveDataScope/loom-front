@@ -1,0 +1,16 @@
+.csv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nt-space-2);
+}
+
+/* Nothing to download rather than busy, which is what the shared button means by `aria-disabled`. */
+.csv .download[data-variant][aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.partial {
+  color: var(--nt-color-text-muted);
+  font-size: var(--nt-font-size-sm);
+}
