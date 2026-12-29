@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AreaChart,
   BarChart,
@@ -9,6 +9,7 @@ import {
   RangeChart,
   ScatterChart,
   StateTimeline,
+  type ChartHandle,
   type ChartSelection,
   type ChartSeries,
   type ChartState,
@@ -17,6 +18,7 @@ import {
 import { ApiError } from "../src/core";
 import { JsonTable, LiveTable, type JsonColumn, type JsonRow, type TabularSource } from "../src/data";
 import { Panel } from "../src/ui";
+import { ChartDownload } from "./ChartDownload";
 import { ChoiceGroup } from "./ChoiceGroup";
 import styles from "./playground.module.css";
 
@@ -255,26 +257,31 @@ function LatestFigure({ source }: Readonly<{ source: TabularSource }>) {
   );
 }
 
+/** The rows of a sample, one source for each, so that a chart keeps its own from one render to another. */
+function useSampleSource(sample: Sample, kind: Kind): TabularSource {
+  const live = useLiveReadings(sample === "Live");
+  const [fixed] = useState(() => new Map<string, TabularSource>());
+  if (sample === "Live") return live;
+  const hours = BAR_KINDS.has(kind) ? BARS : HOURS;
+  const key = `${hours}/${sample}`;
+  const source = fixed.get(key) ?? Readings.sourceOf(sample, hours);
+  fixed.set(key, source);
+  return source;
+}
+
 /** Every kind of chart over every kind of rows it has to cope with. */
 export function ChartDemo() {
   const [kind, setKind] = useState<Kind>("Line");
   const [sample, setSample] = useState<Sample>("One series");
   const [picked, setPicked] = useState<ChartSelection>();
-  const live = useLiveReadings(sample === "Live");
-  const [fixed] = useState(() => new Map<string, TabularSource>());
+  const source = useSampleSource(sample, kind);
+  const drawing = useRef<ChartHandle>(null);
   const [grids] = useState(() => new Map<Sample, TabularSource>());
   const [runs] = useState(() => new Map<Sample, TabularSource>());
-  const sourceOf = (): TabularSource => {
-    if (sample === "Live") return live;
-    const hours = BAR_KINDS.has(kind) ? BARS : HOURS;
-    const key = `${hours}/${sample}`;
-    const source = fixed.get(key) ?? Readings.sourceOf(sample, hours);
-    fixed.set(key, source);
-    return source;
-  };
   const series = sample === "Three series" || sample === "Live" ? THREE : sample === "Long names" ? LONG : [API];
   const common = {
-    source: sourceOf(),
+    source,
+    ref: drawing,
     ...(picked && { selection: picked }),
     ...(sample === "Live" && { status: { kind: "running" as const } }),
   };
@@ -424,6 +431,7 @@ export function ChartDemo() {
           onChoose={(next) => choose(() => setSample(next))}
         />
         {chart()}
+        {kind === "Figure" ? null : <ChartDownload chart={drawing} />}
         <p>Picked: {Readings.describe(picked)}</p>
       </div>
     </Panel>

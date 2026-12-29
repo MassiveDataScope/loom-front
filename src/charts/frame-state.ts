@@ -53,6 +53,11 @@ export class FrameState {
     return this.status.noticeText({ ...DEFAULT_GRID_LABELS, incomplete, truncated, overBudget, failed, cancelled });
   }
 
+  /** What the picture of the chart says while rows are on their way; empty once they are all there. */
+  get loadingText(): string {
+    return this.status.isRunning ? this.options.labels.running : "";
+  }
+
   /** What is drawn is from before: the rows it shows have left, or are about to be replaced. */
   get isStale(): boolean {
     const { hasData, hasDrawing, snapshot } = this.options;

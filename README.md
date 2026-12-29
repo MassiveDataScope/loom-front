@@ -440,6 +440,62 @@ export function Jobs({ now }: { readonly now: Date }) {
 
 This block is `tests/docs/readme-timeline-example.tsx`, which its test runs.
 
+### A chart as an image
+
+Every chart drawn on a canvas takes a `ref`, and `toImage()` gives it as a PNG: its title, drawing, legend or scale,
+reference values and notes, in the theme of that moment and at the screen's pixel ratio. Data that is partial or still
+loading is said in the image as on screen. The focus, the detail, the selection and the table are left out. It answers
+`null` while nothing is drawn, the drawing is of rows from before (the chart dims it), or the chart is hidden or has no
+size. It rejects when the browser cannot encode the drawing. The library puts no button anywhere: that is the product's.
+`Figure` has no canvas, so it gives no image.
+
+<!-- readme-chart-image-example:start -->
+
+```tsx
+import { useRef } from "react";
+import { BarChart, type ChartHandle } from "@massivedatascope/loom-front/charts";
+import { JsonTable } from "@massivedatascope/loom-front/data";
+
+const orders = new JsonTable({
+  columns: [
+    { name: "region", type: "utf8" },
+    { name: "orders", type: "int64" },
+  ],
+});
+orders.open();
+orders.append([
+  { region: "North", orders: 120 },
+  { region: "South", orders: 87 },
+]);
+orders.close("complete");
+
+export function Orders({ onImage }: { readonly onImage: (png: Blob) => void }) {
+  const chart = useRef<ChartHandle>(null);
+  const takeImage = async () => {
+    const png = await chart.current?.toImage();
+    if (png) onImage(png);
+  };
+  return (
+    <>
+      <BarChart
+        ref={chart}
+        source={orders}
+        label="Orders by region"
+        category="region"
+        series={[{ column: "orders", label: "Orders" }]}
+      />
+      <button type="button" onClick={() => void takeImage()}>
+        Save image
+      </button>
+    </>
+  );
+}
+```
+
+<!-- readme-chart-image-example:end -->
+
+This block is `tests/docs/readme-chart-image-example.tsx`, which its test runs.
+
 ## Live data
 
 `EventChannel` (`live`) keeps a Server-Sent Events stream connected, and `LiveTable` (`data`) is a `TabularSource`

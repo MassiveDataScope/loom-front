@@ -85,7 +85,7 @@ export class CanvasPlot {
   private readonly redrawSoon = (): void => {
     this.frame ??= requestAnimationFrame(() => {
       this.frame = undefined;
-      this.chart?.update(this.options());
+      this.redraw();
     });
   };
 
@@ -106,6 +106,11 @@ export class CanvasPlot {
     this.content = content;
     if (this.chart) this.chart.update(this.options());
     else this.chart = mountCanvasChart(this.host, this.options());
+  }
+
+  /** Paints again now, with the theme and the pixel ratio there are. */
+  redraw(): void {
+    this.chart?.update(this.options());
   }
 
   clear(): void {
