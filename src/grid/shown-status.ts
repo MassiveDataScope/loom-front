@@ -41,6 +41,11 @@ export class ShownStatus implements GridStatusInput {
     readonly message: string | undefined,
   ) {}
 
+  /** What a source says of itself, for a host that says nothing: one still open is running. */
+  static ofCompleteness(completeness: TabularSnapshot["completeness"]): GridStatusInput {
+    return { kind: completeness === "open" ? "running" : completeness };
+  }
+
   /** @param failure - What the source says went wrong; the host's own message goes before it. */
   static from(host: GridStatusInput, completeness: TabularSnapshot["completeness"], failure?: string): ShownStatus {
     if (completeness === "failed") return new ShownStatus("failed", host.message ?? failure);

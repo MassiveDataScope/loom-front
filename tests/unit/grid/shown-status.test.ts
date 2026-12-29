@@ -54,3 +54,16 @@ describe("ShownStatus", () => {
     expect(ShownStatus.from({ kind: "running" }, "open").isEmptyAnswer(0)).toBe(false);
   });
 });
+
+describe("ShownStatus.ofCompleteness", () => {
+  it.each([
+    ["idle", "idle"],
+    ["open", "running"],
+    ["complete", "complete"],
+    ["incomplete", "incomplete"],
+    ["over_budget", "over_budget"],
+    ["failed", "failed"],
+  ] as const)("reads a %s source as %s", (completeness, kind) => {
+    expect(ShownStatus.ofCompleteness(completeness)).toEqual({ kind });
+  });
+});

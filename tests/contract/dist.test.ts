@@ -54,6 +54,10 @@ const FORMS_KIT = [
   "DEFAULT_PERIOD_LABELS",
   "DEFAULT_CONFIRM_DIALOG_LABELS",
 ];
+/** What the CSV file and its button add, and what `Can` adds (spec 014, delivery 6a). */
+const CSV_BUDGET_BYTES = 1.5 * 1024;
+const CAN_BUDGET_BYTES = 0.3 * 1024;
+const CSV_PIECES = ["CsvButton", "DEFAULT_CSV_BUTTON_LABELS"];
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
@@ -66,7 +70,7 @@ const ALLOWED_EXTERNALS: Record<string, readonly string[]> = {
   "live.js": [],
   "session.js": [],
   "arrow.js": ["apache-arrow"],
-  "react.js": ["react"],
+  "react.js": ["react", ...JSX],
   "ui.js": ["react", ...JSX],
   "grid.js": ["react", ...JSX, "@tanstack/react-virtual"],
   // react-virtual arrives with the table of a chart, which is loaded only when somebody opens it.
@@ -266,6 +270,30 @@ describe("the built package", () => {
     const withForms = await built.downloadOf("ui.js", [...FORMS_COMPOSED, ...FORMS_KIT], isPackage);
     expect(withForms - composed).toBeGreaterThan(1024);
     expect(withForms - composed).toBeLessThanOrEqual(FORMS_BUDGET_BYTES);
+  });
+
+  it("adds at most 1.5 kB to grid for the CSV file and its button", async () => {
+    // `ui` is what the button borrows: a product with a grid has it already.
+    const uiFiles = built.filesReachedFrom("ui.js");
+    const isElsewhere = (id: string) => uiFiles.has(id) || /^[@a-z]/.test(id);
+    const all = built.exportedNamesOf("grid.js");
+    const before = all.filter((name) => !CSV_PIECES.includes(name));
+    expect(all.length - before.length).toBe(CSV_PIECES.length);
+    const added =
+      (await built.downloadOf("grid.js", all, isElsewhere)) - (await built.downloadOf("grid.js", before, isElsewhere));
+    expect(added).toBeGreaterThan(512);
+    expect(added).toBeLessThanOrEqual(CSV_BUDGET_BYTES);
+  });
+
+  it("adds at most 0.3 kB to react for `Can`", async () => {
+    const isPackage = (id: string) => /^[@a-z]/.test(id);
+    const all = built.exportedNamesOf("react.js");
+    const before = all.filter((name) => name !== "Can");
+    expect(all.length - before.length).toBe(1);
+    const added =
+      (await built.downloadOf("react.js", all, isPackage)) - (await built.downloadOf("react.js", before, isPackage));
+    expect(added).toBeGreaterThan(0);
+    expect(added).toBeLessThanOrEqual(CAN_BUDGET_BYTES);
   });
 
   it("loads a chart's table, and what only the table needs, when it is opened", () => {

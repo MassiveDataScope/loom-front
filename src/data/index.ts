@@ -10,3 +10,4 @@ export {
   type TabularSnapshot,
   type TabularSource,
 } from "./tabular-source.js";
+export { CSV_SEPARATORS, CsvDocument, type CsvOptions, type CsvSeparator } from "./csv-document.js";

@@ -19,6 +19,7 @@ import {
 } from "../src/ui";
 import { ChartDemo } from "./ChartDemo";
 import { ChoiceGroup } from "./ChoiceGroup";
+import { CsvDemo } from "./CsvDemo";
 import { ErrorsDemo } from "./ErrorsDemo";
 import { FormsDemo } from "./FormsDemo";
 import { GridDemo } from "./GridDemo";
@@ -157,6 +158,7 @@ function Playground() {
       <Toolbar />
       <GridDemo />
       <SourceDemo />
+      <CsvDemo />
       <LiveDemo />
       <QueryDemo />
       <Listing />
