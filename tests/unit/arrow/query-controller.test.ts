@@ -183,6 +183,134 @@ describe("QueryController", () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it("fails, stops the query and leaves nothing half open when the sink cannot open", async () => {
+    const harness = new ControllerHarness();
+    vi.spyOn(harness.sink, "open").mockImplementation(() => {
+      throw new Error("no room for this schema");
+    });
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
+    await flush();
+
+    expect(harness.controller.getState()).toMatchObject({
+      kind: "failed",
+      queryId: "q-1",
+      error: { code: "stream_error" },
+    });
+    expect(harness.states).toEqual(["starting", "failed"]);
+    expect(harness.transport.cancel).toHaveBeenCalledWith("q-1");
+    expect(harness.sink.events).toEqual(["close:incomplete"]);
+    await expect(harness.transport.streams[0]?.batches.next()).resolves.toMatchObject({ done: true });
+  });
+
+  it("reports a cancel asked for from inside an open that then fails as cancelled", async () => {
+    const harness = new ControllerHarness();
+    vi.spyOn(harness.sink, "open").mockImplementation(() => {
+      harness.controller.cancel();
+      throw new Error("no room for this schema");
+    });
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
+    await flush();
+
+    expect(harness.states).toEqual(["starting", "cancelling", "cancelled"]);
+    expect(harness.transport.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the sink to the new run when one starts from inside an open that then fails", async () => {
+    const harness = new ControllerHarness();
+    vi.spyOn(harness.sink, "open").mockImplementationOnce(() => {
+      harness.controller.run("select 2");
+      throw new Error("no room for this schema");
+    });
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
+    await flush();
+
+    expect(harness.controller.getState()).toEqual({ kind: "starting", generation: 2 });
+    expect(harness.sink.resets).toBe(2);
+    harness.transport.releaseStart();
+    await flush();
+    expect(harness.controller.getState()).toMatchObject({ kind: "streaming", generation: 2 });
+  });
+
+  it("leaves a new run alone when it starts from inside an open that works", async () => {
+    const harness = new ControllerHarness();
+    vi.spyOn(harness.sink, "open").mockImplementationOnce(() => {
+      harness.controller.run("select 2");
+    });
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
+    await flush();
+
+    expect(harness.controller.getState()).toEqual({ kind: "starting", generation: 2 });
+    expect(harness.states).toEqual(["starting", "starting"]);
+    await expect(harness.transport.streams[0]?.batches.next()).resolves.toMatchObject({ done: true });
+  });
+
+  it("never says it streams after a cancel from inside an open", async () => {
+    const harness = new ControllerHarness();
+    vi.spyOn(harness.sink, "open").mockImplementation(() => harness.controller.cancel());
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
+    await flush();
+
+    expect(harness.states).toEqual(["starting", "cancelling", "cancelled"]);
+    expect(harness.sink.events).toEqual(["close:incomplete"]);
+  });
+
+  it("closes the sink and stays silent when destroyed from inside an open", async () => {
+    const harness = new ControllerHarness();
+    vi.spyOn(harness.sink, "open").mockImplementation(() => harness.controller.destroy());
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
+    await flush();
+
+    expect(harness.states).toEqual(["starting"]);
+    expect(harness.sink.events).toEqual(["close:incomplete"]);
+  });
+
+  it.each(["complete", "incomplete"] as const)(
+    "never writes the end of a run over the one its %s close started",
+    async (reason) => {
+      const harness = new ControllerHarness();
+      const close = vi.spyOn(harness.sink, "close").mockImplementationOnce(() => {
+        harness.controller.run("select 2");
+      });
+      harness.controller.run("select 1");
+      harness.transport.releaseStart();
+      await flush();
+      if (reason === "complete") harness.transport.streams[0]?.end();
+      else harness.transport.streams[0]?.fail(new Error("broken"));
+      await flush();
+
+      expect(close).toHaveBeenCalledExactlyOnceWith(reason);
+      expect(harness.controller.getState()).toEqual({ kind: "starting", generation: 2 });
+    },
+  );
+
+  it("goes on to the end, and tells the others, when a subscriber throws", async () => {
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    const harness = new ControllerHarness();
+    const failure = new Error("a broken subscriber");
+    harness.controller.subscribe(() => {
+      throw failure;
+    });
+    const last = vi.fn();
+    harness.controller.subscribe(last);
+    harness.controller.run("select 1");
+    harness.transport.releaseStart();
+    await flush();
+    harness.transport.streams[0]?.end();
+    await flush();
+    vi.unstubAllGlobals();
+
+    expect(harness.states).toEqual(["starting", "streaming", "completed"]);
+    expect(last).toHaveBeenCalledTimes(3);
+    expect(reported).toHaveBeenCalledWith(failure);
+  });
+
   it("stops and fails when the sink runs out of budget", async () => {
     const harness = new ControllerHarness();
     harness.sink.pushResult = "over_budget";

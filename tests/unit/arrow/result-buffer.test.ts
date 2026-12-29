@@ -70,6 +70,27 @@ describe("ResultBuffer", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it("keeps the batch, and tells the others, when a subscriber throws", () => {
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    const buffer = new ResultBuffer();
+    const batch = recordBatchOf({ id: Int32Array.of(1) });
+    const last = vi.fn();
+    buffer.subscribe(() => {
+      throw new Error("a broken subscriber");
+    });
+    buffer.subscribe(last);
+
+    buffer.open(batch.schema);
+    expect(buffer.push(batch)).toBe("ok");
+    buffer.close("complete");
+    vi.unstubAllGlobals();
+
+    expect(buffer.getSnapshot()).toMatchObject({ rowCount: 1, completeness: "complete" });
+    expect(last).toHaveBeenCalledTimes(3);
+    expect(reported).toHaveBeenCalledTimes(3);
+  });
+
   it("treats terminal states as final until the next open", () => {
     const buffer = new ResultBuffer();
     const batch = batchOf([1n]);

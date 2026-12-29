@@ -1,5 +1,5 @@
 import type { RecordBatch } from "apache-arrow";
-import type { PushResult } from "../../../src/arrow";
+import type { PushResult, SinkCloseReason } from "../../../src/arrow";
 import { RecordingBatchSink } from "../../support/arrow-doubles";
 import { describeBatchSinkContract } from "../batch-sink.contract";
 
@@ -60,6 +60,21 @@ class ThrowsOnResetBeforeOpenSink extends RecordingBatchSink {
   }
 }
 
+/** Throws on a close that comes before any result was opened. */
+class ThrowsOnCloseBeforeOpenSink extends RecordingBatchSink {
+  private hasOpened = false;
+
+  override open(): void {
+    this.hasOpened = true;
+    super.open();
+  }
+
+  override close(reason: SinkCloseReason): void {
+    if (!this.hasOpened) throw new Error("close before any open");
+    super.close(reason);
+  }
+}
+
 /** Refuses every batch after its first reset, even in a new result. */
 class RetiresOnResetSink extends RecordingBatchSink {
   private isRetired = false;
@@ -80,4 +95,5 @@ describeBatchSinkContract("IgnoresBudgetSink", (budget) => new IgnoresBudgetSink
 describeBatchSinkContract("PerBatchBudgetSink", (budget) => new PerBatchBudgetSink(budget));
 describeBatchSinkContract("KeepsRetainedOnOpenSink", (budget) => new KeepsRetainedOnOpenSink(budget));
 describeBatchSinkContract("ThrowsOnResetBeforeOpenSink", (budget) => new ThrowsOnResetBeforeOpenSink(budget));
+describeBatchSinkContract("ThrowsOnCloseBeforeOpenSink", (budget) => new ThrowsOnCloseBeforeOpenSink(budget));
 describeBatchSinkContract("RetiresOnResetSink", (budget) => new RetiresOnResetSink(budget));
