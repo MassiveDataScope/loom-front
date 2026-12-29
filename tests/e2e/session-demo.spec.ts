@@ -63,14 +63,16 @@ class SessionSection {
 }
 
 test("refuses a wrong password, an unknown account and a locked one with the same words", async ({ page }) => {
-  const section = await SessionSection.open(page);
-  const alert = section.product.getByRole("alert").filter({ hasText: /\S/ });
   const shown: string[] = [];
+  let section!: SessionSection;
+  // A page per attempt: an alert already on screen would pass for the next answer, and a second refusal is
+  // announced from the other live region.
   for (const name of ["Wrong password", "Unknown account", "Locked account"]) {
+    section = await SessionSection.open(page);
     const before = Number(await section.count.textContent());
     await section.control(name).click();
     await expect(section.count).toHaveText(String(before + 1));
-    await expect(alert).toHaveText(REJECTED);
+    await expect(section.product.getByRole("alert").filter({ hasText: /\S/ })).toHaveText(REJECTED);
     shown.push(await section.product.locator("form").innerHTML());
   }
   expect(new Set(shown).size).toBe(1);
