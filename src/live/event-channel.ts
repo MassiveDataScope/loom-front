@@ -1,11 +1,12 @@
 import { ApiError } from "../core/index.js";
 import { KeptSnapshot } from "../core/kept-snapshot.js";
 import { Listeners } from "../core/listeners.js";
-import { RetryAfterHeader } from "../core/retry-after.js";
 import { Timer } from "../core/timer.js";
 import { EventStreamParser, type StreamRecord } from "./event-stream-parser.js";
+import { RecentEventIds } from "./recent-event-ids.js";
 import { ReconnectPolicy } from "./reconnect-policy.js";
 import type { ServerEvent, ServerEventSource } from "./server-event.js";
+import { EVENT_STREAM_TYPE, StreamAnswer } from "./stream-answer.js";
 
 /**
  * Opens the event stream: the product's own request, usually its `LoomClient` with `parseAs: "stream"`. The
@@ -64,9 +65,6 @@ export interface EventChannelOptions {
 
 export const DEFAULT_MAX_EVENT_BYTES = 1024 * 1024;
 
-const REMEMBERED_IDS = 1_000;
-const EVENT_STREAM_TYPE = "text/event-stream";
-const NO_CONTENT = 204;
 /** Visible ASCII and spaces: what an id may hold to travel in `Last-Event-ID`. */
 const HEADER_VALUE = /^[\x20-\x7e]+$/;
 
@@ -99,7 +97,7 @@ export class EventChannel implements ServerEventSource {
   private readonly policy: ReconnectPolicy;
   private readonly stateListeners = new Listeners();
   private readonly eventListeners = new Set<(event: ServerEvent) => void>();
-  private readonly seenIds = new Set<string>();
+  private readonly seenIds = new RecentEventIds();
   private readonly kept = new KeptSnapshot<ChannelSnapshot>({
     state: "idle",
     lastEventId: null,
@@ -219,9 +217,10 @@ export class EventChannel implements ServerEventSource {
       this.handleFailure(connection, failure);
       return;
     }
-    if (this.connection !== connection) return this.discard(response);
-    if (this.isStream(response)) return this.receive(connection, response, resumeId !== null);
-    this.refuse(connection, response);
+    const answer = new StreamAnswer(response);
+    if (this.connection !== connection) return answer.discard();
+    if (answer.isStream) return this.receive(connection, answer, resumeId !== null);
+    this.refuse(connection, answer);
   }
 
   private resumableId(): string | null {
@@ -229,32 +228,13 @@ export class EventChannel implements ServerEventSource {
     return lastEventId !== null && HEADER_VALUE.test(lastEventId) ? lastEventId : null;
   }
 
-  private isStream(response: Response): boolean {
-    const mediaType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
-    return response.ok && response.status !== NO_CONTENT && mediaType === EVENT_STREAM_TYPE;
-  }
-
   /** An answer that is no stream: its body is not wanted, only what it says. */
-  private refuse(connection: AbortController, response: Response): void {
-    this.discard(response);
-    const { status } = response;
-    if (status === NO_CONTENT) return this.end({ state: "closed", error: null });
-    if (response.ok) {
-      const message = "The server did not answer with an event stream";
-      return this.end({ state: "failed", error: ApiError.fromClientFailure("event_stream_rejected", message) });
-    }
-    const failure = new ApiError({
-      status,
-      code: `http_${status}`,
-      message: `Request failed with status ${status}`,
-      retryAfterSeconds: new RetryAfterHeader(response.headers.get("retry-after")).secondsAfter(() => this.now()),
-    });
-    this.handleFailure(connection, failure);
-  }
-
-  private discard(response: Response): void {
-    // Not awaited, and its failure is of no interest: the body may be locked or already broken.
-    void response.body?.cancel().catch(() => undefined);
+  private refuse(connection: AbortController, answer: StreamAnswer): void {
+    answer.discard();
+    const refusal = answer.refusal(() => this.now());
+    if (refusal.kind === "close") return this.end({ state: "closed", error: null });
+    if (refusal.kind === "reject") return this.end({ state: "failed", error: refusal.error });
+    this.handleFailure(connection, refusal.error);
   }
 
   private handleFailure(connection: AbortController, error: ApiError): void {
@@ -263,14 +243,14 @@ export class EventChannel implements ServerEventSource {
     else this.end({ state: "failed", error });
   }
 
-  private async receive(connection: AbortController, response: Response, isResuming: boolean): Promise<void> {
+  private async receive(connection: AbortController, answer: StreamAnswer, isResuming: boolean): Promise<void> {
     const mayHaveGap = this.current.mayHaveGap || (this.hasOpened && !isResuming);
     this.hasOpened = true;
     this.publish({ ...this.current, state: "open", mayHaveGap, retryAt: null, error: null });
-    if (this.connection !== connection) return this.discard(response);
+    if (this.connection !== connection) return answer.discard();
     let failure: ApiError;
     try {
-      if (response.body) await this.read(connection, response.body);
+      if (answer.body) await this.read(connection, answer.body);
       failure = this.streamEnded();
     } catch (error) {
       // An `ApiError` says itself whether to try again: a session that ended does not come back by retrying.
@@ -322,21 +302,13 @@ export class EventChannel implements ServerEventSource {
   }
 
   private receiveEvent(connection: AbortController, event: ServerEvent, lastEventId: string | null): void {
-    if (event.id !== undefined && !this.remember(event.id)) return this.publish({ ...this.current, lastEventId });
+    if (event.id !== undefined && !this.seenIds.remember(event.id))
+      return this.publish({ ...this.current, lastEventId });
     this.policy.reset();
     // Stored before delivery and announced after: a subscriber that closes cannot lose an event already counted.
     const isNewId = this.kept.replace({ ...this.current, lastEventId });
     for (const listener of [...this.eventListeners]) this.guard(() => listener(event));
     if (isNewId && this.connection === connection) this.announce();
-  }
-
-  /** @returns Whether the id is new among those remembered. */
-  private remember(id: string): boolean {
-    if (this.seenIds.has(id)) return false;
-    this.seenIds.add(id);
-    const [oldest] = this.seenIds;
-    if (this.seenIds.size > REMEMBERED_IDS && oldest !== undefined) this.seenIds.delete(oldest);
-    return true;
   }
 
   private retry(connection: AbortController, error: ApiError): void {
