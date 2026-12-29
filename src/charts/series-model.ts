@@ -30,8 +30,11 @@ export abstract class SeriesModel implements ChartModel<RowSelection> {
     return this.firstRow + this.data.rowAt(position);
   }
 
-  positionOf(id: number): number {
-    return Math.max(0, this.data.positionOfRow(id - this.firstRow));
+  positionOf(id: number): number | undefined {
+    const row = id - this.firstRow;
+    const position = this.data.positionOfRow(row);
+    if (position >= 0) return position;
+    return this.data.hides(row) ? undefined : 0;
   }
 
   read(place: ChartPlace): ChartReading {
@@ -80,7 +83,7 @@ export abstract class SeriesModel implements ChartModel<RowSelection> {
     return position < 0 || series < 0 ? undefined : { position, series };
   }
 
-  abstract pick(pointer: ChartPointer, scales: PlotScales): ChartPlace;
+  abstract pick(pointer: ChartPointer, scales: PlotScales): ChartPlace | undefined;
 
   /** The series told about together with a place. */
   protected abstract detailSeries(place: ChartPlace): readonly number[];
