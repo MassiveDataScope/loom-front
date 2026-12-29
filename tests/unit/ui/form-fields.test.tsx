@@ -160,6 +160,28 @@ describe("RadioField", () => {
   });
 });
 
+describe("the native controls", () => {
+  it("send their values under their names", () => {
+    render(
+      <form aria-label="Order">
+        <TextField name="title" label="Title" defaultValue="Ms" />
+        <SelectField name="colour" label="Colour" options={COLOURS} defaultValue="blue" />
+        <CheckboxField name="terms" label="I agree" defaultChecked />
+        <DateField name="day" label="Day" defaultValue="2026-03-29" />
+      </form>,
+    );
+
+    const sent = new FormData(screen.getByRole<HTMLFormElement>("form", { name: "Order" }));
+
+    expect([...sent]).toEqual([
+      ["title", "Ms"],
+      ["colour", "blue"],
+      ["terms", "on"],
+      ["day", "2026-03-29"],
+    ]);
+  });
+});
+
 describe("DateField", () => {
   it("is a native date input whose value is the text of the day", () => {
     const onChange = vi.fn<(value: string) => void>();

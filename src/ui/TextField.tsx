@@ -1,16 +1,9 @@
 import type { InputHTMLAttributes, Ref } from "react";
-import { FieldFrame, useField } from "./Field.js";
+import { FieldFrame, useField, type LabelledFieldProps } from "./Field.js";
 import styles from "./Field.module.css";
 import { classNames } from "./class-names.js";
 
-export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
-  /** What the server's violations call this field. */
-  readonly name: string;
-  readonly label: string;
-  readonly hint?: string;
-  readonly error?: string;
-  /** Hides the label from view; it still names the control. */
-  readonly isLabelHidden?: boolean;
+export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "name">, LabelledFieldProps {
   readonly ref?: Ref<HTMLInputElement>;
 }
 

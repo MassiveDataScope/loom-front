@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type RefObject, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, type ReactNode, type RefObject, type SubmitEvent } from "react";
 import type { Violation } from "../core/index.js";
 import { Button } from "./Button.js";
 import styles from "./ConfirmDialog.module.css";
 import { Dialog } from "./Dialog.js";
+import shared from "./DialogContent.module.css";
 import { Form } from "./Form.js";
+import { classNames } from "./class-names.js";
 import { FormFocus } from "./form-focus.js";
 import { DEFAULT_CONFIRM_DIALOG_LABELS, type ConfirmDialogLabels } from "./form-labels.js";
 
@@ -35,9 +37,9 @@ export function ConfirmDialog({
   isOpen,
   title,
   confirmLabel,
-  isDangerous = false,
-  isBusy = false,
-  isConfirmDisabled = false,
+  isDangerous,
+  isBusy,
+  isConfirmDisabled,
   violations,
   children,
   labels: labelOverrides,
@@ -47,31 +49,28 @@ export function ConfirmDialog({
   const labels = { ...DEFAULT_CONFIRM_DIALOG_LABELS, ...labelOverrides };
   const titleId = useId();
   const { content, initialAction } = useOpeningFocus(isOpen);
-  const { confirm, cancel, takeEscape } = useDecision({ isBusy, isConfirmDisabled, onConfirm, onCancel });
+  const { confirm, cancel } = useDecision({ isBusy, isConfirmDisabled, onConfirm, onCancel });
 
   return (
-    // Around the dialog, not in it: a press outside leaves the focus on the dialog element itself.
-    <div className={styles.keys} onKeyDown={takeEscape}>
-      <Dialog open={isOpen} titleId={titleId} onClose={cancel}>
-        <div ref={content} className={styles.confirm}>
-          <h2 id={titleId} className={styles.title}>
-            {title}
-          </h2>
-          <Form violations={violations} labels={labels} onSubmit={confirm}>
-            {children}
-            <ConfirmActions
-              initialAction={initialAction}
-              cancelLabel={labels.cancel}
-              confirmLabel={confirmLabel}
-              isDangerous={isDangerous}
-              isBusy={isBusy}
-              isConfirmDisabled={isConfirmDisabled}
-              onCancel={cancel}
-            />
-          </Form>
-        </div>
-      </Dialog>
-    </div>
+    <Dialog open={isOpen} titleId={titleId} onClose={cancel}>
+      <div ref={content} className={classNames(shared.content, styles.confirm)}>
+        <h2 id={titleId} className={shared.title}>
+          {title}
+        </h2>
+        <Form violations={violations} labels={labels} onSubmit={confirm}>
+          {children}
+          <ConfirmActions
+            initialAction={initialAction}
+            cancelLabel={labels.cancel}
+            confirmLabel={confirmLabel}
+            isDangerous={isDangerous}
+            isBusy={isBusy}
+            isConfirmDisabled={isConfirmDisabled}
+            onCancel={cancel}
+          />
+        </Form>
+      </div>
+    </Dialog>
   );
 }
 
@@ -92,14 +91,13 @@ function useOpeningFocus(isOpen: boolean) {
   return { content, initialAction };
 }
 
-interface ConfirmActionsProps {
+interface ConfirmActionsProps extends Pick<
+  ConfirmDialogProps,
+  "confirmLabel" | "isDangerous" | "isBusy" | "isConfirmDisabled"
+> {
   /** Given to the action that loses nothing: cancelling a dangerous one, confirming any other. */
   readonly initialAction: RefObject<HTMLButtonElement | null>;
   readonly cancelLabel: string;
-  readonly confirmLabel: string;
-  readonly isDangerous: boolean;
-  readonly isBusy: boolean;
-  readonly isConfirmDisabled: boolean;
   onCancel(): void;
 }
 
@@ -114,7 +112,7 @@ function ConfirmActions({
   onCancel,
 }: Readonly<ConfirmActionsProps>) {
   return (
-    <div className={styles.actions}>
+    <div className={shared.actions}>
       <Button ref={isDangerous ? initialAction : undefined} aria-disabled={isBusy || undefined} onClick={onCancel}>
         {cancelLabel}
       </Button>
@@ -136,7 +134,7 @@ function useDecision({
   isConfirmDisabled,
   onConfirm,
   onCancel,
-}: Pick<ConfirmDialogProps, "onConfirm" | "onCancel"> & { isBusy: boolean; isConfirmDisabled: boolean }) {
+}: Pick<ConfirmDialogProps, "isBusy" | "isConfirmDisabled" | "onConfirm" | "onCancel">) {
   const takeConfirm = useOncePerInstant();
   const cancel = () => {
     if (!isBusy) onCancel();
@@ -144,14 +142,7 @@ function useDecision({
   const confirm = (event: SubmitEvent<HTMLFormElement>) => {
     if (!isBusy && !isConfirmDisabled) takeConfirm(() => onConfirm(event));
   };
-  // Taken over on the key itself: left to the dialog, a second Escape in a row closes it whatever the page says.
-  const takeEscape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    event.preventDefault();
-    event.stopPropagation();
-    cancel();
-  };
-  return { confirm, cancel, takeEscape };
+  return { confirm, cancel };
 }
 
 /** Lets one call through until the current instant is over: two clicks can land before the host paints it is busy. */

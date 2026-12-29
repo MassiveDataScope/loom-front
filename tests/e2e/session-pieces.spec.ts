@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { AxeFindings } from "../support/axe-findings";
 import { StrictSite } from "../support/strict-site";
 
 /** The session pieces on their own page, built for production and served under a strict content security policy. */
@@ -18,11 +18,6 @@ const WARNINGS = ["Five minutes left", "45 seconds left", "Extending now", "Maxi
 const header = (page: Page) => page.getByRole("banner");
 const account = (page: Page) => header(page).getByRole("button", { name: /María/ });
 const warning = (page: Page) => page.getByRole("dialog", { name: "Your session is about to close" });
-
-async function violations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  return results.violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target).join(" | ")}`);
-}
 
 /** The elements that stick out of the viewport's sides, so that a failure says which. */
 async function sticksOut(page: Page): Promise<string[]> {
@@ -154,13 +149,13 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await page.goto(site.url);
     await page.getByRole("button", { name: "Rejected" }).click();
-    expect(await violations(page)).toEqual([]);
+    expect(await AxeFindings.on(page)).toEqual([]);
     await account(page).click();
-    expect(await violations(page)).toEqual([]);
+    expect(await AxeFindings.on(page)).toEqual([]);
     for (const name of WARNINGS) {
       await page.getByRole("button", { name }).click();
       await expect(warning(page)).toBeVisible();
-      expect(await violations(page)).toEqual([]);
+      expect(await AxeFindings.on(page)).toEqual([]);
       const leave = warning(page).getByRole("button", { name: "Sign out" });
       await leave.click();
       await expect(warning(page)).toBeHidden();

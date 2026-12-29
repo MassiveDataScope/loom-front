@@ -1266,12 +1266,6 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   },
   {
     file: "tests/e2e/session-pieces.spec.ts",
-    name: "violations",
-    motive: "framework",
-    why: "runs axe on the page",
-  },
-  {
-    file: "tests/e2e/session-pieces.spec.ts",
     name: "sticksOut",
     motive: "framework",
     why: "reads the page for what overflows its sides",

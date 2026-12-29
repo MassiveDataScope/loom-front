@@ -1,5 +1,5 @@
 import type { Ref, SelectHTMLAttributes } from "react";
-import { FieldFrame, useField } from "./Field.js";
+import { FieldFrame, useField, type LabelledFieldProps } from "./Field.js";
 import styles from "./Field.module.css";
 import { classNames } from "./class-names.js";
 
@@ -8,14 +8,9 @@ export interface SelectOption<Value extends string = string> {
   readonly label: string;
 }
 
-export interface SelectFieldProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "children"> {
-  /** What the server's violations call this field. */
-  readonly name: string;
-  readonly label: string;
+export interface SelectFieldProps
+  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "children" | "name">, LabelledFieldProps {
   readonly options: readonly SelectOption[];
-  readonly hint?: string;
-  readonly error?: string;
-  readonly isLabelHidden?: boolean;
   readonly ref?: Ref<HTMLSelectElement>;
 }
 

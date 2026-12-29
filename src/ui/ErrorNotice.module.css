@@ -29,11 +29,6 @@
   font-size: var(--nt-font-size-sm);
 }
 
-.violations {
-  margin: 0;
-  padding-inline-start: var(--nt-space-4);
-}
-
 .notice code {
   font-family: var(--nt-font-family-mono);
 }

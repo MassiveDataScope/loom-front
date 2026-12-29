@@ -1,17 +1,11 @@
-import { FieldDescription, FieldGroup, useField } from "./Field.js";
+import { FieldDescription, FieldGroup, useField, type LabelledFieldProps } from "./Field.js";
 import styles from "./Field.module.css";
 import type { SelectOption } from "./SelectField.js";
 
-export interface RadioFieldProps<Value extends string = string> {
-  /** What the server's violations call this field. */
-  readonly name: string;
-  readonly label: string;
+export interface RadioFieldProps<Value extends string = string> extends LabelledFieldProps {
   readonly options: readonly SelectOption<Value>[];
   /** The chosen option's value; one that matches none leaves all unchosen. */
   readonly value: NoInfer<Value> | "";
-  readonly hint?: string;
-  readonly error?: string;
-  readonly isLabelHidden?: boolean;
   onChange(value: NoInfer<Value>): void;
 }
 

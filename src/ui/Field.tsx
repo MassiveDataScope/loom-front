@@ -3,6 +3,17 @@ import styles from "./Field.module.css";
 import { classNames } from "./class-names.js";
 import { FormFieldsContext } from "./form-context.js";
 
+/** What every field with one label takes. */
+export interface LabelledFieldProps {
+  /** What the server's violations call this field. */
+  readonly name: string;
+  readonly label: string;
+  readonly hint?: string;
+  readonly error?: string;
+  /** Hides the label from view; it still names the control. */
+  readonly isLabelHidden?: boolean;
+}
+
 export interface FieldOptions {
   /** What the server's violations call it; a group that has no name of its own takes none. */
   readonly name?: string;
@@ -32,7 +43,6 @@ export function useField({ name, id, hint, error, ...own }: FieldOptions) {
   return {
     controlProps: {
       id: controlId,
-      name,
       "aria-invalid": messages.length > 0 ? true : own["aria-invalid"],
       "aria-describedby": classNames(own["aria-describedby"], hintId, errorId) || undefined,
     },

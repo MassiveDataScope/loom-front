@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { Violation } from "../core/index.js";
 import styles from "./Form.module.css";
+import { ViolationList } from "./ViolationList.js";
 import { classNames } from "./class-names.js";
 import { FormFieldsContext } from "./form-context.js";
 import { FormFocus } from "./form-focus.js";
@@ -90,13 +91,7 @@ function UnplacedViolations({ title, violations }: Readonly<UnplacedViolationsPr
   return (
     <div role="alert" tabIndex={-1} data-unplaced="" className={styles.unplaced}>
       <p className={styles.title}>{title}</p>
-      <ul className={styles.list}>
-        {violations.map((violation, index) => (
-          <li key={index}>
-            <code>{violation.field}</code> <span>{violation.message}</span>
-          </li>
-        ))}
-      </ul>
+      <ViolationList violations={violations} />
     </div>
   );
 }

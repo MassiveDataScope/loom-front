@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Button } from "./Button.js";
 import { Dialog } from "./Dialog.js";
+import shared from "./DialogContent.module.css";
+import { classNames } from "./class-names.js";
 import { DEFAULT_SESSION_EXPIRY_LABELS, type SessionExpiryLabels } from "./session-labels.js";
 import styles from "./SessionExpiryDialog.module.css";
 
@@ -129,8 +131,8 @@ function ExpiryWarning({
 
   return (
     // Focusable so that a press on its text keeps the focus, and the Escape, inside.
-    <div className={styles.warning} tabIndex={-1} onKeyDown={takeEscape}>
-      <h2 id={titleId} className={styles.title}>
+    <div className={classNames(shared.content, styles.warning)} tabIndex={-1} onKeyDown={takeEscape}>
+      <h2 id={titleId} className={shared.title}>
         {labels.title}
       </h2>
       <p id={explanationId} className={styles.text}>
@@ -143,7 +145,7 @@ function ExpiryWarning({
       <p id={announcementId} role="status" className="nt-sr-only">
         {announced.text}
       </p>
-      <div className={styles.actions}>
+      <div className={shared.actions}>
         <Button onClick={onSignOut}>{labels.signOut}</Button>
         <Button
           ref={mainAction}

@@ -1,6 +1,7 @@
 import type { ApiError } from "../core/index.js";
 import { Button } from "./Button.js";
 import styles from "./ErrorNotice.module.css";
+import { ViolationList } from "./ViolationList.js";
 
 export interface ErrorNoticeProps {
   readonly error: ApiError;
@@ -17,15 +18,7 @@ export function ErrorNotice({ error, title, onRetry, retryLabel = "Retry" }: Err
     <div role="alert" className={styles.notice}>
       {title ? <p className={styles.title}>{title}</p> : null}
       <p className={styles.message}>{error.message}</p>
-      {violations.length > 0 ? (
-        <ul className={styles.violations}>
-          {violations.map((violation) => (
-            <li key={`${violation.field}:${violation.message}`}>
-              <code>{violation.field}</code> <span>{violation.message}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {violations.length > 0 ? <ViolationList violations={violations} /> : null}
       <p className={styles.meta}>
         <code>{error.code}</code>
         {error.traceId ? <code>{error.traceId}</code> : null}
