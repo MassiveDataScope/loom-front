@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const eslint = new ESLint({ cwd: ROOT });
@@ -14,6 +14,9 @@ async function findings(file: string, code: string): Promise<(string | null)[]> 
 const BUTTON = "export const X = (save: () => Promise<void>) => <button onClick={save} />;";
 
 describe("lint with types", () => {
+  // The first file linted loads the types of the whole program, which takes a slow machine many seconds.
+  beforeAll(() => findings("src/core/timer.ts", ""), 60_000);
+
   it.each([
     ["no-floating-promises", "export const run = (save: () => Promise<void>) => { save(); };"],
     ["no-misused-promises", "export const run = (save: () => Promise<void>) => [1].forEach(save);"],
