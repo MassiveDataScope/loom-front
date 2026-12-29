@@ -60,6 +60,10 @@ describe("ReconnectPolicy", () => {
     expect(new ReconnectPolicy().mayRetry(ApiError.fromNetworkFailure(new Error("down")))).toBe(true);
   });
 
+  it("retries a request that ran out of time", () => {
+    expect(new ReconnectPolicy().mayRetry(ApiError.fromTimeout())).toBe(true);
+  });
+
   it.each([0, 200, 301, 400, 401, 403, 404, 409, 422, 600])("does not retry status %i", (status) => {
     const error = new ApiError({ status, code: "credentials_unavailable", message: "no", isRetryable: true });
 

@@ -4,6 +4,8 @@ export const SIGN_IN_FAILURES = ["rejected", "too_many_attempts", "unavailable",
 export type SignInFailureKind = (typeof SIGN_IN_FAILURES)[number];
 
 const TOO_MANY_REQUESTS = 429;
+/** The client codes of a sign-in the server never answered. */
+const UNANSWERED_CODES = new Set(["network_error", "timeout", "unconfirmed"]);
 
 /**
  * What a failed sign-in may tell the person: never which part was wrong. It keeps nothing of the original error,
@@ -20,10 +22,10 @@ export class SignInFailure {
     Object.freeze(this);
   }
 
-  /** Anything that is not a network failure, a 429 or a 5xx is `rejected`. */
+  /** Anything that is not a lack of answer, a 429 or a 5xx is `rejected`. */
   static from(error: unknown): SignInFailure {
     if (!(error instanceof ApiError)) return new SignInFailure("rejected");
-    if (error.code === "network_error") return new SignInFailure("offline");
+    if (UNANSWERED_CODES.has(error.code)) return new SignInFailure("offline");
     if (error.status === TOO_MANY_REQUESTS) {
       return new SignInFailure("too_many_attempts", error.retryAfterSeconds);
     }

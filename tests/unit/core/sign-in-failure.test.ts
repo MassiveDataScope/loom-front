@@ -28,6 +28,10 @@ describe("SignInFailure", () => {
     expect(SignInFailure.from(refusal(status, 9)).retryAfterSeconds).toBeUndefined();
   });
 
+  it.each(["timeout", "unconfirmed"] as const)("calls a sign-in that got no answer (%s) offline", (code) => {
+    expect(SignInFailure.from(ApiError.fromClientFailure(code, SECRET)).kind).toBe("offline");
+  });
+
   it("calls a network failure offline", () => {
     expect(SignInFailure.from(ApiError.fromNetworkFailure(new TypeError(SECRET))).kind).toBe("offline");
   });

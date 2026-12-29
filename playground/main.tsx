@@ -3,11 +3,10 @@ import { createRoot } from "react-dom/client";
 import "../src/ui/tokens.css";
 import "./brands/massivedata.css";
 import "./brands/invented.css";
-import { ApiError, NOTICE_TONES, NoticeCenter, Violation } from "../src/core";
+import { NOTICE_TONES, NoticeCenter } from "../src/core";
 import {
   Button,
   EmptyState,
-  ErrorNotice,
   LocalStoragePreferenceStore,
   NoticeRegion,
   Panel,
@@ -20,6 +19,7 @@ import {
 } from "../src/ui";
 import { ChartDemo } from "./ChartDemo";
 import { ChoiceGroup } from "./ChoiceGroup";
+import { ErrorsDemo } from "./ErrorsDemo";
 import { GridDemo } from "./GridDemo";
 import { LiveDemo } from "./LiveDemo";
 import { NoticeDemo } from "./NoticeDemo";
@@ -38,15 +38,6 @@ const TABS = [
 const themePreference = new ThemePreference(new LocalStoragePreferenceStore());
 const ROOM_FOR_A_NOTICE_OF_EACH_TONE = NOTICE_TONES.length;
 const notices = new NoticeCenter({ maxVisible: ROOM_FOR_A_NOTICE_OF_EACH_TONE });
-
-const REJECTED = new ApiError({
-  status: 422,
-  code: "rule_violations",
-  message: "The request is not valid.",
-  traceId: "7f3c2a9e-trace",
-  violations: [new Violation("sql", "Only read queries are allowed")],
-});
-const BUSY = new ApiError({ status: 503, code: "capacity", message: "Two queries are already running." });
 
 function Playground() {
   const [theme, setTheme] = useState<Theme>(() => themePreference.load());
@@ -133,12 +124,7 @@ function Playground() {
         </div>
       </Panel>
 
-      <Panel title="Errors">
-        <div className={styles.stack}>
-          <ErrorNotice title="Query rejected" error={REJECTED} />
-          <ErrorNotice error={BUSY} onRetry={() => undefined} />
-        </div>
-      </Panel>
+      <ErrorsDemo />
 
       <Panel title="Empty state">
         <EmptyState title="No results yet" description="Run a query to see rows here." />
