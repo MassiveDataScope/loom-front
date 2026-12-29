@@ -143,7 +143,7 @@ export class ExpiryWatch {
   /** Reads the count. It may be stale, so a warning it calls for is first put to the server. */
   private assess(): void {
     const { left, isShort, isWarning, isDismissed, canExtend } = this.countdown;
-    if (!isShort) return this.settle();
+    if (!isShort) return this.rest();
     if (left === 0) return this.reachEnd();
     if (isWarning) {
       if (this.isLastMinuteCheckDue(left)) {
@@ -154,8 +154,9 @@ export class ExpiryWatch {
       this.arrange();
       return;
     }
-    // A hidden page asks nothing: coming back to it does.
-    if (isDismissed || !this.isFree()) return this.arrange();
+    if (isDismissed) return this.arrange();
+    // Nothing is arranged: the answer under way goes on from here, and in a hidden page, coming back to it.
+    if (!this.isFree()) return;
     void this.ask(this.pace.hasRecentActivity && canExtend ? "extend" : "loadTime");
   }
 
@@ -172,7 +173,7 @@ export class ExpiryWatch {
   private reachEnd(): void {
     this.countdown.warn();
     this.publish();
-    this.arrange();
+    this.cancelNext?.();
     if (this.hasAskedAtEnd || !this.isFree()) return;
     this.hasAskedAtEnd = true;
     void this.ask("loadTime");
@@ -228,14 +229,21 @@ export class ExpiryWatch {
   private settle(answered?: keyof SessionClock): void {
     const { countdown } = this;
     if (countdown.left === 0) return this.reachEnd();
-    if (countdown.isShort && this.isSomebodyThere && answered !== "extend") {
+    if (!countdown.isShort) return this.rest();
+    if (this.isSomebodyThere && answered !== "extend") {
       // They did something before any warning showed: extend rather than warn somebody who is there. Not right
       // after extending: with a session shorter than the warning, or a server that hangs, it would never stop.
       void this.ask("extend");
       return;
     }
-    if (countdown.isShort) countdown.warn();
-    else countdown.calm();
+    countdown.warn();
+    this.publish();
+    this.arrange();
+  }
+
+  /** There is time left: nothing to say until the warning falls due. */
+  private rest(): void {
+    this.countdown.calm();
     this.publish();
     this.arrange();
   }

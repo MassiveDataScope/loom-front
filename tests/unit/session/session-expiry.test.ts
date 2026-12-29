@@ -39,16 +39,21 @@ class SlowClock extends MemorySessionClock {
   }
 }
 
+interface DeskOptions extends Partial<SessionExpiryOptions> {
+  readonly time?: ManualTime;
+}
+
 /** A product with one session, its server's clock and the person in front of it, all moved by hand. */
 class Desk {
-  readonly time = new ManualTime();
+  readonly time: ManualTime;
   readonly gateway = new MemorySessionGateway({ account: ADA });
   readonly session = new Session({ gateway: this.gateway });
   readonly person = new MemoryPersonActivity();
   readonly clock: SlowClock;
   readonly expiry: SessionExpiry;
 
-  constructor(server: MemorySessionClockOptions, options: Partial<SessionExpiryOptions>) {
+  constructor(server: MemorySessionClockOptions, { time = new ManualTime(), ...options }: DeskOptions) {
+    this.time = time;
     this.clock = new SlowClock({ now: this.time.now, ...server });
     this.expiry = new SessionExpiry({
       session: this.session,
@@ -60,7 +65,7 @@ class Desk {
     });
   }
 
-  static async open(server: MemorySessionClockOptions = {}, options: Partial<SessionExpiryOptions> = {}) {
+  static async open(server: MemorySessionClockOptions = {}, options: DeskOptions = {}) {
     const desk = new Desk(server, options);
     await desk.session.start();
     await desk.settle();
@@ -320,6 +325,35 @@ describe("SessionExpiry, at the maximum length", () => {
     desk.expiry.dismiss();
     expect(desk.shown.isWarning).toBe(true);
   });
+});
+
+describe("SessionExpiry, with timers that fire early and a clock that moves while it is read", () => {
+  /** As in a browser: a timer drops the fraction of its delay, and time goes by between two readings. */
+  function openInBrowserTime(server: MemorySessionClockOptions, msPerReading: number): Promise<Desk> {
+    const time = new ManualTime();
+    let readings = 0;
+    return Desk.open(server, {
+      now: () => time.now() + ++readings * msPerReading,
+      schedule: (callback, delayMs) => time.schedule(callback, Math.floor(delayMs)),
+      time,
+    });
+  }
+
+  it.each([0.03, 0.07, 0.11, 0.13, 0.17, 0.19, 0.23, 0.29, 0.31, 0.37])(
+    "warns and hears of the end with nobody there, at %d ms a reading",
+    async (msPerReading) => {
+      const desk = await openInBrowserTime({ idleSeconds: 20 * MINUTE, maxSeconds: 6 * MINUTE }, msPerReading);
+      const { loads } = desk.clock;
+      await desk.pass(MINUTE + 1);
+      expect(desk.shown).toMatchObject({ isWarning: true, canExtend: false });
+      expect(desk.clock.loads).toBeGreaterThan(loads);
+
+      const atWarning = desk.clock.loads;
+      await desk.pass(5 * MINUTE + 1);
+      expect(desk.shown.secondsLeft).toBe(0);
+      expect(desk.clock.loads).toBeGreaterThan(atWarning);
+    },
+  );
 });
 
 describe("SessionExpiry, returning, hiding and sleeping", () => {
