@@ -12,7 +12,7 @@ const DAY = fc.integer({ min: Date.UTC(1900, 0, 1), max: Date.UTC(2100, 11, 31) 
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 });
 
-/** Guarantees of the README's "Locale-aware values" that must hold for any value, not only the ones written down. */
+/** Guarantees of the guide "Locale-aware values" that must hold for any value, not only the ones written down. */
 describe("CellFormatter properties", () => {
   it("never loses a digit of a 64-bit integer, in any locale", () => {
     fc.assert(

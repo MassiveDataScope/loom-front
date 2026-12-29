@@ -188,7 +188,7 @@ export default tseslint.config(
     },
   })),
   {
-    // The README example uses the package's published names, as a consumer does.
+    // The documented examples use the package's published names, as a consumer does.
     files: ["tests/docs/**"],
     rules: { "@typescript-eslint/no-restricted-imports": "off" },
   },

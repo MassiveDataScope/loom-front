@@ -1,24 +1,20 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Documentation } from "../support/documentation";
 import { identityProvider } from "./identity-provider";
 import { client, session } from "./readme-session-token-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-describe("the README session example with a token", () => {
+describe("the documented session example with a token", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-session-token-example:start -->\s*```ts\n([\s\S]*?)```\s*<!-- readme-session-token-example:end -->/.exec(
-        readme,
-      )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-session-token-example.ts"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-session-token-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-session-token-example.ts"), "utf8"),
+    );
   });
 
   it("sends the provider's token, and hands it back to be revoked", async () => {

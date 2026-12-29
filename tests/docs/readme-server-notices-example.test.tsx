@@ -4,21 +4,17 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryEventStream, MemorySystemNotifier } from "../../src/testing";
 import { EventChannel } from "../../src/live";
+import { Documentation } from "../support/documentation";
 import { announceJobs, AllowNotifications, notices } from "./readme-server-notices-example";
 import { NoticeRegion } from "../../src/ui";
 
-const ROOT = join(import.meta.dirname, "..", "..");
-
 afterEach(cleanup);
 
-describe("the README server notices example", () => {
+describe("the documented server notices example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block =
-      /<!-- readme-server-notices-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-server-notices-example:end -->/.exec(
-        readme,
-      )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-server-notices-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-server-notices-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-server-notices-example.tsx"), "utf8"),
+    );
   });
 
   it("raises one notice for a job told twice, and none for other events", async () => {

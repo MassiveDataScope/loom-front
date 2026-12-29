@@ -2,23 +2,19 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Documentation } from "../support/documentation";
 import { Export } from "./readme-csv-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-describe("the README CSV example", () => {
+describe("the documented CSV example", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block = /<!-- readme-csv-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-csv-example:end -->/.exec(
-      readme,
-    )?.[1];
-
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-csv-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-csv-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-csv-example.tsx"), "utf8"),
+    );
   });
 
   it("offers the file to a role that may have it, and defuses the formula in it", async () => {

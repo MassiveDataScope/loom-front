@@ -2,9 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Documentation } from "../support/documentation";
 import { CreateTable } from "./readme-example";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 afterEach(() => {
   cleanup();
@@ -13,11 +12,9 @@ afterEach(() => {
 
 describe("the README example (SC-006)", () => {
   it("is exactly the code this test runs", () => {
-    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const block = /<!-- readme-example:start -->\s*```tsx\n([\s\S]*?)```\s*<!-- readme-example:end -->/.exec(
-      readme,
-    )?.[1];
-    expect(block).toBe(readFileSync(join(import.meta.dirname, "readme-example.tsx"), "utf8"));
+    expect(Documentation.ofRepository().example("readme-example")).toBe(
+      readFileSync(join(import.meta.dirname, "readme-example.tsx"), "utf8"),
+    );
   });
 
   it("shows a loom validation error with its fields", async () => {
