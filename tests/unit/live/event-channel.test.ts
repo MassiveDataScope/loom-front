@@ -548,6 +548,24 @@ describe("EventChannel", () => {
       expect(harness.snapshot.mayHaveGap).toBe(true);
     });
 
+    it("does not bring back a gap acknowledged while the next attempt is being set", async () => {
+      const time = new ManualTime();
+      let whenAsked = () => {};
+      const now = () => {
+        whenAsked();
+        return time.now();
+      };
+      const harness = await new Harness({ now }).connect();
+      await harness.drop();
+      await harness.reconnect();
+      expect(harness.snapshot.mayHaveGap).toBe(true);
+
+      whenAsked = () => harness.channel.acknowledgeGap();
+      await harness.drop();
+
+      expect(harness.snapshot).toMatchObject({ state: "retrying", mayHaveGap: false });
+    });
+
     it("sets mayHaveGap only when reopening with nothing to resume from", async () => {
       const harness = new Harness();
       harness.channel.connect();

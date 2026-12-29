@@ -1,3 +1,4 @@
+import { KeptSnapshot } from "../core/kept-snapshot.js";
 import { Listeners } from "../core/listeners.js";
 import { Timer } from "../core/timer.js";
 import { AwakeClock } from "./awake-clock.js";
@@ -43,7 +44,7 @@ export class SessionExpiry {
   private readonly listeners = new Listeners();
   private readonly leaveSession: () => void;
   private readonly disposed = new AbortController();
-  private snapshot = NOTHING_TO_SAY;
+  private readonly shown = new KeptSnapshot(NOTHING_TO_SAY);
   private watch: ExpiryWatch | null = null;
   private watched: AbortSignal | null = null;
   private epoch = 0;
@@ -79,7 +80,7 @@ export class SessionExpiry {
 
   /** The same object while nothing changes. */
   getSnapshot(): SessionExpirySnapshot {
-    return this.snapshot;
+    return this.shown.value;
   }
 
   /** The person says they are there: the answer to the warning. Asks nothing when it cannot be extended. */
@@ -128,9 +129,6 @@ export class SessionExpiry {
   }
 
   private show(next: SessionExpirySnapshot): void {
-    const keys = Object.keys(next) as (keyof SessionExpirySnapshot)[];
-    if (keys.every((key) => next[key] === this.snapshot[key])) return;
-    this.snapshot = Object.freeze(next);
-    this.listeners.tell();
+    if (this.shown.replace(next)) this.listeners.tell();
   }
 }

@@ -215,6 +215,18 @@ describe("ResultsGrid over a live table that drops its oldest rows", () => {
     expect(document.activeElement).toBe(live.cell("tag-8"));
   });
 
+  it("returns to the cell opened by keyboard, though older rows left meanwhile", () => {
+    const live = new LiveGrid();
+    live.focus("tag-7");
+    fireEvent.keyDown(document.activeElement as Element, { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement as Element, { key: "Enter" });
+
+    live.append(3);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(document.activeElement).toBe(live.cell("tag-8"));
+  });
+
   it("keeps the detail of a row that has left, then focuses the oldest row", () => {
     const live = new LiveGrid();
     live.focus("tag-1");

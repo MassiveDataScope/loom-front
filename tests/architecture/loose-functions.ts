@@ -58,7 +58,7 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "registers a Vitest contract battery any SystemNotifier runs",
   },
   {
-    file: "src/grid/ResultsGrid.tsx",
+    file: "src/grid/use-grid-viewport.ts",
     name: "keepMounted",
     motive: "framework",
     why: "builds the rangeExtractor callback @tanstack/react-virtual asks for",

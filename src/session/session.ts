@@ -3,7 +3,7 @@ import { BoundedGateway } from "./bounded-gateway.js";
 import { GatewayCall } from "./gateway-call.js";
 import { LatestIntention } from "./latest-intention.js";
 import type { RenewalOutcome, SessionGateway } from "./session-gateway.js";
-import { SnapshotStore, type EndReason, type SessionSnapshot, type SignOutState } from "./session-snapshot.js";
+import { NOT_OVER, SnapshotStore, type EndReason, type SessionEnd, type SessionSnapshot } from "./session-snapshot.js";
 import { SoloTab, type AnnouncedEndReason, type SessionChange, type SessionTabs } from "./session-tabs.js";
 
 export interface SessionOptions {
@@ -106,9 +106,12 @@ export class Session implements SessionGuard {
     if (this.store.snapshot.state === "ended") return Promise.resolve(false);
     if (refusedEpoch < this.currentEpoch) return Promise.resolve(true);
     if (this.renewal) return this.renewal;
-    const renewal = this.askToRenew(this.controller, isHearsay);
+    const session = this.controller;
+    const renewal = this.askToRenew(session, isHearsay);
+    // The gateway may have signed out on being asked: what has ended must not show as being renewed.
+    if (session.signal.aborted) return renewal;
     this.renewal = renewal;
-    this.store.publish({ state: "renewing" });
+    this.store.publish({ state: "renewing", account: this.store.snapshot.account, ...NOT_OVER });
     return renewal;
   }
 
@@ -128,7 +131,7 @@ export class Session implements SessionGuard {
     const isNews = state !== "ended" || endReason !== "signed_out";
     // Another session's cookie: ending this one says nothing about theirs until the server says whose it was.
     if (isNews) this.isEndUnannounced = this.server.gateway.compareCredential?.() === "other";
-    this.close("signed_out", "pending");
+    this.close({ endReason: "signed_out", signOutState: "pending" });
     if (isNews && !this.isEndUnannounced) this.announceEnd("signed_out");
     this.signingOut = this.confirmSignOut();
     const signingOut = this.signingOut;
@@ -184,7 +187,7 @@ export class Session implements SessionGuard {
     this.isEndUnannounced = false;
     this.hasBeenOpen = true;
     const state = this.renewal ? "renewing" : "open";
-    this.store.publish({ state, account, endReason: "none", signOutState: "none" });
+    this.store.publish({ state, account, ...NOT_OVER });
     return true;
   }
 
@@ -221,7 +224,8 @@ export class Session implements SessionGuard {
 
   private settleRenewal(): void {
     this.renewal = null;
-    this.store.publish({ state: this.store.snapshot.account ? "open" : "checking" });
+    const { account } = this.store.snapshot;
+    this.store.publish(account ? { state: "open", account, ...NOT_OVER } : { state: "checking", account, ...NOT_OVER });
   }
 
   /** The server says the session is over. A page that never had one has nothing to tell the other tabs. */
@@ -230,17 +234,17 @@ export class Session implements SessionGuard {
   }
 
   /** Ends the session in use; the listeners are told by the caller, once the other tabs have been. */
-  private close(endReason: EndReason, signOutState: SignOutState = "none"): void {
+  private close(end: SessionEnd): void {
     this.renewal = null;
     this.isStartUnannounced = false;
-    this.store.store({ state: "ended", account: null, endReason, signOutState });
+    this.store.store({ state: "ended", account: null, ...end });
     this.controller.abort(ApiError.fromSessionEnd());
   }
 
   /** @returns Whether to go on with theirs: a listener told of this one ending may have signed out, for one. */
   private closeForAnotherPerson(): boolean {
     const { signal } = this.latest;
-    this.close("expired");
+    this.close({ endReason: "expired", signOutState: "none" });
     this.store.announce();
     return !signal.aborted;
   }
@@ -250,24 +254,26 @@ export class Session implements SessionGuard {
   }
 
   private async confirmSignOut(): Promise<void> {
-    let outcome: SignOutState = "confirmed";
+    let signOutState: "confirmed" | "unconfirmed" = "confirmed";
     try {
       await this.server.signOut();
     } catch {
-      outcome = "unconfirmed";
+      signOutState = "unconfirmed";
     }
     this.signingOut = null;
-    if (outcome === "confirmed" && this.isEndUnannounced) this.announceEnd("signed_out");
-    if (this.store.snapshot.signOutState === "pending") this.store.publish({ signOutState: outcome });
+    if (signOutState === "confirmed" && this.isEndUnannounced) this.announceEnd("signed_out");
+    if (this.store.snapshot.signOutState !== "pending") return;
+    this.store.publish({ state: "ended", account: null, endReason: "signed_out", signOutState });
   }
 
   /** What another tab says is followed, never announced back, so that tabs cannot echo each other. */
   private follow(change: SessionChange): void {
     if (change.kind === "ended") return this.endHere(change.reason, false);
+    const comparison = this.server.gateway.compareCredential?.();
+    // Read after comparing, on which the gateway may have signed out.
     const { account, signOutState } = this.store.snapshot;
     // Only an explicit `start` reopens a session the person signed out of here.
     if (signOutState !== "none") return;
-    const comparison = this.server.gateway.compareCredential?.();
     // The same cookie: nothing to read.
     if (account && comparison === "same") return;
     void this.load(true).catch(() => {
@@ -281,7 +287,7 @@ export class Session implements SessionGuard {
     this.latest.supersede();
     this.server.gateway.forgetCredential?.();
     if (this.store.snapshot.state === "ended") return;
-    this.close(reason);
+    this.close({ endReason: reason, signOutState: "none" });
     if (isNews) this.announceEnd(reason as AnnouncedEndReason);
     this.store.announce();
   }

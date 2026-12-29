@@ -1,4 +1,5 @@
 import { ApiError } from "../core/index.js";
+import { KeptSnapshot } from "../core/kept-snapshot.js";
 import { Listeners } from "../core/listeners.js";
 import { RetryAfterHeader } from "../core/retry-after.js";
 import { Timer } from "../core/timer.js";
@@ -19,17 +20,28 @@ export type OpenEventStream = (init: {
 export const CHANNEL_STATES = ["idle", "connecting", "open", "retrying", "closed", "failed"] as const;
 export type ChannelState = (typeof CHANNEL_STATES)[number];
 
-/** What the channel is doing. Immutable: a change makes a new snapshot. */
-export interface ChannelSnapshot {
-  readonly state: ChannelState;
+interface ChannelProgress {
   readonly lastEventId: string | null;
   /** Events may have been missed: a connection opened again with no id to resume from. */
   readonly mayHaveGap: boolean;
-  /** Clock time of the next attempt while retrying. */
-  readonly retryAt: number | null;
-  /** Why it is retrying or failed. */
-  readonly error: ApiError | null;
 }
+
+/** How a channel comes to rest: `error` is why it failed. */
+type ChannelEnd =
+  { readonly state: "closed"; readonly error: null } | { readonly state: "failed"; readonly error: ApiError };
+
+/**
+ * What the channel is doing. Immutable: a change makes a new snapshot. `retryAt` is the clock time of the next
+ * attempt while retrying, and `error` why it is retrying or failed; both are `null` otherwise.
+ */
+export type ChannelSnapshot = ChannelProgress &
+  (
+    | { readonly state: "idle"; readonly retryAt: null; readonly error: null }
+    | { readonly state: "connecting"; readonly retryAt: null; readonly error: null }
+    | { readonly state: "open"; readonly retryAt: null; readonly error: null }
+    | { readonly state: "retrying"; readonly retryAt: number; readonly error: ApiError }
+    | ({ readonly retryAt: null } & ChannelEnd)
+  );
 
 export interface EventChannelOptions {
   readonly open: OpenEventStream;
@@ -88,7 +100,7 @@ export class EventChannel implements ServerEventSource {
   private readonly stateListeners = new Listeners();
   private readonly eventListeners = new Set<(event: ServerEvent) => void>();
   private readonly seenIds = new Set<string>();
-  private current: ChannelSnapshot = Object.freeze({
+  private readonly kept = new KeptSnapshot<ChannelSnapshot>({
     state: "idle",
     lastEventId: null,
     mayHaveGap: false,
@@ -135,7 +147,7 @@ export class EventChannel implements ServerEventSource {
 
   /** Cancels the request and any pending retry. Does nothing on a channel that is not connected or retrying. */
   close(): void {
-    if (this.isActive) this.end("closed", null);
+    if (this.isActive) this.end({ state: "closed", error: null });
   }
 
   /**
@@ -151,7 +163,7 @@ export class EventChannel implements ServerEventSource {
 
   /** Clears `mayHaveGap`, once the product has loaded again what it may have missed. */
   acknowledgeGap(): void {
-    if (this.store({ mayHaveGap: false })) this.announce();
+    this.publish({ ...this.current, mayHaveGap: false });
   }
 
   /**
@@ -167,6 +179,10 @@ export class EventChannel implements ServerEventSource {
     return this.current;
   }
 
+  private get current(): ChannelSnapshot {
+    return this.kept.value;
+  }
+
   private get isActive(): boolean {
     const { state } = this.current;
     return state === "connecting" || state === "open" || state === "retrying";
@@ -180,13 +196,13 @@ export class EventChannel implements ServerEventSource {
 
   private stop(): void {
     const reason: unknown = this.signal?.reason;
-    this.end("failed", reason instanceof ApiError ? reason : ApiError.fromSessionEnd());
+    this.end({ state: "failed", error: reason instanceof ApiError ? reason : ApiError.fromSessionEnd() });
   }
 
   private attempt(): void {
     const connection = new AbortController();
     this.connection = connection;
-    this.publish({ state: "connecting", retryAt: null, error: null });
+    this.publish({ ...this.current, state: "connecting", retryAt: null, error: null });
     // A subscriber may have closed the channel on being told.
     if (this.connection === connection) void this.run(connection);
   }
@@ -222,10 +238,10 @@ export class EventChannel implements ServerEventSource {
   private refuse(connection: AbortController, response: Response): void {
     this.discard(response);
     const { status } = response;
-    if (status === NO_CONTENT) return this.end("closed", null);
+    if (status === NO_CONTENT) return this.end({ state: "closed", error: null });
     if (response.ok) {
       const message = "The server did not answer with an event stream";
-      return this.end("failed", ApiError.fromClientFailure("event_stream_rejected", message));
+      return this.end({ state: "failed", error: ApiError.fromClientFailure("event_stream_rejected", message) });
     }
     const failure = new ApiError({
       status,
@@ -244,13 +260,13 @@ export class EventChannel implements ServerEventSource {
   private handleFailure(connection: AbortController, error: ApiError): void {
     if (this.connection !== connection) return;
     if (this.policy.mayRetry(error)) this.retry(connection, error);
-    else this.end("failed", error);
+    else this.end({ state: "failed", error });
   }
 
   private async receive(connection: AbortController, response: Response, isResuming: boolean): Promise<void> {
     const mayHaveGap = this.current.mayHaveGap || (this.hasOpened && !isResuming);
     this.hasOpened = true;
-    this.publish({ state: "open", mayHaveGap });
+    this.publish({ ...this.current, state: "open", mayHaveGap, retryAt: null, error: null });
     if (this.connection !== connection) return this.discard(response);
     let failure: ApiError;
     try {
@@ -294,7 +310,7 @@ export class EventChannel implements ServerEventSource {
         this.receiveEvent(connection, record.event, record.lastEventId);
         break;
       case "id":
-        this.publish({ lastEventId: record.lastEventId });
+        this.publish({ ...this.current, lastEventId: record.lastEventId });
         break;
       case "retry":
         this.serverRetryMs = record.delayMs;
@@ -306,10 +322,10 @@ export class EventChannel implements ServerEventSource {
   }
 
   private receiveEvent(connection: AbortController, event: ServerEvent, lastEventId: string | null): void {
-    if (event.id !== undefined && !this.remember(event.id)) return this.publish({ lastEventId });
+    if (event.id !== undefined && !this.remember(event.id)) return this.publish({ ...this.current, lastEventId });
     this.policy.reset();
     // Stored before delivery and announced after: a subscriber that closes cannot lose an event already counted.
-    const isNewId = this.store({ lastEventId });
+    const isNewId = this.kept.replace({ ...this.current, lastEventId });
     for (const listener of [...this.eventListeners]) this.guard(() => listener(event));
     if (isNewId && this.connection === connection) this.announce();
   }
@@ -330,30 +346,22 @@ export class EventChannel implements ServerEventSource {
       // Checked again: a scheduler may fail to cancel.
       if (this.connection === connection) this.attempt();
     }, delayMs);
-    this.publish({ state: "retrying", retryAt: this.now() + delayMs, error });
+    const retryAt = this.now() + delayMs;
+    this.publish({ ...this.current, state: "retrying", retryAt, error });
   }
 
-  private end(state: "closed" | "failed", error: ApiError | null): void {
+  private end(end: ChannelEnd): void {
     this.signal?.removeEventListener("abort", this.stop);
     this.cancelRetry?.();
     this.cancelRetry = null;
     const connection = this.connection;
     this.connection = null;
     connection?.abort();
-    this.publish({ state, retryAt: null, error });
+    this.publish({ ...this.current, retryAt: null, ...end });
   }
 
-  private publish(change: Partial<ChannelSnapshot>): void {
-    if (this.store(change)) this.announce();
-  }
-
-  /** @returns Whether anything changed; nobody is told yet. */
-  private store(change: Partial<ChannelSnapshot>): boolean {
-    const next = { ...this.current, ...change };
-    const keys = Object.keys(next) as (keyof ChannelSnapshot)[];
-    if (keys.every((key) => next[key] === this.current[key])) return false;
-    this.current = Object.freeze(next);
-    return true;
+  private publish(next: ChannelSnapshot): void {
+    if (this.kept.replace(next)) this.announce();
   }
 
   private announce(): void {
