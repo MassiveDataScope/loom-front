@@ -54,6 +54,12 @@ weekly and on every push to `master`.
 - **Dependabot** pull requests merge themselves on patch and minor updates once every check passes, except
   `openapi-fetch`, which is pinned and reviewed by hand as a security change.
 
+### Rules that read the types
+
+`no-floating-promises`, `no-misused-promises`, `await-thenable` and `switch-exhaustiveness-check` need the types of the
+whole program, so a file they lint has to be in `tsconfig.json`. A promise that is left on its own on purpose is
+written with `void`, after making sure that it cannot reject unheard: `void` hides the finding, not the failure.
+
 ### Function complexity
 
 ESLint is the project's linter. Oxlint is installed only for the maintainers' end-of-turn gate, which measures the

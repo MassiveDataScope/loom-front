@@ -35,7 +35,7 @@ class SlowClock extends MemorySessionClock {
     if (!this.isHeld) return answer;
     // A refusal held back is still to be told: it is not an unhandled one.
     answer.catch(() => undefined);
-    return new Promise((resolve, reject) => this.held.push(() => answer.then(resolve, reject)));
+    return new Promise((resolve, reject) => this.held.push(() => void answer.then(resolve, reject)));
   }
 }
 

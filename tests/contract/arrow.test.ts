@@ -102,6 +102,25 @@ describe("ArrowStreamReader", () => {
     await expect(collect(responseFromChunks(bytes.slice(0, -1), 5))).rejects.toThrow();
   });
 
+  // Vitest fails a run in which a rejection goes unheard, which is what this one is about.
+  it("leaves no rejection unheard when aborting breaks the download first, as fetch does", async () => {
+    const abort = new AbortController();
+    const bytes = twoBatchStream();
+    const response = new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes.slice(0, bytes.length - 8));
+          abort.signal.addEventListener("abort", () => controller.error(abort.signal.reason));
+        },
+      }),
+    );
+    const reading = collect(response, { signal: abort.signal });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    abort.abort();
+    await expect(reading).rejects.toMatchObject({ name: "AbortError" });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+
   it("stops consuming when the abort signal is triggered", async () => {
     const table = tableFromArrays({ id: new BigInt64Array([1n, 2n, 3n]) });
     const bytes = tableToIPC(table, "stream");

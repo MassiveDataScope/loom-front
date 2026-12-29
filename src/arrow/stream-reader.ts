@@ -100,7 +100,7 @@ export class ArrowStreamReader {
     let finished = false;
     let tail: Uint8Array = new Uint8Array(0);
     const cancelOnAbort = () => {
-      void reader.cancel();
+      void reader.cancel().catch(() => undefined);
     };
     signal?.addEventListener("abort", cancelOnAbort, { once: true });
     try {

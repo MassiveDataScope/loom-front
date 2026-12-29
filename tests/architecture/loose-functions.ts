@@ -227,6 +227,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "lints a snippet with ESLint (foreign API) and keeps the security rules' messages",
   },
   {
+    file: "tests/contract/typed-lint.test.ts",
+    name: "findings",
+    motive: "framework",
+    why: "lints a snippet with ESLint (foreign API) and keeps the names of the rules it breaks",
+  },
+  {
     file: "tests/contract/dist.test.ts",
     name: "diagnosticsFor",
     motive: "framework",
