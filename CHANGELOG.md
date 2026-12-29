@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.0](https://github.com/MassiveDataScope/loom-front/compare/v0.4.0...v0.5.0) (2026-12-29)
+
+
+### Features
+
+* **charts:** save a chart as an image ([#45](https://github.com/MassiveDataScope/loom-front/issues/45)) ([7edb8c0](https://github.com/MassiveDataScope/loom-front/commit/7edb8c036b5cbe0fcd9f57ac5ba1a0afef50c098))
+* **charts:** show a span of line, area and range charts ([#48](https://github.com/MassiveDataScope/loom-front/issues/48)) ([4f6bfe5](https://github.com/MassiveDataScope/loom-front/commit/4f6bfe5e6407585b237a1fc60c3f0e6ef141aab4))
+* **grid:** download rows as CSV and show actions by role ([#46](https://github.com/MassiveDataScope/loom-front/issues/46)) ([966258f](https://github.com/MassiveDataScope/loom-front/commit/966258f807e5e0cae1676c5f33d1ce9b40ba06b1))
+* **http:** limit how long a request may wait and contain a failed screen ([#37](https://github.com/MassiveDataScope/loom-front/issues/37)) ([3b519ba](https://github.com/MassiveDataScope/loom-front/commit/3b519baa8b0bae6b7eda9407496a8c7a7c599865))
+* **query:** keep the previous answer while a new key loads ([#44](https://github.com/MassiveDataScope/loom-front/issues/44)) ([5a43415](https://github.com/MassiveDataScope/loom-front/commit/5a43415b238e1c7adfc2a2532c439f53e7b8b461))
+* **query:** read and send data with one request per answer ([#38](https://github.com/MassiveDataScope/loom-front/issues/38)) ([53de040](https://github.com/MassiveDataScope/loom-front/commit/53de040aa7c0a7b3bcd9937558d8c76c7a39ab54))
+* **session:** narrow the session and channel snapshots by state ([#33](https://github.com/MassiveDataScope/loom-front/issues/33)) ([6082fa3](https://github.com/MassiveDataScope/loom-front/commit/6082fa337ad7099c3d91bb8d41b5f47a07c480e6))
+* **ui:** add data table, pagination, facets and filter tags ([#41](https://github.com/MassiveDataScope/loom-front/issues/41)) ([6e3525e](https://github.com/MassiveDataScope/loom-front/commit/6e3525ea7bfb23ca6149d775a25de1c68dd5ac73))
+* **ui:** add form fields, periods and a confirmation dialog ([#42](https://github.com/MassiveDataScope/loom-front/issues/42)) ([4716ebb](https://github.com/MassiveDataScope/loom-front/commit/4716ebbd4a19d3f8796794c7d10137bcba3cf8c4))
+* **ui:** add menu button, popover, tooltip and copy button ([#43](https://github.com/MassiveDataScope/loom-front/issues/43)) ([4f1ea2d](https://github.com/MassiveDataScope/loom-front/commit/4f1ea2d3ce303dc12582a955f66d58fe1def29c8))
+
+
+### Bug Fixes
+
+* **arrow:** leave no rejection unheard on cancel, and lint promises with types ([#36](https://github.com/MassiveDataScope/loom-front/issues/36)) ([c320201](https://github.com/MassiveDataScope/loom-front/commit/c320201d4674d24b139a15738b63620c9a263f39))
+* **session:** always warn before closing, stop queries hanging and split the charts ([#34](https://github.com/MassiveDataScope/loom-front/issues/34)) ([2fcc950](https://github.com/MassiveDataScope/loom-front/commit/2fcc95022a5953ff71876f136e9da70820fbc97e))
+
 ## [0.4.0](https://github.com/MassiveDataScope/loom-front/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 
