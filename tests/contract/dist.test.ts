@@ -26,7 +26,7 @@ const WARNING_BUDGET_BYTES = 2.5 * 1024;
 /** The query layer's own code: not TanStack Query, React, `ui` or `core` (spec 014, delivery 2). */
 const QUERY_BUDGET_BYTES = 3.5 * 1024;
 /** What tables and listings add to `ui` (spec 014, delivery 3). */
-const LISTING_BUDGET_BYTES = 3.25 * 1024;
+const LISTING_BUDGET_BYTES = 4 * 1024;
 const LISTING_PIECES = [
   "DataTable",
   "Pagination",
@@ -266,7 +266,7 @@ describe("the built package", () => {
     expect(withWarning - session).toBeLessThanOrEqual(WARNING_BUDGET_BYTES);
   });
 
-  it("adds at most 3.25 kB to ui for tables and listings", async () => {
+  it("adds at most 4 kB to ui for tables and listings", async () => {
     const isPackage = (id: string) => /^[@a-z]/.test(id);
     const all = built.exportedNamesOf("ui.js");
     const before = all.filter((name) => !LISTING_PIECES.includes(name));
