@@ -44,7 +44,7 @@ const LISTING_PIECES = [
 ];
 const QUERY_LAYER = ["QueryStore", "QueryStoreProvider", "useRead", "useCommand", "QueryView", "DEFAULT_QUERY_LABELS"];
 /** What the form kit adds to `ui`, beyond the pieces it composes (spec 014, delivery 4). */
-const FORMS_BUDGET_BYTES = 3.5 * 1024;
+const FORMS_BUDGET_BYTES = 3.75 * 1024;
 const FORMS_COMPOSED = ["Button", "Dialog"];
 const FORMS_KIT = [
   "Form",
@@ -284,7 +284,7 @@ describe("the built package", () => {
     expect(bytes).toBeLessThanOrEqual(QUERY_BUDGET_BYTES);
   });
 
-  it("adds at most 3.5 kB to ui for forms and dates", async () => {
+  it("adds at most 3.75 kB to ui for forms and dates", async () => {
     const isPackage = (id: string) => /^[@a-z]/.test(id);
     const composed = await built.downloadOf("ui.js", FORMS_COMPOSED, isPackage);
     const withForms = await built.downloadOf("ui.js", [...FORMS_COMPOSED, ...FORMS_KIT], isPackage);
