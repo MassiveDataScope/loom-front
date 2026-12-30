@@ -28,7 +28,8 @@ installed version.
 - **Translate with `labels`.** A `labels` prop is partial: pass only the words you change. The defaults are English.
   See the guide of the component.
 - **`DataTable` does not sort, filter or page.** It tells the host what was asked, and shows the rows the host gives.
-  See `docs/tables.md`.
+  See `docs/tables.md`, which ends with a whole listing screen: read, filters, checked rows, confirmation, notice and
+  focus.
 - **The server decides permissions.** `Can` hides an action. It does not protect it. See `docs/csv-and-roles.md`.
 - **Keep the Content Security Policy strict.** Do not add `unsafe-inline` or `unsafe-eval`. See `docs/security.md`.
   The inline theme script needs a hash or a nonce, or its own file: see `docs/styles.md`. Charts also work with

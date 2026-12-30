@@ -62,6 +62,8 @@ Columns are declared, never guessed. Their types are:
 
 - **Overlapping requests.** A table cannot tell which request its rows come from. When a newer request may start before
   an older one ends, drop the older answer, as `loadOrders` does.
+- **Column titles.** A column may carry a `label`, shown by the grid and the charts instead of its `name`. The keys of
+  the rows, the columns a chart is given and a CSV file keep the `name`.
 - **Nulls.** A null and a missing key read the same. With `isNullable: false`, either is refused.
 - **A value that does not fit.** `append` throws an `ApiError` with the code `invalid_row` that names the row and the
   column (`rows[3].amount`), never the value. That batch does not go in; the rows before it stay, and the grid says that
@@ -89,3 +91,30 @@ class MyQueryTransport implements ArrowQueryTransport<MyQueryStatus> {
 // In the screen, once the execution has completed:
 if (execution.kind === "completed") show(execution.status.rows, execution.status.bytes);
 ```
+
+## Words
+
+What `labels` replaces, with its default. A key that is a function is shown with a sample call.
+
+`ResultsGrid`, `DEFAULT_GRID_LABELS`:
+
+<!-- DEFAULT_GRID_LABELS:start -->
+
+| Key               | Default                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `gridName`        | `Query results`                                                                         |
+| `idleTitle`       | `No results yet`                                                                        |
+| `idleDescription` | `Run a query to see rows here.`                                                         |
+| `running`         | `Running query`                                                                         |
+| `emptyResult`     | `The query returned no rows`                                                            |
+| `incomplete`      | `Partial result: the stream ended early, rows below are not the whole answer`           |
+| `truncated`       | `Row limit reached: only the first rows are shown`                                      |
+| `overBudget`      | `Memory limit reached: only the rows that fit are shown, they are not the whole answer` |
+| `failed`          | `Query failed: rows below, if any, are not the whole answer`                            |
+| `cancelled`       | `Query cancelled: rows below, if any, are not the whole answer`                         |
+| `cellValue`       | `Cell value`                                                                            |
+| `close`           | `Close`                                                                                 |
+| `copy`            | `Copy`                                                                                  |
+| `resizeHint`      | `Shift + Left or Right arrow resizes this column`                                       |
+
+<!-- DEFAULT_GRID_LABELS:end -->

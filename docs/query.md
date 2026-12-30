@@ -96,8 +96,9 @@ same list: between two records it would show the data of one as the other's.
   read, and drops an older one on its way; `peek` gives the server's last one without asking.
 - `useCommand({ send, refreshes })` sends once at a time and never retries. It refreshes after a success and after
   `unconfirmed`, since the server may have applied it.
-- `QueryView` draws progress, the content, a not-found, or the `ApiError` with a retry only where it may help; its
-  words are `labels`.
+- `QueryView` draws progress, the content, a not-found for a 404, or the `ApiError`; its words are `labels`. It offers
+  a retry when there was no answer, on any 5xx, on a 429 and on an error that says it is retryable. A command is never
+  repeated by itself.
 
 Nothing is retried, nor asked for on window focus or on reconnecting.
 
@@ -113,3 +114,20 @@ child's request waits for the parent's.
 - Data made of several answers is one composed read, `load: async ({ load }) => Promise.all(ids.map((id) =>
 load(part(id))))`: each part is asked for at most once, however many reads need it.
 - Refreshing a part does not refresh what was composed from it: give `refreshes` both keys.
+
+## Words
+
+What `labels` replaces, with its default. A key that is a function is shown with a sample call.
+
+`QueryView`, `DEFAULT_QUERY_LABELS`:
+
+<!-- DEFAULT_QUERY_LABELS:start -->
+
+| Key             | Default             |
+| --------------- | ------------------- |
+| `loading`       | `Loading`           |
+| `retry`         | `Retry`             |
+| `notFound`      | `Not found`         |
+| `refreshFailed` | `Could not refresh` |
+
+<!-- DEFAULT_QUERY_LABELS:end -->

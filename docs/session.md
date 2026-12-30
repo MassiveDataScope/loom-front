@@ -280,3 +280,67 @@ Known limits:
 - With an idle time no longer than the warning, the warning shows almost at once.
 - Build it outside the render and call `dispose()` when its session object goes away: built in an effect or in state,
   StrictMode disposes or duplicates it.
+
+## Words
+
+What `labels` replaces, with its default. A key that is a function is shown with a sample call.
+
+`SignInError`, `DEFAULT_SIGN_IN_ERROR_LABELS`:
+
+<!-- DEFAULT_SIGN_IN_ERROR_LABELS:start -->
+
+| Key                  | Default                                                               |
+| -------------------- | --------------------------------------------------------------------- |
+| `rejected`           | `We could not sign you in. Check your details and try again.`         |
+| `tooManyAttempts(3)` | `Too many attempts. Wait 3 minutes and try again.`                    |
+| `unavailable`        | `Signing in is not available right now. Try again in a moment.`       |
+| `offline`            | `We could not reach the server. Check your connection and try again.` |
+
+<!-- DEFAULT_SIGN_IN_ERROR_LABELS:end -->
+
+`AccessDenied`, `DEFAULT_ACCESS_DENIED_LABELS`:
+
+<!-- DEFAULT_ACCESS_DENIED_LABELS:start -->
+
+| Key         | Default                                                             |
+| ----------- | ------------------------------------------------------------------- |
+| `title`     | `You do not have permission`                                        |
+| `message`   | `Your account does not allow this. If you need it, ask for access.` |
+| `reference` | `Reference for support`                                             |
+| `back`      | `Go back`                                                           |
+
+<!-- DEFAULT_ACCESS_DENIED_LABELS:end -->
+
+`AccountMenu`, `DEFAULT_ACCOUNT_MENU_LABELS`:
+
+<!-- DEFAULT_ACCOUNT_MENU_LABELS:start -->
+
+| Key            | Default        |
+| -------------- | -------------- |
+| `account`      | `Account`      |
+| `roles`        | `Roles`        |
+| `moreRoles(3)` | `+3`           |
+| `signOut`      | `Sign out`     |
+| `signingOut`   | `Signing out…` |
+
+<!-- DEFAULT_ACCOUNT_MENU_LABELS:end -->
+
+`SessionExpiryDialog`, `DEFAULT_SESSION_EXPIRY_LABELS`:
+
+<!-- DEFAULT_SESSION_EXPIRY_LABELS:start -->
+
+| Key                 | Default                                                                  |
+| ------------------- | ------------------------------------------------------------------------ |
+| `title`             | `Your session is about to close`                                         |
+| `extendable`        | `Stay signed in to carry on where you are.`                              |
+| `ending`            | `It has reached its maximum length. Save your work, then sign in again.` |
+| `minutes(3)`        | `3 minutes`                                                              |
+| `seconds(3)`        | `3 seconds`                                                              |
+| `timeLeft("2 min")` | `Time left: 2 min.`                                                      |
+| `closingNow`        | `It is closing now.`                                                     |
+| `stay`              | `Stay signed in`                                                         |
+| `extending`         | `Staying signed in…`                                                     |
+| `dismiss`           | `Go back and save`                                                       |
+| `signOut`           | `Sign out`                                                               |
+
+<!-- DEFAULT_SESSION_EXPIRY_LABELS:end -->

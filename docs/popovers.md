@@ -94,3 +94,18 @@ export function AboutOrder({ id }: { id: string }) {
   empty, or is an open popover that Escape closes.
 - `anchor` is `center` (the default), `corner` (bottom left) or `corner-end` (bottom right). `size`
   (`{ width, height }`) fixes the box, which otherwise fits its content; `className` styles it.
+
+## Words
+
+What `labels` replaces, with its default. A key that is a function is shown with a sample call.
+
+`CopyButton`, `DEFAULT_COPY_LABELS`:
+
+<!-- DEFAULT_COPY_LABELS:start -->
+
+| Key      | Default          |
+| -------- | ---------------- |
+| `copied` | `Copied`         |
+| `failed` | `Could not copy` |
+
+<!-- DEFAULT_COPY_LABELS:end -->

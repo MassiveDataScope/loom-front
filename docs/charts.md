@@ -253,3 +253,75 @@ export function Queue() {
 <!-- readme-chart-span-example:end -->
 
 This block is `tests/docs/readme-chart-span-example.tsx`, which its test runs.
+
+## Words
+
+What `labels` replaces, with its default and the chart that says it. A key that is a function is shown with a sample
+call. Two more have no default: `formatTime`, and `table`, the words of the table of the same rows (the keys of
+`ResultsGrid`).
+
+The charts and `Figure`, `DEFAULT_CHART_LABELS`:
+
+<!-- DEFAULT_CHART_LABELS:start -->
+
+| Key                                       | Default                                                                                                    | Used by                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `roleDescription`                         | `chart`                                                                                                    | every chart                                                                     |
+| `keyboardHint`                            | `Left and right arrows move along the points, up and down change series, Enter selects.`                   | `LineChart`, `AreaChart`, `RangeChart`, `BarChart`, `ScatterChart`, `Histogram` |
+| `idle`                                    | `No data yet`                                                                                              | every chart                                                                     |
+| `running`                                 | `Loading data`                                                                                             | every chart                                                                     |
+| `empty`                                   | `There is no data to draw`                                                                                 | every chart                                                                     |
+| `incomplete`                              | `Partial data: it ended early, the drawing is not the whole answer`                                        | every chart                                                                     |
+| `truncated`                               | `Row limit reached: only the first rows are drawn`                                                         | every chart                                                                     |
+| `overBudget`                              | `Memory limit reached: only the rows that fit are drawn`                                                   | every chart                                                                     |
+| `failed`                                  | `Loading failed: the drawing, if any, is not the whole answer`                                             | every chart                                                                     |
+| `cancelled`                               | `Cancelled: the drawing, if any, is not the whole answer`                                                  | every chart                                                                     |
+| `showTable`                               | `Show table`                                                                                               | every chart                                                                     |
+| `hideTable`                               | `Hide table`                                                                                               | every chart                                                                     |
+| `legend`                                  | `Legend`                                                                                                   | charts with a legend                                                            |
+| `count`                                   | `Count`                                                                                                    | `Histogram`                                                                     |
+| `intervals`                               | `Intervals`                                                                                                | `Histogram`                                                                     |
+| `interval(0, 10, false)`                  | `[0, 10)`                                                                                                  | `Histogram`, `Heatmap`                                                          |
+| `excluded(2)`                             | `Rows left out, with no number to count: 2`                                                                | `Histogram`                                                                     |
+| `references`                              | `Reference lines`                                                                                          | `LineChart`, `AreaChart`, `RangeChart`, `BarChart`                              |
+| `better`                                  | `Better`                                                                                                   | `Figure`                                                                        |
+| `worse`                                   | `Worse`                                                                                                    | `Figure`                                                                        |
+| `typical`                                 | `Typical`                                                                                                  | `RangeChart`                                                                    |
+| `range`                                   | `Range`                                                                                                    | `RangeChart`                                                                    |
+| `rangeOf("1", "9")`                       | `1 – 9`                                                                                                    | `RangeChart`                                                                    |
+| `invertedRange`                           | `minimum above maximum`                                                                                    | `RangeChart`                                                                    |
+| `withRange(12, "1 – 9")`                  | `12, range 1 – 9`                                                                                          | `RangeChart`                                                                    |
+| `invertedRows(2)`                         | `Rows with a minimum above the maximum, drawn with no range: 2`                                            | `RangeChart`                                                                    |
+| `rangeInverted(2, "price")`               | `Row 2, column "price" holds a minimum above its maximum`                                                  | `RangeChart`                                                                    |
+| `total`                                   | `Total`                                                                                                    | `BarChart`                                                                      |
+| `refused`                                 | `These rows cannot be drawn`                                                                               | every chart                                                                     |
+| `announceTotal("April: 4", 120)`          | `April: 4. Total: 120`                                                                                     | `BarChart`                                                                      |
+| `formatShare(25)`                         | `25%`                                                                                                      | `BarChart`                                                                      |
+| `withShare(12, "25%")`                    | `12 (25%)`                                                                                                 | `BarChart`                                                                      |
+| `shareColumn("Sales")`                    | `Sales, share`                                                                                             | `BarChart`                                                                      |
+| `negativeInStack(2, "price")`             | `Row 2, column "price" is negative, so the total of its bar would mislead`                                 | `BarChart`                                                                      |
+| `totalTooLarge(2, "price")`               | `Row 2, column "price" makes the total of its bar too large to draw`                                       | `BarChart`                                                                      |
+| `gridKeyboardHint`                        | `The four arrows move by cell, Home and End go to the ends of a row, Enter selects.`                       | `Heatmap`                                                                       |
+| `scale`                                   | `Scale`                                                                                                    | `Heatmap`                                                                       |
+| `noData`                                  | `No data`                                                                                                  | `Heatmap`, `StateTimeline`                                                      |
+| `leftOutOfGrid(2)`                        | `Rows left out, with no place in the grid: 2`                                                              | `Heatmap`                                                                       |
+| `repeatedCell(2, "price")`                | `Row 2, column "price" repeats a cell already given`                                                       | `Heatmap`                                                                       |
+| `tooManyCells(2, "price")`                | `Row 2, column "price" makes more cells than can be drawn`                                                 | `Heatmap`                                                                       |
+| `timelineKeyboardHint`                    | `Left and right arrows move along a lane, up and down to the nearest span of another lane, Enter selects.` | `StateTimeline`                                                                 |
+| `startsAt`                                | `Start`                                                                                                    | `StateTimeline`                                                                 |
+| `endsAt`                                  | `End`                                                                                                      | `StateTimeline`                                                                 |
+| `duration`                                | `Duration`                                                                                                 | `StateTimeline`                                                                 |
+| `stillRunning`                            | `Still running`                                                                                            | `StateTimeline`                                                                 |
+| `formatDuration(90000)`                   | `1 min 30 s`                                                                                               | `StateTimeline`                                                                 |
+| `spanOf("10:00", "10:02", "2 min")`       | `10:00 to 10:02, 2 min`                                                                                    | `StateTimeline`                                                                 |
+| `endsBeforeStart(2, "price")`             | `Row 2, column "price" ends before it starts`                                                              | `StateTimeline`                                                                 |
+| `endBeforeStartRows(2)`                   | `Rows that end before they start, not drawn: 2`                                                            | `StateTimeline`                                                                 |
+| `timelineLeftOut(2)`                      | `Rows left out, with no lane or no start: 2`                                                               | `StateTimeline`                                                                 |
+| `announce("Month", "April", "Sales", 12)` | `Month April. Sales: 12`                                                                                   | every chart                                                                     |
+| `spanHint`                                | `Shift with Left, Right, Home or End marks a span, Enter shows it, Escape drops it.`                       | `LineChart`, `AreaChart`, `RangeChart`                                          |
+| `showAll`                                 | `Show all`                                                                                                 | `LineChart`, `AreaChart`, `RangeChart`                                          |
+| `emptySpan`                               | `No points in this span`                                                                                   | `LineChart`, `AreaChart`, `RangeChart`                                          |
+| `announceSpan(0, 10)`                     | `From 0 to 10`                                                                                             | `LineChart`, `AreaChart`, `RangeChart`                                          |
+| `formatNumber(12)`                        | `12`                                                                                                       | every chart                                                                     |
+
+<!-- DEFAULT_CHART_LABELS:end -->

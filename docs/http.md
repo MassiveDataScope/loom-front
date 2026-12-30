@@ -76,3 +76,20 @@ export const refusal = ApiError.fromLoomBody(422, {
   `constructor` and `prototype`. Keys outside `detail` are ignored.
 - `http` reads no more than 64 KiB of a refusal's body. `retryAfterSeconds` comes from the `Retry-After` header, and
   the `challenge` of a 401 from `WWW-Authenticate` or a `detail.code` of `insufficient_authentication`.
+
+## Words
+
+What `labels` replaces, with its default. A key that is a function is shown with a sample call.
+
+`ErrorBoundary`, `DEFAULT_ERROR_BOUNDARY_LABELS`:
+
+<!-- DEFAULT_ERROR_BOUNDARY_LABELS:start -->
+
+| Key         | Default                         |
+| ----------- | ------------------------------- |
+| `title`     | `Something went wrong`          |
+| `message`   | `This part could not be shown.` |
+| `retry`     | `Try again`                     |
+| `reference` | `Reference for support`         |
+
+<!-- DEFAULT_ERROR_BOUNDARY_LABELS:end -->
