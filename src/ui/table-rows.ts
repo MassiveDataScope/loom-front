@@ -42,10 +42,23 @@ export class TableRows {
     return true;
   }
 
-  /** Scrolls a row into view by as little as it takes, clear of a header that stays at the top. */
-  reveal(row: HTMLTableRowElement): void {
-    row.style.scrollMarginBlockStart = `${this.table.tHead?.offsetHeight ?? 0}px`;
+  /**
+   * Focuses the checkbox of a row and brings it into view.
+   *
+   * @returns Whether it could: the row is here and can be checked.
+   */
+  focusCheck(key: string): boolean {
+    const box = this.find(key)?.querySelector<HTMLInputElement>(":scope > [data-check] input");
+    if (!box || box.disabled) return false;
+    box.focus({ preventScroll: true });
+    this.reveal(box.closest("td")!);
+    return true;
+  }
+
+  /** Scrolls a row or one of its cells into view by as little as it takes, clear of a header that stays at the top. */
+  reveal(element: HTMLElement): void {
+    element.style.scrollMarginBlockStart = `${this.table.tHead?.offsetHeight ?? 0}px`;
     // Optional: a DOM without layout, such as jsdom in a consumer's tests, has no `scrollIntoView`.
-    row.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    element.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
 }

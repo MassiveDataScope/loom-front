@@ -113,7 +113,7 @@ function ConfirmActions({
 }: Readonly<ConfirmActionsProps>) {
   return (
     <div className={shared.actions}>
-      <Button ref={isDangerous ? initialAction : undefined} isBusy={isBusy} onClick={onCancel}>
+      <Button ref={isDangerous ? initialAction : undefined} aria-disabled={isBusy || undefined} onClick={onCancel}>
         {cancelLabel}
       </Button>
       <Button

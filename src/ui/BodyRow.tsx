@@ -29,7 +29,7 @@ function Cells<Row>(props: BodyRowProps<Row>) {
       tabIndex={tabIndex}
     >
       {isChecked === undefined ? null : (
-        <td className={styles.check}>
+        <td className={styles.check} data-check="">
           <RowCheckbox
             label={checkLabel}
             isChecked={isChecked}

@@ -118,10 +118,10 @@
 
 .checkArea {
   position: absolute;
-  inset: 0;
+  /* Negative where the row is shorter than a control, so that it overflows above and below alike. */
+  inset: min(0%, (100% - var(--nt-size-control)) / 2) 0;
   display: grid;
   place-items: center;
-  min-block-size: var(--nt-size-control);
   cursor: pointer;
 }
 

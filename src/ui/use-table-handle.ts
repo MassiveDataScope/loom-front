@@ -3,9 +3,10 @@ import { TableRows } from "./table-rows.js";
 
 export interface DataTableHandle {
   /**
-   * Focuses a row and brings it into view, without choosing it.
+   * Focuses a row and brings it into view, without choosing it. In a table that only has checkboxes it focuses the
+   * row's checkbox.
    *
-   * @returns Whether it could: the table selects rows and this one is in it.
+   * @returns Whether it could: the row is in the table and, without `selection`, can be checked.
    */
   focusRow(key: string): boolean;
 }
@@ -20,8 +21,9 @@ export function useTableHandle(
     ref,
     () => ({
       focusRow(key) {
-        if (!isSelectable || !tableRef.current) return false;
-        return new TableRows(tableRef.current).focus(key);
+        if (!tableRef.current) return false;
+        const rows = new TableRows(tableRef.current);
+        return isSelectable ? rows.focus(key) : rows.focusCheck(key);
       },
     }),
     [tableRef, isSelectable],

@@ -307,6 +307,23 @@ test.describe("checking rows", () => {
     expect(await scrolled()).toEqual(before);
   });
 
+  test("centres each box in its row", async ({ page }) => {
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await open(page);
+      const offsets = await dataRows(lamps(page)).evaluateAll((rows) =>
+        rows.map((row) => {
+          const [line, box] = [row, row.querySelector("input")!].map((element) => element.getBoundingClientRect());
+          return Math.abs(box!.top + box!.height / 2 - (line!.top + line!.height / 2));
+        }),
+      );
+      expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
+    }
+  });
+
   test("checks by a click beside the box without selecting the row, and moves nothing", async ({ page }) => {
     for (const viewport of [
       { width: 1280, height: 900 },
