@@ -1,9 +1,28 @@
-/** One Markdown file: the anchors its headings get on GitHub, its links and its marked examples. */
+import { parse } from "yaml";
+
+/** One Markdown file: its front matter, the anchors its headings get on GitHub, its links and its marked examples. */
 export class MarkdownPage {
   constructor(
     readonly path: string,
     private readonly text: string,
   ) {}
+
+  /** The keys of the YAML front matter; empty without one. */
+  header(): Readonly<Record<string, unknown>> {
+    const [, yaml = ""] = /^---\n([\s\S]*?)\n---\n/.exec(this.text) ?? [];
+    return (parse(yaml) ?? {}) as Readonly<Record<string, unknown>>;
+  }
+
+  /** What is written as inline code, without its backticks. */
+  codeSpans(): string[] {
+    return Array.from(this.prose().matchAll(/`+([^`]*)`+/g), ([, span = ""]) => span);
+  }
+
+  /** The entry points of `packageName` it imports or writes, code blocks included, without their `./`. */
+  entriesOf(packageName: string): string[] {
+    const written = this.text.matchAll(new RegExp(`(?<!node_modules/)${packageName}/([\\w./-]*\\w)`, "g"));
+    return Array.from(written, ([, entry = ""]) => entry);
+  }
 
   /** Each heading's anchor, in order: GitHub drops signs, joins with hyphens and numbers the repeated ones. */
   anchors(): ReadonlySet<string> {

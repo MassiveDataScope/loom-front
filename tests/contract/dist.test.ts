@@ -5,6 +5,7 @@ import { gzipSync } from "node:zlib";
 import ts from "typescript";
 import { build } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Documentation } from "../support/documentation";
 import { IsolatedConsumer } from "../support/isolated-consumer";
 import { SourceTree } from "../support/source-tree";
 
@@ -354,19 +355,24 @@ describe("the built package", () => {
     for (const target of targets) expect(existsSync(join(ROOT, target)), target).toBe(true);
   });
 
-  it("packs only dist/, the licence, the readme and package.json", () => {
+  it("packs only dist/, the guides, the skill, the licence, the readme and package.json", () => {
     const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
       cwd: ROOT,
       encoding: "utf8",
     });
     const [pack] = JSON.parse(output) as { files: { path: string }[] }[];
     const paths = (pack?.files ?? []).map((file) => file.path);
-    expect(paths).toEqual(
-      expect.arrayContaining(["LICENSE", "README.md", "package.json", "dist/tokens.css", "dist/styles.css"]),
+    const documentation = Documentation.ofRepository();
+    const skill = "skills/loom-front/SKILL.md";
+    const loose = ["LICENSE", "README.md", "package.json"];
+    expect(documentation.guides()).not.toEqual([]);
+    expect(paths).toEqual(expect.arrayContaining(["dist/tokens.css", "dist/styles.css"]));
+    expect(paths.filter((path) => !path.startsWith("dist/")).sort()).toEqual(
+      [...loose, "docs/README.md", ...documentation.guides(), skill].sort(),
     );
-    expect(
-      paths.filter((path) => !path.startsWith("dist/") && !["LICENSE", "README.md", "package.json"].includes(path)),
-    ).toEqual([]);
+    expect(documentation.linksLeaving(paths)).toEqual([]);
+    const cited = documentation.citedPaths(skill, PACKAGE.name);
+    expect(cited.filter((cite) => !paths.some((path) => path === cite || path.startsWith(`${cite}/`)))).toEqual([]);
   });
 });
 

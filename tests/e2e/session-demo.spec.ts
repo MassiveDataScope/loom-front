@@ -240,6 +240,7 @@ test("does not overflow sideways on a phone", async ({ page }) => {
   const section = await SessionSection.open(page);
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await section.control("Locked account").click();
+  await expect(section.product).toContainText(REJECTED);
   expect(await overflow()).toBeLessThanOrEqual(0);
   await section.signedIn();
   await section.account.click();
