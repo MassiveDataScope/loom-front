@@ -72,7 +72,6 @@ interface LampTableProps {
 function LampTable({ found, sort, onSort }: LampTableProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
-  if (found.totalCount === 0) return <EmptyState title="No lamps" />;
   return (
     <>
       <DataTable
@@ -86,6 +85,7 @@ function LampTable({ found, sort, onSort }: LampTableProps) {
           onOpen: (lamp) => setOpened(lamp.name),
         }}
         sorting={{ current: sort, onSort }}
+        empty={<EmptyState title="No lamps" />}
         className={styles.frame}
       />
       <p className={page.note}>{opened === null ? "Nothing opened." : `Opened ${opened}.`}</p>

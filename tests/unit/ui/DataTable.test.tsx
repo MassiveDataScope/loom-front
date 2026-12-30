@@ -195,6 +195,71 @@ function Pickable({
   );
 }
 
+describe("a table with no rows", () => {
+  const NOTHING = <button type="button">Clear filters</button>;
+  const emptyGroups: readonly DataTableGroup<Part>[] = [{ key: "none", heading: "Empty shelf", rows: [] }];
+
+  it.each([
+    ["rows", { rows: [] }],
+    ["groups without rows", { groups: emptyGroups }],
+    ["no group", { groups: [] }],
+  ])("shows what it was given in one cell over all the columns: %s", (_what, content) => {
+    render(<DataTable label="Parts" columns={COLUMNS} rowKey={keyOf} empty="No parts" {...content} />);
+    const cell = screen.getByRole("cell", { name: "No parts" });
+    expect(cell.getAttribute("colspan")).toBe("2");
+    expect(cell.closest("table")).toBe(screen.getByRole("table", { name: "Parts" }));
+  });
+
+  it("keeps the headings of its empty groups above it", () => {
+    render(<DataTable label="Parts" columns={COLUMNS} rowKey={keyOf} groups={emptyGroups} empty="No parts" />);
+    const lastRow = screen.getAllByRole("row").at(-1);
+    expect(screen.getByRole("rowheader", { name: "Empty shelf" })).toBeTruthy();
+    expect(lastRow?.textContent).toBe("No parts");
+  });
+
+  it("shows nothing of it when there are rows", () => {
+    render(<DataTable label="Parts" columns={COLUMNS} rows={PARTS} rowKey={keyOf} empty="No parts" />);
+    expect(screen.queryByText("No parts")).toBeNull();
+    expect(screen.getAllByRole("row")).toHaveLength(PARTS.length + 1);
+  });
+
+  it.each([
+    ["without it", undefined],
+    ["given null", null],
+    ["given false", false],
+    ["given true", true],
+  ])("has only its header %s", (_how, empty) => {
+    render(<DataTable label="Parts" columns={COLUMNS} rows={[]} rowKey={keyOf} empty={empty} />);
+    expect(screen.getAllByRole("row")).toHaveLength(1);
+  });
+
+  it("is, as a grid, a cell that is no row to walk, choose or open", () => {
+    const onSelect = vi.fn();
+    const onOpen = vi.fn();
+    render(
+      <DataTable
+        label="Parts"
+        columns={COLUMNS}
+        rows={[]}
+        rowKey={keyOf}
+        selection={{ selectedKey: null, onSelect, onOpen }}
+        empty={NOTHING}
+      />,
+    );
+    const cell = screen.getByRole("cell");
+    const button = within(cell).getByRole("button", { name: "Clear filters" });
+    expect(tabStops()).toEqual([]);
+    expect(screen.getByRole("region", { name: "Parts" }).tabIndex).toBe(0);
+    for (const target of [cell, button]) {
+      fireEvent.click(target);
+      fireEvent.doubleClick(target);
+      expect(fireEvent.keyDown(target, { key: "ArrowDown" })).toBe(true);
+    }
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+});
+
 describe("a table with selection", () => {
   it("is a grid that says which row is selected", () => {
     render(<Pickable initial="b" />);

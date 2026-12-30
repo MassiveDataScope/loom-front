@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ListingDemo } from "../../../playground/ListingDemo";
-import { DataTable, type DataTableColumn } from "../../../src/ui";
+import { DataTable, EmptyState, type DataTableColumn } from "../../../src/ui";
 import "../../../src/ui/tokens.css";
 
 const COLUMNS: readonly DataTableColumn<string>[] = [{ key: "name", header: "Name", cell: (name) => name }];
@@ -30,6 +30,33 @@ function ChangingRows() {
   );
 }
 
+const WIDE_COLUMNS: readonly DataTableColumn<string>[] = [
+  "Name of the lamp",
+  "Family it belongs to",
+  "Finish of the stand",
+  "Height in centimetres",
+  "Pieces on the shelf",
+  "Sheet of the maker",
+].map((header) => ({ key: header, header, cell: (name) => name }));
+
+/** Tables whose answer brought no row, too wide for a phone. */
+function EmptyTables() {
+  const none = <EmptyState title="No parts found" description="Try other words." />;
+  return (
+    <>
+      <DataTable label="No parts" columns={WIDE_COLUMNS} rows={[]} rowKey={(name) => name} empty={none} />
+      <DataTable
+        label="No parts to choose"
+        columns={WIDE_COLUMNS}
+        rows={[]}
+        rowKey={(name) => name}
+        selection={{ selectedKey: null, onSelect: () => undefined }}
+        empty={none}
+      />
+    </>
+  );
+}
+
 /** The playground's listing screen alone, to be built and served under a strict content security policy. */
 const root = document.getElementById("root");
 if (!root) throw new Error("The lab needs a #root element");
@@ -39,6 +66,7 @@ createRoot(root).render(
       <h1>Listing lab</h1>
       <ListingDemo />
       <ChangingRows />
+      <EmptyTables />
     </main>
   </StrictMode>,
 );
