@@ -49,10 +49,10 @@ export function FileField({
 
   const choose = ({ currentTarget }: ChangeEvent<HTMLInputElement>) => {
     const files = [...(currentTarget.files ?? [])];
-    const refusal = new FileRule(rest.accept, maxBytes).refusalOf(files);
-    setRefusal(refusal);
-    if (refusal) currentTarget.value = "";
-    onChange?.(refusal ? [] : files);
+    const nextRefusal = new FileRule(rest.accept, maxBytes).refusalOf(files);
+    setRefusal(nextRefusal);
+    if (nextRefusal) currentTarget.value = "";
+    onChange?.(nextRefusal ? [] : files);
   };
 
   return (
