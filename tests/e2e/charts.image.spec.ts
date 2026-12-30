@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { PictureProbe, type PictureReading, type Rgb } from "../support/chart-picture-probe";
 import { StrictSite } from "../support/strict-site";
+import { Playground } from "../support/playground";
 
 test.use({ deviceScaleFactor: 2, viewport: { width: 700, height: 900 } });
 
@@ -175,7 +176,7 @@ test("is null when nothing is drawn", async ({ page }) => {
 });
 
 test("is downloaded from the playground", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const charts = page.getByRole("region", { name: "Charts" });
 
   const [download] = await Promise.all([

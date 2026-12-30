@@ -1,6 +1,8 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { AxeFindings } from "../support/axe-findings";
+import { tabKeys } from "../support/keyboard";
 import { StrictSite } from "../support/strict-site";
+import { Playground } from "../support/playground";
 
 /** Built for production and served with a strict content security policy: what a violation would break, shows. */
 let site: StrictSite;
@@ -91,7 +93,7 @@ test("sorting and turning a page ask the server once, selecting a row not at all
 
 test("is walked from end to end with the keyboard", async ({ page, browserName }) => {
   // Safari leaves links out of the Tab order unless Option is held.
-  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  const tab = tabKeys(browserName).forward;
   // The whole path, the columns a phone hides included, in every engine.
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page);
@@ -247,7 +249,7 @@ test("says inside the playground's table that a page past the last has no lamp",
 });
 
 test("opens in the playground from its button", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Listing screen" }).click();
   await expect(lamps(page)).toBeVisible();
 });

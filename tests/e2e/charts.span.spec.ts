@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { StrictSite } from "../support/strict-site";
+import { tabKeys } from "../support/keyboard";
 
 test.use({ hasTouch: true });
 
@@ -139,7 +140,7 @@ class SpanLab {
   }
 }
 
-test("marks a span by dragging, selects nothing with it, and shows all again", async ({ page }) => {
+test("marks a span by dragging, selects nothing with it, and shows all again", async ({ page, browserName }) => {
   const lab = await SpanLab.open(page);
 
   await lab.hold(0.25, 0.75);
@@ -160,7 +161,8 @@ test("marks a span by dragging, selects nothing with it, and shows all again", a
 
   await lab.showAll.click();
   await expect(lab.span).toHaveText("Span: all");
-  await expect(lab.plot).toBeFocused();
+  // WebKit gives a clicked button no focus, so there is none to hand back; the keyboard's test covers it there.
+  if (browserName !== "webkit") await expect(lab.plot).toBeFocused();
 });
 
 test("keeps a press and release under 4 px a click", async ({ page }) => {
@@ -223,7 +225,7 @@ for (const [first, second] of [
   });
 }
 
-test("is marked and left with the keyboard alone", async ({ page }) => {
+test("is marked and left with the keyboard alone", async ({ page, browserName }) => {
   const lab = await SpanLab.open(page);
 
   await lab.plot.focus();
@@ -234,14 +236,21 @@ test("is marked and left with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(lab.span).toHaveText("Span: 0 to 2");
 
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKeys(browserName).forward);
   await expect(lab.showAll).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(lab.span).toHaveText("Span: all");
   await expect(lab.plot).toBeFocused();
 });
 
-test("leaves a finger to move the page", async ({ page }) => {
+test("keeps the page's own touch action on the plot", async ({ page }) => {
+  const lab = await SpanLab.open(page);
+
+  expect(await lab.plot.evaluate((plot) => getComputedStyle(plot).touchAction)).toBe("auto");
+});
+
+test("leaves a finger to move the page", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chromium lets a test drag a finger, through its DevTools protocol.");
   const lab = await SpanLab.open(page);
   const [start, end] = [await lab.at(0.25), await lab.at(0.75)];
   const touch = await page.context().newCDPSession(page);
@@ -255,7 +264,6 @@ test("leaves a finger to move the page", async ({ page }) => {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
   await expect(lab.span).toHaveText("Span: all");
-  expect(await lab.plot.evaluate((plot) => getComputedStyle(plot).touchAction)).toBe("auto");
 });
 
 for (const kind of ["area", "range"] as const) {

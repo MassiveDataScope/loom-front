@@ -347,6 +347,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "stubs jsdom's layout getters for the test environment",
   },
   {
+    file: "tests/support/keyboard.ts",
+    name: "tabKeys",
+    motive: "pure",
+    why: "the keys that reach every control, by browser name",
+  },
+  {
     file: "tests/support/test-vectors.ts",
     name: "decimalWords",
     motive: "pure",

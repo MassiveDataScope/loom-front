@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { Playground } from "../support/playground";
 
 const grid = (page: Page) => page.getByRole("grid", { name: "Query results" });
 
 async function loadAll(page: Page): Promise<void> {
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Load 100k × 200" }).click();
   await expect(grid(page)).toHaveAttribute("aria-rowcount", "100001");
 }
@@ -49,7 +50,7 @@ test("keeps mounted and formatted cells proportional to the viewport, not to the
 });
 
 test("keeps the scroll position while batches keep arriving, through window and column resizes", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Stream slowly" }).click();
   await expect(grid(page)).toHaveAttribute("aria-rowcount", "10001");
   await scrollTo(page, 120_000, 0);
@@ -98,7 +99,7 @@ test("never drops keyboard focus while moving across virtualized rows and column
 });
 
 test("says a partial result is partial and opens the exact value of a shortened cell", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Partial" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Partial result" })).toContainText("connection lost");
 

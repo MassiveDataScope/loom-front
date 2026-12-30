@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { StrictSite } from "../support/strict-site";
+import { Playground } from "../support/playground";
 
 /** The spec asks for a minute; the suite runs a shorter stretch unless told otherwise. */
 const SECONDS = Number(process.env.CHART_SOAK_SECONDS ?? 15);
@@ -54,31 +55,39 @@ const recordDrawing = (page: Page) =>
     };
   });
 
+/** CI runs these on their own, one at a time: another test on the same machine would be timed with them. */
+const TIMED = { tag: "@timed" };
+
+/** Labels that only touch can measure as overlapping by a rounding error, as they do in WebKit. */
+const TOUCHING = 0.01;
+
 /** What is wrong with the labels drawn: one outside its drawing, or over another. */
 const labelFaults = (page: Page) =>
-  page.getByRole("application").evaluateAll((plots) =>
-    plots.flatMap((plot, chart) => {
-      const found: string[] = [];
-      let seen = 0;
-      for (const canvas of plot.querySelectorAll("canvas")) {
-        const texts =
-          (
-            canvas as unknown as {
-              texts?: { text: string; left: number; right: number; top: number; bottom: number }[];
+  page.getByRole("application").evaluateAll(
+    (plots, touching) =>
+      plots.flatMap((plot, chart) => {
+        const found: string[] = [];
+        let seen = 0;
+        for (const canvas of plot.querySelectorAll("canvas")) {
+          const texts =
+            (
+              canvas as unknown as {
+                texts?: { text: string; left: number; right: number; top: number; bottom: number }[];
+              }
+            ).texts ?? [];
+          seen += texts.length;
+          texts.forEach((one, index) => {
+            if (one.left < -1 || one.right > canvas.width + 1) found.push(`${chart}: "${one.text}" overflows`);
+            for (const other of texts.slice(index + 1)) {
+              const across = Math.min(one.right, other.right) - Math.max(one.left, other.left);
+              const down = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top);
+              if (across > touching && down > touching) found.push(`${chart}: "${one.text}" over "${other.text}"`);
             }
-          ).texts ?? [];
-        seen += texts.length;
-        texts.forEach((one, index) => {
-          if (one.left < -1 || one.right > canvas.width + 1) found.push(`${chart}: "${one.text}" overflows`);
-          for (const other of texts.slice(index + 1)) {
-            const across = Math.min(one.right, other.right) - Math.max(one.left, other.left);
-            const down = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top);
-            if (across > 0 && down > 0) found.push(`${chart}: "${one.text}" over "${other.text}"`);
-          }
-        });
-      }
-      return seen === 0 ? [`${chart}: no label was recorded`] : found;
-    }),
+          });
+        }
+        return seen === 0 ? [`${chart}: no label was recorded`] : found;
+      }),
+    TOUCHING,
   );
 
 test("keeps every axis label inside the drawing and clear of the others at 360 pixels", async ({ page }) => {
@@ -105,7 +114,7 @@ test("keeps the labels of the later kinds inside and clear of each other at 360 
 
 test("prints the drawing with its dash patterns", async ({ page }) => {
   await recordDrawing(page);
-  await page.goto("/");
+  await Playground.open(page);
   const plot = page.getByRole("application", { name: "Load over time" });
   await page.getByRole("group", { name: "Sample" }).getByRole("button", { name: "Three series" }).click();
   await page.emulateMedia({ media: "print" });
@@ -123,7 +132,7 @@ test("prints the drawing with its dash patterns", async ({ page }) => {
     .toEqual(expect.arrayContaining(["6 4", "2 3"]));
 });
 
-test("draws 100,000 rows in under a second and keeps both extremes", async ({ page }) => {
+test("draws 100,000 rows in under a second and keeps both extremes", TIMED, async ({ page }) => {
   await page.goto(`${site.url}#big`);
   await page.waitForFunction(() => "draw" in window);
 
@@ -150,37 +159,41 @@ test("draws 100,000 rows in under a second and keeps both extremes", async ({ pa
   expect(reach.bottom).toBeGreaterThan(0.75);
 });
 
-test("draws 10,000 cells in under a second and moves among them without stalling", async ({ page, browserName }) => {
-  await page.goto(`${site.url}#grid`);
-  await page.waitForFunction(() => "draw" in window);
+test(
+  "draws 10,000 cells in under a second and moves among them without stalling",
+  TIMED,
+  async ({ page, browserName }) => {
+    await page.goto(`${site.url}#grid`);
+    await page.waitForFunction(() => "draw" in window);
 
-  const milliseconds = await page.evaluate(() => (window as unknown as { draw(): Promise<number> }).draw());
-  const plot = page.getByRole("application", { name: "Big" });
-  // Each step is timed from the key to the frame that shows it.
-  const steps = await plot.evaluate(async (element) => {
-    const times: number[] = [];
-    for (let step = 0; step < 60; step += 1) {
-      const start = performance.now();
-      const key = step % 3 === 0 ? "ArrowDown" : "ArrowRight";
-      element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
-      times.push(performance.now() - start);
-    }
-    return times.sort((one, other) => one - other);
-  });
+    const milliseconds = await page.evaluate(() => (window as unknown as { draw(): Promise<number> }).draw());
+    const plot = page.getByRole("application", { name: "Big" });
+    // Each step is timed from the key to the frame that shows it.
+    const steps = await plot.evaluate(async (element) => {
+      const times: number[] = [];
+      for (let step = 0; step < 60; step += 1) {
+        const start = performance.now();
+        const key = step % 3 === 0 ? "ArrowDown" : "ArrowRight";
+        element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+        times.push(performance.now() - start);
+      }
+      return times.sort((one, other) => one - other);
+    });
 
-  const [median, worst] = [steps[30]!, steps.at(-1)!];
-  console.log(
-    `10,000 cells drawn in ${milliseconds.toFixed(0)} ms; a step takes ${median.toFixed(0)} ms, ` +
-      `${worst.toFixed(0)} ms at worst (${browserName})`,
-  );
-  await expect(page.getByTestId("chart-detail")).toBeVisible();
-  expect(milliseconds).toBeLessThan(1000);
-  expect(worst).toBeLessThanOrEqual(LONGEST_BLOCK_MS);
-});
+    const [median, worst] = [steps[30]!, steps.at(-1)!];
+    console.log(
+      `10,000 cells drawn in ${milliseconds.toFixed(0)} ms; a step takes ${median.toFixed(0)} ms, ` +
+        `${worst.toFixed(0)} ms at worst (${browserName})`,
+    );
+    await expect(page.getByTestId("chart-detail")).toBeVisible();
+    expect(milliseconds).toBeLessThan(1000);
+    expect(worst).toBeLessThanOrEqual(LONGEST_BLOCK_MS);
+  },
+);
 
 for (const kind of ["line", "scatter"]) {
-  test(`stays responsive with 5,000 points and 100 events a second, ${kind}`, async ({ page, browserName }) => {
+  test(`stays responsive with 5,000 points and 100 events a second, ${kind}`, TIMED, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "Only Chromium reports long tasks.");
     test.setTimeout((SECONDS + 30) * 1000);
     await page.goto(`${site.url}#live-${kind}`);

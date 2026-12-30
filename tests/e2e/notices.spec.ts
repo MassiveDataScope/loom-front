@@ -1,12 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { tabKeys } from "../support/keyboard";
+import { Playground } from "../support/playground";
 
 const REGION = { name: "Notifications (F8)" } as const;
 
 for (const theme of ["light", "dark"] as const) {
   test(`has no WCAG A/AA violations with a notice of each tone on show, in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);
-    await page.goto("/");
+    await Playground.open(page);
     for (const tone of ["info", "success", "warning", "error"])
       await page.getByRole("button", { name: `Notify ${tone}`, exact: true }).click();
     const notices = page.getByRole("region", REGION).getByRole("listitem");
@@ -26,7 +28,7 @@ for (const theme of ["light", "dark"] as const) {
 
 test("keeps the close button at its desktop size where the pointer is fine", async ({ page, isMobile }) => {
   test.skip(isMobile, "A phone has a coarse pointer; its touch target is checked in notices.mobile.spec.ts.");
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
 
   const notice = page.getByRole("region", REGION).getByRole("listitem");
@@ -40,9 +42,10 @@ test("keeps the close button at its desktop size where the pointer is fine", asy
 test("reaches, acts on and closes notices with the keyboard alone, and the focus always lands somewhere", async ({
   page,
   isMobile,
+  browserName,
 }) => {
   test.skip(isMobile, "A phone has no keyboard to press F8, Tab or Escape on.");
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Notify error", exact: true }).press("Enter");
   const opener = page.getByRole("button", { name: "Notify with action" });
   await opener.press("Enter");
@@ -53,7 +56,7 @@ test("reaches, acts on and closes notices with the keyboard alone, and the focus
   await expect(notices.last()).toBeFocused();
   await expect(notices.last()).toHaveCSS("outline-style", "solid");
   await expect(notices.last()).toHaveCSS("outline-width", "2px");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKeys(browserName).forward);
   await expect(page.getByRole("button", { name: "View report" })).toBeFocused();
   await page.keyboard.press("Enter");
 
@@ -70,7 +73,7 @@ test("takes the focus to the region, with a visible ring, when it came from nowh
   isMobile,
 }) => {
   test.skip(isMobile, "A phone has no keyboard to press F8 or Escape on.");
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const region = page.getByRole("region", REGION);
@@ -91,7 +94,7 @@ test("moves the focus to the next notice, never to the page's start, when a clos
   isMobile,
 }) => {
   test.skip(isMobile, "On a phone the close button is tapped, not clicked: notices.mobile.spec.ts checks it.");
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
   await page.getByRole("button", { name: "Notify warning", exact: true }).click();
   const notices = page.getByRole("region", REGION).getByRole("listitem");
@@ -109,7 +112,7 @@ test("holds back a notice raised under a real modal dialog, without letting its 
   page,
 }) => {
   await page.clock.install({ time: 0 });
-  await page.goto("/");
+  await Playground.open(page);
   await page.clock.pauseAt(10_000);
   const region = page.getByRole("region", REGION);
   await page.getByRole("button", { name: "Notify under a dialog" }).click();
@@ -136,7 +139,7 @@ test("keeps the notices while the pointer is on any of them, and lets them go on
 }) => {
   test.skip(isMobile, "A finger does not hover.");
   await page.clock.install({ time: 0 });
-  await page.goto("/");
+  await Playground.open(page);
   await page.clock.pauseAt(10_000);
   await page.getByRole("button", { name: "Notify info", exact: true }).click();
   await page.getByRole("button", { name: "Notify success", exact: true }).click();
@@ -159,7 +162,7 @@ test("keeps the notices while the pointer is on any of them, and lets them go on
 test("shows as many notices of a burst as the centre allows, and one notice for an id raised again", async ({
   page,
 }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const notices = page.getByRole("region", REGION).getByRole("listitem");
 
   await page.getByRole("button", { name: "Notify a burst" }).click();
@@ -174,7 +177,7 @@ test("shows as many notices of a burst as the centre allows, and one notice for 
 });
 
 test("animates a notice's entry unless the person asks for less motion", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
 
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
 
@@ -183,7 +186,7 @@ test("animates a notice's entry unless the person asks for less motion", async (
 
 test("brings a notice in without animation or transition when the person asks for less motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await Playground.open(page);
 
   await page.getByRole("button", { name: "Notify error", exact: true }).click();
 
@@ -205,7 +208,7 @@ test("leaves the focus where the person put it when they click away from a notic
 }) => {
   test.skip(isMobile, "A phone has no keyboard to press F8 on.");
   await page.clock.install({ time: 0 });
-  await page.goto("/");
+  await Playground.open(page);
   await page.clock.pauseAt(10_000);
   await page.getByRole("button", { name: "Notify info", exact: true }).click();
   const notices = page.getByRole("region", REGION).getByRole("listitem");
@@ -226,7 +229,7 @@ test("lets the other notices expire after the one under the pointer is closed, t
 }) => {
   test.skip(isMobile, "A finger does not hover, so it leaves no pointer on a notice.");
   await page.clock.install({ time: 0 });
-  await page.goto("/");
+  await Playground.open(page);
   await page.clock.pauseAt(10_000);
   await page.getByRole("button", { name: "Notify info", exact: true }).click();
   await page.getByRole("button", { name: "Notify success", exact: true }).click();
@@ -245,10 +248,11 @@ test("lets the other notices expire after the one under the pointer is closed, t
 
 test("returns the focus to the opener after closing two notices in a row with Escape", async ({ page, isMobile }) => {
   test.skip(isMobile, "A phone has no keyboard to press F8 or Escape on.");
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Notify warning", exact: true }).click();
   const opener = page.getByRole("button", { name: "Notify error", exact: true });
-  await opener.click();
+  // Pressed with the keyboard: WebKit gives a clicked button no focus, so there would be nowhere to return to.
+  await opener.press("Enter");
   const notices = page.getByRole("region", REGION).getByRole("listitem");
 
   await page.keyboard.press("F8");

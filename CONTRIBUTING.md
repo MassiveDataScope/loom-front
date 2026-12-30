@@ -9,7 +9,7 @@ You need Node.js 24 or later.
 
 ```sh
 npm ci
-npx playwright install chromium webkit   # once, for the end-to-end tests
+npx playwright install chromium firefox webkit   # once, for the end-to-end tests
 ```
 
 ## Checks
@@ -19,10 +19,42 @@ Every pull request must pass the same checks as CI:
 ```sh
 npm run format:check && npm run lint && npm run typecheck && npm test   # unit, contract and architecture tests
 npm run build && npm run test:dist              # the package exactly as it is published, publint and attw included
-npm run test:e2e                                # the playground in Playwright with axe: desktop, plus the specs of PHONE_SPECS on two phones
+npm run test:e2e                                # the playground in Playwright with axe: three desktop engines, two phones
 ```
 
 `npm run playground` serves the playground locally.
+
+### Browser engines
+
+The end-to-end tests run on every pull request in one job per engine, all of them required:
+
+| Job              | Projects of `playwright.config.ts` | What they run                                                  |
+| ---------------- | ---------------------------------- | -------------------------------------------------------------- |
+| `e2e (chromium)` | `chromium`, `mobile-chromium`      | every spec on a desktop; the specs of `PHONE_SPECS` on a phone |
+| `e2e (firefox)`  | `firefox`                          | every spec on a desktop                                        |
+| `e2e (webkit)`   | `webkit`, `mobile-webkit`          | every spec on a desktop; the specs of `PHONE_SPECS` on a phone |
+
+Run one with `npm run test:e2e -- --project=firefox`. The tests tagged `@timed` measure milliseconds, so CI runs them after
+the rest and one at a time: `npm run test:e2e -- --grep @timed --workers=1`. WebKit is not Safari: a real Safari and a real iPhone are not
+tested.
+
+A spec is skipped on an engine only when the engine, or the way Playwright drives it, lacks what the test needs, and the
+reason is written in the `test.skip`:
+
+| Skipped on      | Test                                                       | Why                                                                    |
+| --------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Firefox, WebKit | `charts.limits`: stays responsive with 5,000 points        | only Chromium reports long tasks                                       |
+| Firefox, WebKit | `charts.span`: leaves a finger to move the page            | only Chromium lets a test drag a finger, through its DevTools protocol |
+| WebKit          | `forms` and `session-pieces`: forced colours               | WebKit has no forced colours mode                                      |
+| WebKit          | `dialog`: a search field is emptied by Escape              | Playwright's WebKit sends an Escape that a search field does not take  |
+| mobile-webkit   | `notices.mobile`: a tapped close button moves the focus on | Safari does not focus a tapped button, so there is no focus to move    |
+
+Skips by device (a phone has no keyboard, no mouse; a desktop has no coarse pointer) are in each spec.
+
+WebKit also differs in four ways that the tests allow for: every control is reached with Option+Tab
+(`tests/support/keyboard.ts`), a clicked button takes no focus, a `Secure` cookie needs HTTPS even from this machine,
+so `session.spec.ts` serves its page with a self-signed certificate made by `openssl`, and the scroll is not anchored,
+so a spec opens the playground with `Playground.open`, which waits for what arrives late.
 
 ### What CI adds
 

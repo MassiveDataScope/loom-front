@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { Playground } from "../support/playground";
 
 const OUTAGE_MS = 10_000;
 /** Longer than the longest wait between two attempts. */
@@ -37,7 +38,7 @@ class LivePanel {
 
 test("misses and repeats no row over a cut of 10 seconds (SC-006)", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/");
+  await Playground.open(page);
   const live = new LivePanel(page);
   await live.connect();
   for (let count = 0; count < 3; count += 1) await live.press("Send 1 reading");
@@ -54,13 +55,13 @@ test("misses and repeats no row over a cut of 10 seconds (SC-006)", async ({ pag
   await page.clock.runFor(LONGEST_WAIT_MS);
   await expect(live.status).toContainText("open");
   await expect(live.grid).toHaveAttribute("aria-rowcount", "7");
-  const rows = await live.grid.getByRole("row").allInnerTexts();
-  const readings = rows.join("\n").match(/reading-\d+/g);
+  // Cell by cell: a row's text puts no separator between its cells in WebKit, so the id would run into the next one.
+  const readings = await live.grid.getByRole("gridcell", { name: /^reading-\d+$/ }).allInnerTexts();
   expect(readings).toEqual([1, 2, 3, 4, 5, 6].map((number) => `reading-${number}`));
 });
 
 test("stops asking when the credential is refused", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const live = new LivePanel(page);
   await live.press("Refuse the credential");
   await live.press("Connect");
@@ -68,7 +69,7 @@ test("stops asking when the credential is refused", async ({ page }) => {
 });
 
 test("keeps the reader on the same row, at the same height, while old rows leave", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const live = new LivePanel(page);
   await live.connect();
   for (let count = 0; count < 5; count += 1) await live.press("Send 100 readings");
@@ -88,7 +89,7 @@ test("keeps the reader on the same row, at the same height, while old rows leave
 });
 
 test("starts the stream on its own, and shows the newest readings with their whole time", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const live = new LivePanel(page);
   await live.press("Start a steady stream");
   await expect(live.status).toContainText("open");
@@ -104,7 +105,7 @@ test("starts the stream on its own, and shows the newest readings with their who
 });
 
 test("repaints at most once a frame through a burst (FR-024)", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const live = new LivePanel(page);
   await live.connect();
   await page.evaluate(() => {
@@ -135,7 +136,7 @@ test("repaints at most once a frame through a burst (FR-024)", async ({ page }) 
 for (const theme of ["light", "dark"] as const) {
   test(`passes axe with live rows, in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);
-    await page.goto("/");
+    await Playground.open(page);
     const live = new LivePanel(page);
     await live.connect();
     await live.press("Send 100 readings");

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { AxeFindings } from "../support/axe-findings";
+import { tabKeys } from "../support/keyboard";
 import { StrictSite } from "../support/strict-site";
 
 /** The session pieces on their own page, built for production and served under a strict content security policy. */
@@ -32,9 +33,10 @@ async function sticksOut(page: Page): Promise<string[]> {
   });
 }
 
-test("works the account menu with the keyboard alone", async ({ page }) => {
+test("works the account menu with the keyboard alone", async ({ page, browserName }) => {
+  const tab = tabKeys(browserName);
   await page.goto(site.url);
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab.forward);
   await expect(account(page)).toBeFocused();
   await expect(account(page)).toHaveCSS("outline-style", "solid");
 
@@ -47,15 +49,15 @@ test("works the account menu with the keyboard alone", async ({ page }) => {
     "auditor",
   ]);
 
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab.forward);
   await expect(header(page).getByRole("button", { name: "Sign out" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(account(page)).toBeFocused();
   await expect(account(page)).toHaveAttribute("aria-expanded", "false");
 
   await page.keyboard.press("Space");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab.forward);
+  await page.keyboard.press(tab.forward);
   await expect(account(page)).toHaveAttribute("aria-expanded", "false");
 });
 
@@ -68,7 +70,9 @@ test("closes the account menu on a press outside, and keeps the focus while sign
   await expect(account(page)).toHaveAttribute("aria-expanded", "false");
 
   await account(page).click();
-  await header(page).getByRole("button", { name: "Sign out" }).click();
+  const signOut = header(page).getByRole("button", { name: "Sign out" });
+  // Pressed with the keyboard: WebKit gives a clicked button no focus to keep.
+  await signOut.press("Enter");
   const busy = header(page).getByRole("button", { name: "Signing out…" });
   await expect(busy).toBeFocused();
   await expect(busy).toHaveAttribute("aria-disabled", "true");
@@ -88,7 +92,8 @@ test("keeps a long name's button and its panel at the end of the header", async 
   );
 });
 
-test("warns without losing the caret, and Escape never signs out", async ({ page }) => {
+test("warns without losing the caret, and Escape never signs out", async ({ page, browserName }) => {
+  const tab = tabKeys(browserName);
   await page.goto(site.url);
   const notes = page.getByRole("textbox", { name: "Notes" });
   await notes.focus();
@@ -98,9 +103,9 @@ test("warns without losing the caret, and Escape never signs out", async ({ page
   const stay = warning(page).getByRole("button", { name: "Stay signed in" });
   await expect(stay).toBeFocused();
   await expect(stay).toHaveCSS("outline-style", "solid");
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press(tab.back);
   await expect(warning(page).getByRole("button", { name: "Sign out" })).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab.forward);
   await expect(stay).toBeFocused();
 
   await page.keyboard.press("Escape");
@@ -125,7 +130,8 @@ test("stays open through repeated Escapes while it is extending", async ({ page 
 test("at the maximum length, closes to go and save", async ({ page }) => {
   await page.goto(site.url);
   const opener = page.getByRole("button", { name: "Maximum length" });
-  await opener.click();
+  // Pressed with the keyboard: WebKit gives a clicked button no focus, so there would be nowhere to go back to.
+  await opener.press("Enter");
   await expect(warning(page).getByRole("button", { name: "Go back and save" })).toBeFocused();
   await expect(warning(page).getByRole("button", { name: "Stay signed in" })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -163,7 +169,8 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
-test("keeps its boxes and its busy state in forced colours", async ({ page }) => {
+test("keeps its boxes and its busy state in forced colours", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit has no forced colours mode: it keeps the colours it is given");
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto(site.url);
   const message = page.getByRole("alert").getByText(/could not sign you in/);
