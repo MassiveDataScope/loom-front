@@ -110,6 +110,7 @@ loom 422, so the example cannot silently go stale.
 - [Forms and dates](https://github.com/MassiveDataScope/loom-front/blob/master/docs/forms.md): controls and what the server refused.
 - [Session](https://github.com/MassiveDataScope/loom-front/blob/master/docs/session.md): signing in, signing out and expiry.
 - [Menus, panels, tips and copying](https://github.com/MassiveDataScope/loom-front/blob/master/docs/popovers.md): what opens over the page.
+- [Building blocks](https://github.com/MassiveDataScope/loom-front/blob/master/docs/building-blocks.md): panels, tabs, links and marks.
 - [Styles, theme and branding](https://github.com/MassiveDataScope/loom-front/blob/master/docs/styles.md): tokens and themes.
 - [Notices](https://github.com/MassiveDataScope/loom-front/blob/master/docs/notices.md): what has finished or failed.
 - [Locale-aware values](https://github.com/MassiveDataScope/loom-front/blob/master/docs/locale.md): numbers and dates in the reader's language.

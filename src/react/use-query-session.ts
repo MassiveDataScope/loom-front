@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { QueryController, QueryExecution, QueryStatus, RunOptions } from "../arrow/index.js";
+import type { QueryController, QueryExecution, QueryStatus, RunOptions } from "../arrow/query-execution.js";
 
 export interface QuerySession<Resource, TStatus extends QueryStatus = QueryStatus> {
   readonly controller: QueryController<TStatus>;

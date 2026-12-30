@@ -23,7 +23,7 @@ export interface ErrorBoundaryProps {
   readonly resetKey?: string | number;
   /** Takes the place of the default fallback. */
   readonly fallback?: (failure: BoundaryFailure) => ReactNode;
-  readonly labels?: Partial<ErrorBoundaryLabels>;
+  readonly labels?: Partial<ErrorBoundaryLabels> | undefined;
   /** Called once for each failure, for the host to send it where it keeps them. */
   onError?(error: unknown, report: ErrorReport): void;
 }

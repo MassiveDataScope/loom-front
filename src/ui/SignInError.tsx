@@ -10,7 +10,7 @@ const SECONDS_PER_MINUTE = 60;
 
 export interface SignInErrorProps {
   readonly failure: SignInFailure | null;
-  readonly labels?: Partial<SignInErrorLabels>;
+  readonly labels?: Partial<SignInErrorLabels> | undefined;
 }
 
 /**

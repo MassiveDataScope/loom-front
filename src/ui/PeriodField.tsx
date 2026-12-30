@@ -13,11 +13,11 @@ export interface PeriodFieldProps {
   /** What the server's violations call each end. */
   readonly names: Period;
   readonly value: Period;
-  readonly min?: string;
-  readonly max?: string;
-  readonly hint?: string;
-  readonly error?: string;
-  readonly labels?: Partial<PeriodLabels>;
+  readonly min?: string | undefined;
+  readonly max?: string | undefined;
+  readonly hint?: string | undefined;
+  readonly error?: string | undefined;
+  readonly labels?: Partial<PeriodLabels> | undefined;
   onChange(value: Period): void;
 }
 

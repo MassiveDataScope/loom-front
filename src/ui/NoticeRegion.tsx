@@ -24,7 +24,7 @@ export interface NoticeRegionProps {
    * first is mounted, and takes over when it unmounts.
    */
   readonly center: NoticeCenter;
-  readonly labels?: Partial<NoticeLabels>;
+  readonly labels?: Partial<NoticeLabels> | undefined;
   /**
    * The key that takes the focus to the latest notice from anywhere in the page, a value of `KeyboardEvent.key`.
    * The region says it in its accessible name. `F8` unless given.

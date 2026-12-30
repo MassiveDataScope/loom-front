@@ -13,7 +13,7 @@ export interface SessionExpiryDialogProps {
   /** `false` once the session has reached its maximum length. */
   readonly canExtend: boolean;
   readonly isExtending?: boolean;
-  readonly labels?: Partial<SessionExpiryLabels>;
+  readonly labels?: Partial<SessionExpiryLabels> | undefined;
   onStay(): void;
   onSignOut(): void;
   /** Closes the warning without extending; only asked for when the session cannot be extended. */

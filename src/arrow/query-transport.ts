@@ -1,19 +1,5 @@
 import type { RecordBatch, Schema } from "apache-arrow";
-
-export const QUERY_STATES = ["running", "completed", "failed", "cancelled"] as const;
-export type QueryState = (typeof QUERY_STATES)[number];
-
-/**
- * What any product's server says about a finished query: its state, how many rows, whether a limit cut it, and
- * its error. A product's transport may return a wider status (sizes, snapshots): the controller decides on these
- * fields and hands the whole status on in its `completed` state.
- */
-export interface QueryStatus {
-  readonly state: QueryState;
-  readonly rows: number;
-  readonly isTruncated: boolean;
-  readonly error?: { readonly code: string; readonly message: string } | null;
-}
+import type { QueryStatus } from "./query-execution.js";
 
 export interface TransportCallOptions {
   readonly signal: AbortSignal;

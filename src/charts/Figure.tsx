@@ -17,7 +17,7 @@ export interface FigureProps {
   readonly tone?: "good" | "bad";
   /** Values evenly apart, oldest first, drawn as a small line to see only; a null breaks it. */
   readonly trend?: readonly (number | null)[];
-  readonly labels?: Partial<ChartLabels>;
+  readonly labels?: Partial<ChartLabels> | undefined;
 }
 
 /** A tick for good news, a warning triangle for bad. */

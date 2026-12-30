@@ -1,48 +1,8 @@
 import { ApiError, type ClientErrorCode } from "../core/index.js";
 import { Listeners } from "../core/listeners.js";
-import type { ArrowQueryTransport, QueryState, QueryStatus, StartedQuery } from "./query-transport.js";
+import type { QueryController, QueryExecution, QueryState, QueryStatus, RunOptions } from "./query-execution.js";
+import type { ArrowQueryTransport, StartedQuery } from "./query-transport.js";
 import type { BatchSink, SinkCloseReason } from "./result-buffer.js";
-
-/** A query's lifecycle. `completed` carries the server's whole status, as wide as the product's transport returns it. */
-export type QueryExecution<TStatus extends QueryStatus = QueryStatus> =
-  | { readonly kind: "idle" }
-  | { readonly kind: "starting"; readonly generation: number }
-  | { readonly kind: "streaming"; readonly generation: number; readonly queryId: string }
-  | { readonly kind: "cancelling"; readonly generation: number; readonly queryId?: string }
-  | {
-      readonly kind: "completed";
-      readonly generation: number;
-      readonly queryId: string;
-      readonly status: TStatus;
-    }
-  | { readonly kind: "failed"; readonly generation: number; readonly queryId?: string; readonly error: ApiError }
-  | { readonly kind: "cancelled"; readonly generation: number; readonly queryId?: string };
-
-export const QUERY_EXECUTION_KINDS = [
-  "idle",
-  "starting",
-  "streaming",
-  "cancelling",
-  "completed",
-  "failed",
-  "cancelled",
-] as const satisfies readonly QueryExecution["kind"][];
-export type QueryExecutionKind = (typeof QUERY_EXECUTION_KINDS)[number];
-
-export interface RunOptions {
-  readonly maxRows?: number;
-}
-
-export interface QueryController<TStatus extends QueryStatus = QueryStatus> {
-  /** Returns the generation of the run just started, so a consumer can tell its own answer apart from a later one. */
-  run(sql: string, options?: RunOptions): number;
-  cancel(): void;
-  /** Stops everything without notifying. The sink is closed, never disposed: its creator owns it. */
-  destroy(): void;
-  subscribe(listener: () => void): () => void;
-  /** Same reference until the state changes. */
-  getState(): QueryExecution<TStatus>;
-}
 
 export interface ArrowQueryControllerDependencies<TStatus extends QueryStatus = QueryStatus> {
   readonly transport: ArrowQueryTransport<TStatus>;

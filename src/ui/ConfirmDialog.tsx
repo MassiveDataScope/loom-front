@@ -13,16 +13,16 @@ export interface ConfirmDialogProps {
   readonly isOpen: boolean;
   readonly title: string;
   readonly confirmLabel: string;
-  readonly isDangerous?: boolean;
+  readonly isDangerous?: boolean | undefined;
   /** While sending: it can neither be confirmed again nor left. */
-  readonly isBusy?: boolean;
+  readonly isBusy?: boolean | undefined;
   /** It cannot be confirmed, but it can be cancelled. */
-  readonly isConfirmDisabled?: boolean;
+  readonly isConfirmDisabled?: boolean | undefined;
   /** As on `Form`. */
-  readonly violations?: readonly Violation[];
+  readonly violations?: readonly Violation[] | undefined;
   /** Fields of this kit, or anything else the decision needs. */
   readonly children?: ReactNode;
-  readonly labels?: Partial<ConfirmDialogLabels>;
+  readonly labels?: Partial<ConfirmDialogLabels> | undefined;
   onConfirm(event: SubmitEvent<HTMLFormElement>): void;
   onCancel(): void;
 }

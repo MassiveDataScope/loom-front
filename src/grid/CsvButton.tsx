@@ -16,7 +16,7 @@ export interface CsvButtonProps {
   /** Used as it is, with `.csv` added when it is missing. */
   readonly fileName: string;
   readonly options?: CsvOptions;
-  readonly labels?: Partial<CsvButtonLabels>;
+  readonly labels?: Partial<CsvButtonLabels> | undefined;
 }
 
 /**

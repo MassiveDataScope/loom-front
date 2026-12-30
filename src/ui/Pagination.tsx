@@ -44,12 +44,13 @@ export type PaginationProps = Destination<number> & {
   readonly hasNext: boolean;
   /** Accessible name of the navigation. */
   readonly label: string;
-  readonly labels?: PaginationLabels;
+  readonly labels?: Partial<PaginationLabels> | undefined;
 };
 
 /** Numbered pages: which rows are shown, and the way to the pages beside. */
 export function Pagination(props: PaginationProps) {
-  const { page, limit, totalCount, hasNext, labels = DEFAULT_PAGINATION_LABELS } = props;
+  const { page, limit, totalCount, hasNext, labels: labelOverrides } = props;
+  const labels = { ...DEFAULT_PAGINATION_LABELS, ...labelOverrides };
   if (totalCount === 0) return null;
   const lastPage = Math.ceil(totalCount / limit);
   const isPastEnd = page > lastPage;
@@ -74,12 +75,13 @@ export type CursorPaginationProps<Cursor> = Destination<Cursor | null> & {
   readonly nextCursor: Cursor | null;
   /** Accessible name of the navigation. */
   readonly label: string;
-  readonly labels?: CursorPaginationLabels;
+  readonly labels?: Partial<CursorPaginationLabels> | undefined;
 };
 
 /** Pages by cursor: back to the first one, or on to the next. */
 export function CursorPagination<Cursor>(props: CursorPaginationProps<Cursor>) {
-  const { isFirstPage, nextCursor, labels = DEFAULT_CURSOR_PAGINATION_LABELS } = props;
+  const { isFirstPage, nextCursor, labels: labelOverrides } = props;
+  const labels = { ...DEFAULT_CURSOR_PAGINATION_LABELS, ...labelOverrides };
   if (isFirstPage && nextCursor === null) return null;
   const steps = [
     { text: labels.first, to: null, isDisabled: isFirstPage },

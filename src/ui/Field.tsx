@@ -8,10 +8,10 @@ export interface LabelledFieldProps {
   /** What the server's violations call this field. */
   readonly name: string;
   readonly label: string;
-  readonly hint?: string;
-  readonly error?: string;
+  readonly hint?: string | undefined;
+  readonly error?: string | undefined;
   /** Hides the label from view; it still names the control. */
-  readonly isLabelHidden?: boolean;
+  readonly isLabelHidden?: boolean | undefined;
 }
 
 export interface FieldOptions {
@@ -78,7 +78,7 @@ export function FieldDescription({ field }: { readonly field: Field }) {
 export interface FieldFrameProps {
   readonly field: Field;
   readonly label: string;
-  readonly isLabelHidden?: boolean;
+  readonly isLabelHidden?: boolean | undefined;
   /** `inline` puts the control before its label, as a checkbox reads. */
   readonly layout?: "stacked" | "inline";
   readonly children: ReactNode;

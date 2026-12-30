@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import * as ui from "../../src/ui";
 import { Documentation } from "../support/documentation";
 import { MarkdownPage } from "../support/markdown-page";
 import { ScratchRepositories } from "../support/scratch-repositories";
@@ -114,5 +115,28 @@ describe("the README and the guides", () => {
   it.each(["README.md", "docs/README.md"])("lists every guide in %s", (index) => {
     expect(guides).not.toEqual([]);
     expect(guides.filter((guide) => !documentation.linkedFrom(index).has(guide))).toEqual([]);
+  });
+});
+
+describe("the pieces of ui", () => {
+  it("are missed by a guide that only says their name in a sentence", () => {
+    const guides = scratch.documentation({
+      "docs/a.md": "# A panel\n\nThe Panel and `ConfirmDialog`.\n\n```tsx\n<Tabs />\n```\n",
+      "docs/README.md": "`Icon`\n",
+    });
+
+    expect(guides.undocumented(["Panel", "Dialog", "ConfirmDialog", "Tabs", "Icon"])).toEqual([
+      "Panel",
+      "Dialog",
+      "Icon",
+    ]);
+  });
+
+  it("are each written in a guide", () => {
+    // Every component and class is a function; the constants are not.
+    const pieces = Object.entries(ui).flatMap(([name, value]) => (typeof value === "function" ? [name] : []));
+
+    expect(pieces).toEqual(expect.arrayContaining(["Button", "ColumnType", "ThemePreference"]));
+    expect(documentation.undocumented(pieces)).toEqual([]);
   });
 });
