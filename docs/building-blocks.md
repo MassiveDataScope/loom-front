@@ -68,6 +68,26 @@ export function Warehouse({ isLoading, parts }: { isLoading: boolean; parts: num
 | `ColumnType`        | `ColumnType.parse` reads a type as pyarrow or Arrow JS spell it and gives its `family`                                |
 | `Column`            | a name and a `ColumnType`, with `isIdentifier` and the `alignment` it reads best in                                   |
 
+## Buttons
+
+`Button` and `ButtonLink` take a `variant`, from the loudest to the softest:
+
+| `variant`   | Use it for                                                                  |
+| ----------- | --------------------------------------------------------------------------- |
+| `primary`   | the main action, one in each place: filled                                  |
+| `secondary` | any other action: outlined; the one you get without a `variant`             |
+| `quiet`     | what should not compete, such as discarding or clearing: no visible outline |
+| `danger`    | what destroys or cancels: outlined in the danger colour                     |
+
+Two states of a `Button` have a look of their own:
+
+- `aria-pressed="true"` makes it a toggle that is on, with a 2 px ink line. Set `aria-pressed` on every button of the
+  group, `false` included, and use `secondary` or `quiet`: a pressed button looks the same whatever its variant.
+- `isBusy` shows a ring while its action is under way, still when the person asks for less motion. It ignores the
+  press and keeps the focus. Draw no spinner of your own inside it.
+
+Neither changes the button's size. `disabled` is for what cannot be done at all.
+
 - `Icon` and `TypeBadge` are hidden from assistive technology: say in text what they mean, such as the name of the
   control that holds an icon or the type beside a badge. Render only the selected `TabPanel`.
 - A type `ColumnType` does not know is `nested`. A column whose name is `id` or ends in `_id`, `_key` or `_code` is an

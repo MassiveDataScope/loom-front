@@ -1,10 +1,8 @@
 import { useState } from "react";
 import type { SignInFailure } from "../core/index.js";
-import { Icon } from "./Icon.js";
-import { DEFAULT_NOTICE_ICONS } from "./notice-icons.js";
+import { ErrorMessage } from "./ErrorMessage.js";
 import { DEFAULT_SIGN_IN_ERROR_LABELS, type SignInErrorLabels } from "./session-labels.js";
 import { SignInMessage } from "./sign-in-message.js";
-import styles from "./SignInError.module.css";
 
 const REGIONS = [0, 1] as const;
 
@@ -30,10 +28,7 @@ export function SignInError({ failure, labels: labelOverrides }: Readonly<SignIn
       {REGIONS.map((region) => (
         <div key={region} role="alert">
           {failure && turn.region === region ? (
-            <p className={styles.message}>
-              <Icon path={DEFAULT_NOTICE_ICONS.error} className={styles.icon} />
-              <span>{new SignInMessage(failure, labels).text}</span>
-            </p>
+            <ErrorMessage>{new SignInMessage(failure, labels).text}</ErrorMessage>
           ) : null}
         </div>
       ))}

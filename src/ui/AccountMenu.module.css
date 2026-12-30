@@ -13,8 +13,8 @@
   max-inline-size: 100%;
   min-block-size: var(--nt-size-control-xl);
   padding: var(--nt-space-0-5) var(--nt-space-2-5) var(--nt-space-0-5) var(--nt-space-3);
-  border: var(--nt-border-width) solid var(--nt-color-border);
-  border-radius: var(--nt-radius-md);
+  border: var(--nt-border-width) solid var(--nt-color-border-strong);
+  border-radius: var(--nt-radius-full);
   background: none;
   color: var(--nt-color-text);
   font: inherit;

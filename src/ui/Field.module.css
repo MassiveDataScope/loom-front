@@ -29,11 +29,14 @@
 }
 
 .control {
+  --pad-block: 0rem;
+  --pad-inline: var(--nt-space-2-5);
+  --line-growth: 0rem;
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0; /* a file input is otherwise never narrower than its button and text */
   min-block-size: var(--nt-size-control);
-  padding: 0 var(--nt-space-2-5);
+  padding: calc(var(--pad-block) - var(--line-growth)) calc(var(--pad-inline) - var(--line-growth));
   border: var(--nt-border-width) solid var(--nt-color-border-strong);
   border-radius: var(--nt-radius-sm);
   background: var(--nt-color-bg);
@@ -42,7 +45,7 @@
 }
 
 .area {
-  padding-block: var(--nt-space-1-5);
+  --pad-block: var(--nt-space-1-5);
   resize: vertical; /* sideways it would leave the form */
 }
 
@@ -61,7 +64,8 @@
 }
 
 .file {
-  padding: var(--nt-space-0-5) var(--nt-space-1);
+  --pad-block: var(--nt-space-0-5);
+  --pad-inline: var(--nt-space-1);
 }
 
 .file::file-selector-button {
@@ -90,7 +94,17 @@
   outline-offset: var(--nt-focus-offset);
 }
 
+/* Not where a finger would leave it stuck after a tap. */
+@media (hover: hover) {
+  .control:hover:not(:disabled, [aria-invalid="true"]) {
+    border-color: var(--nt-color-text);
+  }
+}
+
+/* The padding gives back what the thicker line takes, so nothing moves. */
 .control[aria-invalid="true"] {
+  --line-growth: calc(var(--nt-border-width-strong) - var(--nt-border-width));
+  border-width: var(--nt-border-width-strong);
   border-color: var(--nt-color-danger);
 }
 
@@ -128,12 +142,6 @@
 @media (pointer: coarse) {
   .control {
     font-size: var(--nt-font-size-lg);
-  }
-}
-
-@media (forced-colors: active) {
-  .control[aria-invalid="true"] {
-    border-width: var(--nt-border-width-strong);
   }
 }
 

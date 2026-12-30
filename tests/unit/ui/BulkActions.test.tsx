@@ -91,6 +91,16 @@ describe("the bar of bulk actions", () => {
     expect(document.activeElement).toBe(screen.getByRole("textbox"));
   });
 
+  it("marks itself only while something is checked, and clears quietly", () => {
+    const view = render(<Bar count={0} />);
+    expect(Shown.group.dataset.active).toBeUndefined();
+
+    view.rerender(<Bar count={1} />);
+
+    expect(Shown.group.dataset.active).toBe("true");
+    expect(screen.getByRole("button", { name: "Clear selection" }).dataset.variant).toBe("quiet");
+  });
+
   it("takes the host's words", () => {
     render(<Bar count={2} labels={{ group: "Elegidas", count: (n) => `${n} elegidas`, clear: "Quitar" }} />);
     expect(screen.getByRole("group", { name: "Elegidas" })).toBeTruthy();

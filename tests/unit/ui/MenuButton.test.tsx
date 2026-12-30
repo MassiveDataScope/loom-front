@@ -238,3 +238,14 @@ describe("MenuButton", () => {
     expect(trigger().getAttribute("aria-describedby")).toBe("why");
   });
 });
+
+describe("the weight of a menu's button", () => {
+  it.each([
+    [true, "quiet"],
+    [false, "secondary"],
+  ])("with isIconOnly %s is %s", (isIconOnly, variant) => {
+    show({ isIconOnly });
+
+    expect(trigger().dataset.variant).toBe(variant);
+  });
+});

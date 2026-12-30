@@ -54,4 +54,13 @@ describe.each(["massivedata", "invented"])("the %s brand of the playground", (br
         ).toBeGreaterThanOrEqual(25);
     }
   });
+
+  it("keeps a hovered control apart from the ground of a menu (>= 1.1:1)", () => {
+    for (const theme of THEMES) {
+      expect(
+        colours.contrast("--nt-color-surface-hover", "--nt-color-surface-raised", theme),
+        theme,
+      ).toBeGreaterThanOrEqual(1.1);
+    }
+  });
 });

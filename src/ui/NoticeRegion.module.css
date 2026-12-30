@@ -107,7 +107,6 @@
   inline-size: var(--nt-size-control);
   margin-block: calc(-1 * var(--nt-space-1)); /* centred on the first line without making the notice taller */
   padding: 0;
-  border-color: transparent;
 }
 
 @media (pointer: coarse) {

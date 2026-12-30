@@ -41,6 +41,26 @@ describe("design tokens", () => {
     }
   };
 
+  it.each(["--nt-color-bg", "--nt-color-surface-raised"])(
+    "keeps a hovered control apart from %s (>= 1.1:1), or a menu item shows nothing under the pointer",
+    (ground) => {
+      expectContrast("--nt-color-surface-hover", [ground], 1.1);
+      expectContrast("--nt-color-accent-surface", [ground], 1.1);
+    },
+  );
+
+  it("tells a sunken ground from a hovered one, so a group row is not a row under the pointer", () => {
+    const [sunken, hover] = [colours.colour("--nt-color-surface-sunken"), colours.colour("--nt-color-surface-hover")];
+    for (const theme of THEMES) expect(sunken[theme], theme).not.toBe(hover[theme]);
+  });
+
+  it("keeps what a pressed, checked or wrong control shows readable and visible", () => {
+    expectContrast("--nt-color-text", ["--nt-color-accent-surface", "--nt-color-row-checked"], 4.5);
+    expectContrast("--nt-color-accent", ["--nt-color-bg", "--nt-color-surface", "--nt-color-surface-raised"], 3);
+    expectContrast("--nt-color-border-strong", ["--nt-color-row-checked"], 3);
+    expectContrast("--nt-color-danger", ["--nt-color-danger-surface"], 3);
+  });
+
   it.each(THEMES)("dims the page behind a dialog, never lights it up (%s)", (theme) => {
     const dialog = readFileSync(join(SRC, "ui", "Dialog.module.css"), "utf8");
     expect(dialog).toMatch(/::backdrop\s*\{\s*background: color-mix\(in srgb, var\(--nt-color-scrim\) /);

@@ -19,12 +19,7 @@ export function ChoiceGroup<Choice extends string>({
   return (
     <div className={styles.row} role="group" aria-label={label}>
       {choices.map((choice) => (
-        <Button
-          key={choice}
-          aria-pressed={choice === chosen}
-          variant={choice === chosen ? "primary" : "secondary"}
-          onClick={() => onChoose(choice)}
-        >
+        <Button key={choice} aria-pressed={choice === chosen} onClick={() => onChoose(choice)}>
           {choice}
         </Button>
       ))}

@@ -17,6 +17,7 @@ import {
   ThemePreference,
   type Theme,
 } from "../src/ui";
+import { ButtonsDemo } from "./ButtonsDemo";
 import { ChartDemo } from "./ChartDemo";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { CsvDemo } from "./CsvDemo";
@@ -43,21 +44,6 @@ const TABS = [
 const themePreference = new ThemePreference(new LocalStoragePreferenceStore());
 const ROOM_FOR_A_NOTICE_OF_EACH_TONE = NOTICE_TONES.length;
 const notices = new NoticeCenter({ maxVisible: ROOM_FOR_A_NOTICE_OF_EACH_TONE });
-
-function ButtonsDemo() {
-  return (
-    <Panel title="Buttons" actions={<Button>Panel action</Button>}>
-      <div className={styles.row}>
-        <Button variant="primary">Run query</Button>
-        <Button>Secondary</Button>
-        <Button variant="danger">Cancel</Button>
-        <Button variant="primary" disabled>
-          Disabled
-        </Button>
-      </div>
-    </Panel>
-  );
-}
 
 /** The page's brand and theme, which apply to the whole document. */
 function Toolbar() {

@@ -9,6 +9,7 @@ import {
   type SubmitEvent,
 } from "react";
 import type { Violation } from "../core/index.js";
+import { ErrorMessage } from "./ErrorMessage.js";
 import styles from "./Form.module.css";
 import { ViolationList } from "./ViolationList.js";
 import { classNames } from "./class-names.js";
@@ -89,9 +90,9 @@ interface UnplacedViolationsProps {
 
 function UnplacedViolations({ title, violations }: Readonly<UnplacedViolationsProps>) {
   return (
-    <div role="alert" tabIndex={-1} data-unplaced="" className={styles.unplaced}>
+    <ErrorMessage role="alert" tabIndex={-1} data-unplaced="" className={styles.unplaced}>
       <p className={styles.title}>{title}</p>
       <ViolationList violations={violations} />
-    </div>
+    </ErrorMessage>
   );
 }

@@ -210,3 +210,11 @@ describe("the focus of a Form", () => {
     expect(document.activeElement).toBe(screen.getByRole("radio", { name: expected }));
   });
 });
+
+describe("the violations no field takes", () => {
+  it("lead with the error icon, which assistive technology does not read", () => {
+    render(<Form violations={[COUPON_EXPIRED]} onSubmit={NO_SUBMIT} />);
+
+    expect(screen.getByRole("alert").firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+  });
+});

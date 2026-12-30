@@ -1,16 +1,3 @@
-.notice {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--nt-space-2);
-  padding: var(--nt-space-3);
-  border: var(--nt-border-width) solid transparent; /* drawn only by forced colours, which drop the ground */
-  border-radius: var(--nt-radius-md);
-  background: var(--nt-color-danger-surface);
-  color: var(--nt-color-text);
-  overflow-wrap: anywhere;
-}
-
 .title {
   margin: 0;
   font-weight: var(--nt-font-weight-strong);
@@ -29,6 +16,6 @@
   font-size: var(--nt-font-size-sm);
 }
 
-.notice code {
+.meta code {
   font-family: var(--nt-font-family-mono);
 }

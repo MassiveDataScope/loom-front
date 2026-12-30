@@ -42,6 +42,12 @@ describe("ErrorNotice", () => {
     expect(alert.querySelectorAll("code")).toHaveLength(1);
   });
 
+  it("leads with the error icon, which assistive technology does not read", () => {
+    render(<ErrorNotice error={ApiError.fromClientFailure("over_budget", "Too big")} />);
+
+    expect(screen.getByRole("alert").firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("offers a retry action only when one is provided", () => {
     const error = new ApiError({ status: 503, code: "capacity", message: "Busy" });
     const onRetry = vi.fn();

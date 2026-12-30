@@ -1401,3 +1401,14 @@ describe("NoticeRegion", () => {
     });
   });
 });
+
+describe("the button that closes a notice", () => {
+  it("is the quiet button, not an outline removed by hand", () => {
+    const center = new NoticeCenter();
+    render(<NoticeRegion center={center} />);
+
+    act(() => void center.notify({ tone: "info", title: "Saved" }));
+
+    expect(screen.getByRole("button", { name: DEFAULT_NOTICE_LABELS.close }).dataset.variant).toBe("quiet");
+  });
+});

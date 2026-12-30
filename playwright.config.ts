@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /** Phones run the notices, what the style promises a finger and what engines do differently; the rest, the desktop. */
-const PHONE_SPECS = /(notices.*|base-style\.mobile|charts\.mobile|session-read|listing|forms|popovers|csv)\.spec\.ts/;
+const PHONE_SPECS =
+  /(notices.*|base-states|base-style\.mobile|charts\.mobile|session-read|listing|forms|popovers|csv)\.spec\.ts/;
 
 const DESKTOP = { width: 1280, height: 900 };
 

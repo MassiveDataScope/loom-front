@@ -304,9 +304,27 @@ function NoticeItem({ notice, labels, onRemovedWithFocus, onDismiss }: Readonly<
           </Button>
         )}
       </div>
-      <Button aria-label={labels.close} aria-describedby={titleId} className={styles.close} onClick={onDismiss}>
-        <Icon path={NOTICE_CLOSE_ICON} />
-      </Button>
+      <CloseButton label={labels.close} describedBy={titleId} onClose={onDismiss} />
     </li>
+  );
+}
+
+interface CloseButtonProps {
+  readonly label: string;
+  readonly describedBy: string;
+  onClose(): void;
+}
+
+function CloseButton({ label, describedBy, onClose }: Readonly<CloseButtonProps>) {
+  return (
+    <Button
+      variant="quiet"
+      aria-label={label}
+      aria-describedby={describedBy}
+      className={styles.close}
+      onClick={onClose}
+    >
+      <Icon path={NOTICE_CLOSE_ICON} />
+    </Button>
   );
 }

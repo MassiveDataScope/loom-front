@@ -23,6 +23,18 @@
   background: var(--nt-color-surface-hover);
 }
 
+.button:active:not(:disabled, [aria-disabled="true"]) {
+  translate: 0 var(--nt-border-width);
+}
+
+/* Moved down, the button would let go of its own top edge: a press there would end outside it and click nothing. */
+.button:active:not(:disabled, [aria-disabled="true"])::after {
+  content: "";
+  position: absolute; /* against the button, which `translate` makes the containing block */
+  inset: calc(-1 * (var(--nt-space-0-5) + var(--nt-border-width))) 0 auto;
+  block-size: var(--nt-space-1);
+}
+
 .button:focus-visible {
   outline: var(--nt-focus-width) solid var(--nt-color-focus);
   outline-offset: var(--nt-focus-offset);
@@ -54,6 +66,15 @@
   text-decoration: none;
 }
 
+/* Ink and a thicker line, so that forced colours show it too. The padding gives back what the line takes. */
+.button[data-variant][aria-pressed="true"],
+.button[data-variant][aria-pressed="true"]:hover:not(:disabled, [aria-disabled="true"]) {
+  padding-inline: calc(var(--nt-space-4) + var(--nt-border-width) - var(--nt-border-width-strong));
+  border: var(--nt-border-width-strong) solid var(--nt-color-accent);
+  background: var(--nt-color-accent-surface);
+  color: var(--nt-color-text);
+}
+
 /* Disabled in quiet greys for every variant, never by fading the fill: a faded crimson reads as a broken colour. [data-variant] lifts it above each variant's own fill. */
 .button[data-variant]:disabled {
   cursor: not-allowed;
@@ -64,16 +85,55 @@
 
 /* Busy rather than disabled: it looks the same and keeps the focus. Its owner ignores the press. */
 .button[data-variant][aria-disabled="true"],
-.button[data-variant][aria-disabled="true"]:hover:not(:disabled) {
+.button[data-variant][aria-disabled="true"]:hover {
   cursor: progress;
   border-color: var(--nt-color-border);
   background: var(--nt-color-surface-sunken);
   color: var(--nt-color-text-subtle);
 }
 
+/* Quiet keeps its line, unseen: the same size as the rest, and forced colours draw it. The attribute is twice to
+   win over the greys of a disabled or busy button. */
+.button[data-variant="quiet"][data-variant="quiet"]:not([aria-pressed="true"]) {
+  border-color: transparent;
+}
+
+/* In the side padding, taking no room: its margins and the gap add up to nothing, so no text moves. */
+.button[data-busy]::before {
+  content: "";
+  box-sizing: border-box;
+  flex: none;
+  inline-size: var(--nt-space-2-5);
+  block-size: var(--nt-space-2-5);
+  /* 3 px short of the words, the middle of the padding, and no width of its own once the gap is counted. */
+  margin-inline: calc(-1 * (var(--nt-space-3) + var(--nt-border-width)))
+    calc(var(--nt-space-0-5) + var(--nt-border-width) - var(--nt-space-2));
+  border: var(--nt-border-width-strong) solid;
+  border-inline-end-color: transparent;
+  border-radius: var(--nt-radius-full);
+  animation: turn 700ms linear infinite;
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button[data-busy]::before {
+    animation: none;
+  }
+}
+
 @media (forced-colors: active) {
-  .button[data-variant][aria-disabled="true"] {
+  .button[data-variant][data-variant][aria-disabled="true"] {
     border-color: GrayText;
     color: GrayText;
+  }
+
+  /* Forced colours paint a transparent line: the ring's gap takes the button's own ground to still be seen turning. */
+  .button[data-busy]::before {
+    border-inline-end-color: ButtonFace;
   }
 }
