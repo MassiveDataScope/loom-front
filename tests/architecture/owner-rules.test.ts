@@ -28,12 +28,29 @@ describe("pure functions work on data the project does not own (constitution III
     ["a type written in place", 'import type { Failure } from "./failure.js";', "({ failure }: { failure: Failure })"],
     ["an interface of its file", "interface Failure { kind: string }", "(one: Failure, other: string)"],
     ["a class of its file", "class Failure {}", "(failure: Failure)"],
+    ["an object alias of its file", "type Failure = { kind: string };", "(failure: Failure)"],
+    ["a union alias with an object", "type Failure = string | { kind: string };", "(failure: Failure)"],
+    ["a Readonly alias of an object", "type Failure = Readonly<{ kind: string }>;", "(failure: Failure)"],
+    ["an intersection alias with an object", "type Failure = Error & { kind: string };", "(failure: Failure)"],
+    [
+      "an alias of an alias declared after it",
+      "type Failure = Cause | null;\ntype Cause = { kind: string };",
+      "(f: Failure)",
+    ],
+    [
+      "an alias of an imported type",
+      'import type { A } from "./a.js";\ntype Failure = A | null;',
+      "(failure: Failure)",
+    ],
   ])("flags %s", (_case, declaration, parameters) => {
     expect(flagged(declaration, `function textOf${parameters} { return ""; }`)).toEqual(["Failure"]);
   });
 
   it.each([
     ["primitives", "", "(text: string, limit: number)"],
+    ["an alias of a primitive", "type Failure = string;", "(failure: Failure)"],
+    ["an alias of string literals", 'type Failure = "offline" | "rejected";', "(failure: Failure)"],
+    ["an alias of the keys of an object", "interface A { a: 1 }\ntype Failure = keyof A;", "(failure: Failure)"],
     ["a third-party type", 'import type { QueryState } from "@tanstack/react-query";', "(state: QueryState)"],
     [
       "a project type that is only the argument of a third-party one",
@@ -72,12 +89,15 @@ describe("a class of one static method is registered (constitution III)", () => 
     ["one static method", "export class Drawing { static of() {} }"],
     ["with private statics beside it", "class Drawing { static of() {} private static ends() {} static #one() {} }"],
     ["a static arrow with constants", "class Drawing { static readonly SIZE = 1; static of = () => 1; }"],
+    ["an empty constructor", "class Drawing { constructor() {} static of() {} }"],
+    ["an empty private constructor", "class Drawing { private constructor() {} static of() {} }"],
   ])("flags %s", (_case, body) => {
     expect(found(body)).toEqual(["Drawing"]);
   });
 
   it.each([
-    ["a constructor", "class Drawing { constructor() {} static of() {} }"],
+    ["a parameter property", "class Drawing { constructor(readonly size: number) {} static of() {} }"],
+    ["a constructor that assigns", "class Drawing { constructor() { this.size = 1; } static of() {} }"],
     ["an instance method", "class Drawing { text() {} static of() {} }"],
     ["a field", "class Drawing { readonly size = 1; static of() {} }"],
     ["two static methods", "class Drawing { static of() {} static from() {} }"],

@@ -62,6 +62,15 @@ export const ALLOWED_ONE_STATIC_CLASSES: readonly AllowedOneStaticClass[] = [
 ];
 
 const SOURCE_FILE = /\.tsx?$/;
+/** The built-in generics that are still the type they are given. */
+const WRAPPERS: ReadonlySet<string> = new Set([
+  "Readonly",
+  "ReadonlyArray",
+  "Array",
+  "Partial",
+  "Required",
+  "NonNullable",
+]);
 
 /** The source files of the library, each with its path from the repository root and its text. */
 export class LibrarySources {
@@ -79,8 +88,8 @@ export class LibrarySources {
 
 /**
  * A function registered as pure works on primitive or third-party data: none of its parameters may be a type the
- * project declares, imported from a relative path or a class or interface of its own file. One that is belongs to
- * that type, or to a collaborator of it.
+ * project declares: imported from a relative path, or a class, an interface or an alias of an object of its own file.
+ * One that is belongs to that type, or to a collaborator of it.
  */
 export class PureParameterRule {
   private readonly scanner: ModuleFunctionScanner;
@@ -106,7 +115,7 @@ export class PureParameterRule {
   }
 
   private projectTypesOf(source: ts.SourceFile): ReadonlySet<string> {
-    return new Set(
+    const own = new Set(
       source.statements.flatMap((statement) => {
         if (ts.isClassDeclaration(statement) || ts.isInterfaceDeclaration(statement)) {
           return statement.name ? [statement.name.text] : [];
@@ -114,6 +123,32 @@ export class PureParameterRule {
         return ts.isImportDeclaration(statement) ? this.relativelyImported(statement) : [];
       }),
     );
+    const aliases = source.statements.filter(ts.isTypeAliasDeclaration);
+    // Again while one is added: an alias may name another declared after it.
+    let size: number;
+    do {
+      size = own.size;
+      for (const { name, type } of aliases) if (this.describesObject(type, own)) own.add(name.text);
+    } while (own.size > size);
+    return own;
+  }
+
+  /** Whether an alias stands for an object, and not for primitives or literals alone. */
+  private describesObject(type: ts.TypeNode | undefined, own: ReadonlySet<string>): boolean {
+    if (!type) return false;
+    if (ts.isTypeLiteralNode(type)) return true;
+    // The keys of an object are strings.
+    if (ts.isTypeOperatorNode(type) && type.operator === ts.SyntaxKind.KeyOfKeyword) return false;
+    if (ts.isTypeReferenceNode(type)) return this.typesOfReference(type, own).length > 0 || this.wrapsObject(type, own);
+    return this.partsOf(type).some((part) => this.describesObject(part, own));
+  }
+
+  private wrapsObject({ typeName, typeArguments }: ts.TypeReferenceNode, own: ReadonlySet<string>): boolean {
+    return this.isWrapper(typeName) && (typeArguments ?? []).some((argument) => this.describesObject(argument, own));
+  }
+
+  private isWrapper(typeName: ts.EntityName): boolean {
+    return ts.isIdentifier(typeName) && WRAPPERS.has(typeName.text);
   }
 
   private relativelyImported({ moduleSpecifier, importClause }: ts.ImportDeclaration): string[] {
@@ -147,13 +182,13 @@ export class PureParameterRule {
     let first: ts.EntityName = typeName;
     while (ts.isQualifiedName(first)) first = first.left;
     if (own.has(first.text)) return [first.text];
-    const isWrapper = ["Readonly", "ReadonlyArray", "Array", "Partial", "Required", "NonNullable"].includes(first.text);
-    return isWrapper ? (typeArguments ?? []).flatMap((argument) => this.typesIn(argument, own)) : [];
+    if (!this.isWrapper(typeName)) return [];
+    return (typeArguments ?? []).flatMap((argument) => this.typesIn(argument, own));
   }
 }
 
 /**
- * A class with no constructor, no instance member and a single public static method is a loose function in a wrapper:
+ * A class with no constructor that gives it state, no instance member and a single public static method is a loose function in a wrapper:
  * it is registered with its motive, or it becomes an object with the data it works on.
  */
 export class OneStaticClassRule {
@@ -184,8 +219,15 @@ export class OneStaticClassRule {
   private isWrapper({ heritageClauses, members }: ts.ClassDeclaration): boolean {
     // A subclass has the constructor and the members of its base.
     if (heritageClauses?.some(({ token }) => token === ts.SyntaxKind.ExtendsKeyword)) return false;
-    const hasInstance = members.some((member) => ts.isConstructorDeclaration(member) || !this.isStatic(member));
+    const hasInstance = members.some((member) =>
+      ts.isConstructorDeclaration(member) ? this.givesState(member) : !this.isStatic(member),
+    );
     return !hasInstance && members.filter((member) => this.isPublicStaticMethod(member)).length === 1;
+  }
+
+  /** An empty constructor with no parameters, private or not, gives the class nothing. */
+  private givesState({ parameters, body }: ts.ConstructorDeclaration): boolean {
+    return parameters.length > 0 || (body?.statements.length ?? 0) > 0;
   }
 
   private isStatic(member: ts.ClassElement): boolean {
