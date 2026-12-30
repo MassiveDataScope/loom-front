@@ -3,10 +3,10 @@ import type { SignInFailure } from "../core/index.js";
 import { Icon } from "./Icon.js";
 import { DEFAULT_NOTICE_ICONS } from "./notice-icons.js";
 import { DEFAULT_SIGN_IN_ERROR_LABELS, type SignInErrorLabels } from "./session-labels.js";
+import { SignInMessage } from "./sign-in-message.js";
 import styles from "./SignInError.module.css";
 
 const REGIONS = [0, 1] as const;
-const SECONDS_PER_MINUTE = 60;
 
 export interface SignInErrorProps {
   readonly failure: SignInFailure | null;
@@ -32,25 +32,11 @@ export function SignInError({ failure, labels: labelOverrides }: Readonly<SignIn
           {failure && turn.region === region ? (
             <p className={styles.message}>
               <Icon path={DEFAULT_NOTICE_ICONS.error} className={styles.icon} />
-              <span>{textOf(failure, labels)}</span>
+              <span>{new SignInMessage(failure, labels).text}</span>
             </p>
           ) : null}
         </div>
       ))}
     </>
   );
-}
-
-/** Reads the kind and the wait, and nothing else. */
-function textOf({ kind, retryAfterSeconds }: SignInFailure, labels: SignInErrorLabels): string {
-  switch (kind) {
-    case "rejected":
-      return labels.rejected;
-    case "too_many_attempts":
-      return labels.tooManyAttempts(retryAfterSeconds ? Math.ceil(retryAfterSeconds / SECONDS_PER_MINUTE) : undefined);
-    case "unavailable":
-      return labels.unavailable;
-    case "offline":
-      return labels.offline;
-  }
 }

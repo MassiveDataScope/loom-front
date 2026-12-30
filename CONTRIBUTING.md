@@ -140,6 +140,13 @@ and an architecture test (`tests/architecture/loose-functions.test.ts`) enforces
 A new module-level function is registered in `ALLOWED_LOOSE_FUNCTIONS` (`tests/architecture/loose-functions.ts`)
 with its file, its reason and one line that justifies it.
 
+`tests/architecture/owner-rules.test.ts` adds two rules for `src/`:
+
+- A function registered as **pure** takes no type of the project, neither imported from a relative path nor a class,
+  interface or object alias of its own file. One that does belongs to that type, or to a collaborator of it.
+- A class with one public static method, no instance member and no constructor that gives it state is registered in
+  `ALLOWED_ONE_STATIC_CLASSES` with its motive; an entry with no such class fails.
+
 ## Commits and releases
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(ui): …`,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BarLayout } from "../../../src/charts/bar-stack";
-import { BarModels } from "../../../src/charts/bar-models";
+import { BarSeries } from "../../../src/charts/bar-series";
 import { GroupedBarModel } from "../../../src/charts/grouped-bar-model";
 import { DEFAULT_CHART_LABELS } from "../../../src/charts/labels";
 import { PercentBarModel } from "../../../src/charts/percent-bar-model";
@@ -36,10 +36,10 @@ describe("bar models", () => {
     ]);
     table.close("complete");
     const data = SeriesData.readRows(table, "place", ["a", "b"])!;
-    return BarModels.of(data, STYLES, 0, layout, DEFAULT_CHART_LABELS);
+    return new BarSeries(data, STYLES, 0).modelFor(layout, DEFAULT_CHART_LABELS);
   };
 
-  describe("BarModels", () => {
+  describe("BarSeries", () => {
     it.each([
       ["grouped", GroupedBarModel],
       ["stacked", StackedBarModel],

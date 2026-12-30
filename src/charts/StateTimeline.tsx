@@ -79,7 +79,7 @@ export function StateTimeline({
     return rows && layout ? new TimelineModel({ rows, layout, looks, labels, firstRow, hasNow }) : undefined;
   }, [rows, layout, looks, labels, firstRow, instant]);
   const content = useMemo(
-    () => (rows && layout ? TimelineDrawing.of(rows, layout, looks, labels) : undefined),
+    () => (rows && layout ? new TimelineDrawing(rows, layout, looks, labels) : undefined),
     [rows, layout, looks, labels],
   );
   const present = rows && layout ? rows.spans.map((span) => span.state) : undefined;

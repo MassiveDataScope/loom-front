@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { RangeBand } from "../../../src/charts/range-band";
-import { RangeDrawing, type RangeDrawingOptions } from "../../../src/charts/range-drawing";
+import type { DrawingOptions } from "../../../src/charts/drawing-options";
+import { RangeDrawing } from "../../../src/charts/range-drawing";
 import { SeriesData } from "../../../src/charts/series-data";
 import { JsonTable, type JsonRow } from "../../../src/data";
 
 const STYLE = { column: "mid", label: "Typical", paint: "red", dash: "" };
-const OPTIONS: RangeDrawingOptions = { references: [], formatNumber: String, formatTime: undefined };
+const OPTIONS: DrawingOptions = { references: [], formatNumber: String, formatTime: undefined };
 
 const ROWS: readonly JsonRow[] = [
   { hour: 0, mid: 5, low: 4, high: 6 },
@@ -22,9 +22,9 @@ describe("RangeDrawing", () => {
     table.close("complete");
     return table;
   };
-  const drawn = (table = tableOf(ROWS), options: Partial<RangeDrawingOptions> = {}) => {
+  const drawn = (table = tableOf(ROWS), options: Partial<DrawingOptions> = {}) => {
     const data = SeriesData.read(table, "hour", ["mid", "low", "high"])!;
-    return RangeDrawing.of(data, new RangeBand(data), STYLE, { ...OPTIONS, ...options });
+    return new RangeDrawing(data, STYLE, { ...OPTIONS, ...options });
   };
   const endsOf = (content: ReturnType<typeof drawn>, width = 800) =>
     content.bands!(width)[0]!.points.map(({ low, high }) => [low, high]);

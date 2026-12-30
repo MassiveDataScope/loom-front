@@ -18,7 +18,7 @@ describe("LineDrawing", () => {
       { hour: 1, a: 7, b: null },
     ]);
     table.close("complete");
-    return LineDrawing.of(SeriesData.read(table, "hour", ["a", "b"])!, STYLES, { ...OPTIONS, ...options });
+    return new LineDrawing(SeriesData.read(table, "hour", ["a", "b"])!, STYLES, { ...OPTIONS, ...options });
   };
 
   it("draws one line for each series, with its gaps", () => {

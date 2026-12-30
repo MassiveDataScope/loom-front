@@ -1,6 +1,7 @@
 import type { ChartPlace } from "./chart-keys.js";
 import type { ChartDetailContent, ChartModel, ChartPointer, ChartReading, ChartSpot } from "./chart-model.js";
 import type { PlotScales } from "./engine/canvas-plot.js";
+import type { ScatterRows } from "./scatter-rows.js";
 import type { ChartSelection, RowSelection } from "./series.js";
 import type { SeriesData, Span } from "./series-data.js";
 import type { SeriesStyle } from "./series-palette.js";
@@ -15,17 +16,19 @@ export interface ScatterPoint {
 
 /** Points of two measures, one series per group. Positions within a group run along x. */
 export class ScatterModel implements ChartModel<RowSelection> {
-  /**
-   * @param data - The rows ordered by x, with y as its one series.
-   * @param groups - The positions of `data` in each group, in the order of `styles`; a point with no y is in none.
-   */
+  private readonly data: SeriesData;
+  private readonly groups: ScatterRows["groups"];
+
+  /** @param styles - One for each group of `rows`, in their order. */
   constructor(
-    private readonly data: SeriesData,
-    private readonly groups: readonly (readonly number[])[],
+    { data, groups }: ScatterRows,
     private readonly styles: readonly SeriesStyle[],
     private readonly yName: string,
     private readonly firstRow: number,
-  ) {}
+  ) {
+    this.data = data;
+    this.groups = groups;
+  }
 
   get seriesCount(): number {
     return this.groups.length;

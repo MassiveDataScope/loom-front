@@ -243,7 +243,7 @@ test.describe("with no rows", () => {
 });
 
 test("says inside the playground's table that a page past the last has no lamp", async ({ page }) => {
-  await page.goto("/#page-9");
+  await Playground.open(page, "/#page-9");
   await page.getByRole("button", { name: "Listing screen" }).click();
   await expect(lamps(page).getByRole("gridcell")).toHaveText("No lamps");
 });

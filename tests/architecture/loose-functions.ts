@@ -22,12 +22,6 @@ export interface AllowedLooseFunction {
  */
 export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
   {
-    file: "src/query/use-read.ts",
-    name: "isSameOrigin",
-    motive: "pure",
-    why: "whether two answers come from the same store and generation",
-  },
-  {
     file: "tests/unit/live/recent-event-ids.test.ts",
     name: "filled",
     motive: "pure",
@@ -176,12 +170,6 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     name: "ownText",
     motive: "pure",
     why: "reads an own property of a product's table of texts",
-  },
-  {
-    file: "src/ui/SignInError.tsx",
-    name: "textOf",
-    motive: "pure",
-    why: "picks the label of a sign-in failure's kind",
   },
   {
     file: "src/ui/session-labels.ts",
@@ -1629,7 +1617,7 @@ const HOOK_NAME = /^use[A-Z][A-Za-z0-9]*$/;
 const HOOK_CALL = /^use([A-Z]|$)/;
 const SOURCE_FILE = /\.tsx?$/;
 
-type FunctionNode = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression | ts.MethodDeclaration;
+export type FunctionNode = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression | ts.MethodDeclaration;
 
 /** Reads every module-level function with the TypeScript parser, and what framework role each one plays. */
 export class ModuleFunctionScanner {
@@ -1648,10 +1636,13 @@ export class ModuleFunctionScanner {
    * default export, in one file.
    */
   functionsIn(file: string, text: string): ModuleFunction[] {
+    return this.declarationsIn(file, text).map(([name, node]) => this.moduleFunction(file, name, node));
+  }
+
+  /** The same functions with their syntax nodes. */
+  declarationsIn(file: string, text: string): Array<[string, FunctionNode]> {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
-    return source.statements.flatMap((statement) =>
-      this.functionsOf(statement).map(([name, node]) => this.moduleFunction(file, name, node)),
-    );
+    return source.statements.flatMap((statement) => this.functionsOf(statement));
   }
 
   private moduleFunction(file: string, name: string, node: FunctionNode): ModuleFunction {

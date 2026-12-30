@@ -25,7 +25,7 @@ const rowsOf = (rows: readonly JsonRow[], group?: string) => {
 };
 const modelOf = (rows: ScatterRows) => {
   const styles = new SeriesPalette().styles(rows.series);
-  return new ScatterModel(rows.data, rows.groups, styles, "y", 0);
+  return new ScatterModel(rows, styles, "y", 0);
 };
 const ROWS: readonly JsonRow[] = [
   { x: 50, y: 1, kind: "b" },
