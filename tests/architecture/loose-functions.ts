@@ -1307,6 +1307,12 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "default English text the consumer replaces: which rows are shown",
   },
   {
+    file: "src/ui/bulk-actions-labels.ts",
+    name: "DEFAULT_BULK_ACTIONS_LABELS.count",
+    motive: "pure",
+    why: "the sentence of a count of selected rows",
+  },
+  {
     file: "tests/unit/ui/DataTable.test.tsx",
     name: "keyOf",
     motive: "pure",

@@ -38,6 +38,9 @@ const LISTING_PIECES = [
   "DEFAULT_FILTER_TAGS_LABELS",
   "SELECTION_SOURCES",
   "SORT_DIRECTIONS",
+  "BulkActions",
+  "DEFAULT_BULK_ACTIONS_LABELS",
+  "DEFAULT_TABLE_CHECKED_LABELS",
 ];
 const QUERY_LAYER = ["QueryStore", "QueryStoreProvider", "useRead", "useCommand", "QueryView", "DEFAULT_QUERY_LABELS"];
 /** What the form kit adds to `ui`, beyond the pieces it composes (spec 014, delivery 4). */
@@ -485,6 +488,12 @@ export const view: Pick<QueryViewProps<string>, "notFound" | "labels"> = { notFo
 export const pages: Pick<ui.PaginationProps, "labels"> = { labels: undefined };
 export const cursors: Pick<ui.CursorPaginationProps<string>, "labels"> = { labels: undefined };
 export const tags: Pick<ui.FilterTagsProps, "labels"> = { labels: undefined };
+export const table: Pick<ui.DataTableProps<string>, "checked"> = { checked: undefined };
+export const checked: Pick<ui.TableChecked<string>, "isDisabled" | "labels"> = {
+  isDisabled: undefined,
+  labels: undefined,
+};
+export const bulk: Pick<ui.BulkActionsProps, "labels"> = { labels: undefined };
 export const others: [
   Pick<ui.AccessDeniedProps, "labels">,
   Pick<ui.AccountMenuProps, "labels">,

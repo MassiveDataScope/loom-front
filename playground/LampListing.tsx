@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { DEFAULT_QUERY_LABELS, QueryView } from "../src/query";
 import {
+  BulkActions,
+  Button,
   DataTable,
   EmptyState,
   FacetList,
@@ -72,8 +74,21 @@ interface LampTableProps {
 function LampTable({ found, sort, onSort }: LampTableProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const [reserved, setReserved] = useState(0);
+  const uncheckAll = () => setChecked(new Set());
   return (
     <>
+      <BulkActions count={checked.size} onClear={uncheckAll}>
+        <Button
+          onClick={() => {
+            setReserved(checked.size);
+            uncheckAll();
+          }}
+        >
+          Reserve
+        </Button>
+      </BulkActions>
       <DataTable
         label="Lamps"
         columns={LAMP_COLUMNS}
@@ -84,11 +99,18 @@ function LampTable({ found, sort, onSort }: LampTableProps) {
           onSelect: (lamp) => setPicked(lamp.id),
           onOpen: (lamp) => setOpened(lamp.name),
         }}
+        checked={{
+          keys: checked,
+          onChange: setChecked,
+          rowLabel: (lamp) => `Select ${lamp.name}`,
+          isDisabled: (lamp) => lamp.stock < 3,
+        }}
         sorting={{ current: sort, onSort }}
         empty={<EmptyState title="No lamps" />}
         className={styles.frame}
       />
       <p className={page.note}>{opened === null ? "Nothing opened." : `Opened ${opened}.`}</p>
+      <p className={page.note}>{reserved === 0 ? "Nothing reserved." : `Reserved ${reserved}.`}</p>
     </>
   );
 }

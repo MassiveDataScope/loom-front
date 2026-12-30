@@ -1,6 +1,6 @@
 # Tables and listings
 
-Use this to show a table or a listing that a server pages, orders and filters. Import `DataTable`, `Pagination`, `CursorPagination`, `FacetList` and `FilterTags` from `@massivedatascope/loom-front/ui`.
+Use this to show a table or a listing that a server pages, orders and filters. Import `DataTable`, `BulkActions`, `Pagination`, `CursorPagination`, `FacetList` and `FilterTags` from `@massivedatascope/loom-front/ui`.
 
 See it in the playground: run `npm run playground` and open `#listing`, then press "Listing screen".
 
@@ -68,6 +68,7 @@ export function Stock() {
   chose, to add a history entry or replace it. A click or a key born in a control inside a cell stays with that control.
 - The row with the focus is the tab stop while it has it. If a redraw moves it or takes it away, the focus goes to the
   same row, or to the tab stop; it is never taken from another control.
+- A sortable header without an order shows `⇅`; the sorted one shows `↑` or `↓`.
 - The selected row is brought into view when the table arrives or the selection comes from outside. Give the frame a
   height with `className` and the header stays at its top, never over the row in use. `ref` gives `focusRow(key)`, to
   give the focus back after closing a panel.
@@ -85,3 +86,37 @@ export function Stock() {
 - The pieces of navigation take `hrefOf`, to be links, or `onChoose`, to be buttons: exactly one of the two.
 - A listing that reads from the server has to keep the last answer while the next one comes, or what had the focus
   leaves the screen with it.
+
+## Checking several rows
+
+`checked` (`{ keys, onChange, rowLabel, isDisabled?, labels? }`) adds a first column of checkboxes. It is apart from
+`selection`, which stays the one current row: a table may have either or both. `BulkActions` is the bar above it, with
+the count, your actions and a button that unchecks everything.
+
+```tsx
+const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
+
+<BulkActions count={keys.size} onClear={() => setKeys(new Set())}>
+  <Button onClick={() => reserve(keys)}>Reserve</Button>
+</BulkActions>
+<DataTable
+  label="Parts"
+  columns={COLUMNS}
+  rows={rows}
+  rowKey={(part) => part.id}
+  checked={{ keys, onChange: setKeys, rowLabel: (part) => `Select ${part.name}` }}
+/>
+```
+
+- `rowLabel(row)` is the whole accessible name of a row's checkbox. A click anywhere in its cell checks the row, and
+  does not select it.
+- Without `selection` the table stays a plain table: each checkbox is a tab stop. With it, the row is the tab stop:
+  Space checks or unchecks it, once however long it is held, and Enter opens it, or selects it when nothing opens.
+- The header's checkbox is about the rows of the page that can be checked: it checks them all, or unchecks them when
+  they all were, and it is mixed when only some are. With none to check it is disabled.
+- `onChange` always gives a new `Set`. Keys of rows that are not on the page, and of disabled rows, are kept: clear
+  them when you change page if they should not last.
+- `BulkActions` stays with `count` 0, its actions hidden in place, so that checking the first row does not move the
+  table. When the count reaches 0 and the focus was on one of them, it goes to the bar. It never moves a focus that
+  is elsewhere: after a `ConfirmDialog` whose button is gone, give it back with `focusRow(key)`.
+- A checked row has its own ground (`--nt-color-row-checked`); the selected one keeps the selection's.

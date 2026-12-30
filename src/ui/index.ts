@@ -54,11 +54,15 @@ export {
   type DataTableColumn,
   type DataTableGroup,
   type SelectionSource,
+  type TableChecked,
   type TableSelection,
   type TableSort,
   type TableSorting,
 } from "./table-types.js";
 export type { DataTableHandle } from "./use-table-handle.js";
+export { DEFAULT_TABLE_CHECKED_LABELS, type TableCheckedLabels } from "./table-checked-labels.js";
+export { BulkActions, type BulkActionsProps } from "./BulkActions.js";
+export { DEFAULT_BULK_ACTIONS_LABELS, type BulkActionsLabels } from "./bulk-actions-labels.js";
 export { CursorPagination, Pagination, type CursorPaginationProps, type PaginationProps } from "./Pagination.js";
 export {
   DEFAULT_CURSOR_PAGINATION_LABELS,

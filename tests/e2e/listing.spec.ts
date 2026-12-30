@@ -253,3 +253,202 @@ test("opens in the playground from its button", async ({ page }) => {
   await page.getByRole("button", { name: "Listing screen" }).click();
   await expect(lamps(page)).toBeVisible();
 });
+
+test.describe("checking rows", () => {
+  const bar = (page: Page) => page.getByRole("group", { name: "Selected rows" });
+  const boxOf = (page: Page, lamp: string) => page.getByRole("checkbox", { name: `Select ${lamp}` });
+  const all = (page: Page) => page.getByRole("checkbox", { name: "Select all rows on this page" });
+  const isMixed = (box: Locator) => box.evaluate((input: HTMLInputElement) => input.indeterminate);
+
+  test("checks the focused row with Space, once however long it is held, and selects it with Enter", async ({
+    page,
+  }) => {
+    await open(page);
+    const row = dataRows(lamps(page)).first();
+    const box = row.getByRole("checkbox");
+    await row.focus();
+
+    await page.keyboard.down(" ");
+    await page.keyboard.down(" ");
+    await page.keyboard.down(" ");
+    await page.keyboard.up(" ");
+    await expect(box).toBeChecked();
+    await expect(row).toHaveAttribute("aria-selected", "false");
+    await expect(bar(page).getByRole("status")).toHaveText("1 selected");
+
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/^Opened /)).toBeVisible();
+    await page.keyboard.press(" ");
+    await expect(box).not.toBeChecked();
+
+    const entry = dataRows(page.getByRole("grid", { name: "History" })).first();
+    await entry.focus();
+    await page.keyboard.press(" ");
+    await expect(entry).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("leaves a disabled row unchecked, and Space there does not scroll the page", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 400 });
+    await open(page);
+    const row = dataRows(lamps(page)).filter({ has: boxOf(page, "Jade 3") });
+    await expect(boxOf(page, "Jade 3")).toBeDisabled();
+    await row.focus();
+    const scrolled = () =>
+      page.evaluate(() => [window.scrollY, document.querySelector("table")!.parentElement!.scrollTop]);
+    const before = await scrolled();
+
+    await page.keyboard.press(" ");
+
+    await expect(boxOf(page, "Jade 3")).not.toBeChecked();
+    await expect(bar(page).getByRole("status")).toHaveText("0 selected");
+    expect(await scrolled()).toEqual(before);
+  });
+
+  test("checks by a click beside the box without selecting the row, and moves nothing", async ({ page }) => {
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await open(page);
+      const row = dataRows(lamps(page)).first();
+      const cell = row.locator("td").first();
+      const before = await lamps(page).boundingBox();
+      const size = (await cell.boundingBox())!;
+      expect(size.width).toBeGreaterThanOrEqual(24);
+      expect(size.width).toBeLessThanOrEqual(48);
+
+      await cell.click({ position: { x: 3, y: 3 } });
+
+      await expect(row.getByRole("checkbox")).toBeChecked();
+      await expect(row).toHaveAttribute("aria-selected", "false");
+      await expect(bar(page).getByRole("button", { name: "Reserve" })).toBeVisible();
+      expect(await lamps(page).boundingBox()).toEqual(before);
+    }
+  });
+
+  test("checks the page from the header, keeping what other pages have checked", async ({ page }) => {
+    await open(page);
+    const first = dataRows(lamps(page)).first().getByRole("checkbox");
+    await first.check();
+    await expect(all(page)).not.toBeChecked();
+    expect(await isMixed(all(page))).toBe(true);
+
+    await all(page).click();
+    await expect(all(page)).toBeChecked();
+    expect(await isMixed(all(page))).toBe(false);
+    const onPage = await lamps(page).locator("tr[data-checked]").count();
+    await expect(bar(page).getByRole("status")).toHaveText(`${onPage} selected`);
+
+    await page.getByRole("link", { name: "Next" }).click();
+    await expect(page.getByText(/^13–24 of/)).toBeVisible();
+    await expect(all(page)).not.toBeChecked();
+    expect(await isMixed(all(page))).toBe(false);
+    await dataRows(lamps(page)).first().getByRole("checkbox").check();
+    await expect(bar(page).getByRole("status")).toHaveText(`${onPage + 1} selected`);
+
+    await page.getByRole("link", { name: "Previous" }).click();
+    await expect(page.getByText(/^1–12 of/)).toBeVisible();
+    await expect(all(page)).toBeChecked();
+    await all(page).click();
+    await expect(bar(page).getByRole("status")).toHaveText("1 selected");
+  });
+
+  for (const action of ["Clear selection", "Reserve"]) {
+    test(`hands the focus of ${action} to the bar once nothing is checked`, async ({ page }) => {
+      await open(page);
+      await dataRows(lamps(page)).first().getByRole("checkbox").check();
+      await bar(page).getByRole("button", { name: action }).focus();
+
+      await page.keyboard.press("Enter");
+
+      await expect(bar(page).getByRole("status")).toHaveText("0 selected");
+      await expect(bar(page)).toBeFocused();
+      await expect(bar(page).getByRole("button")).toHaveCount(0);
+    });
+  }
+
+  for (const scheme of ["light", "dark"] as const) {
+    for (const forcedColors of ["none", "active"] as const) {
+      test(`passes axe in ${scheme} with forced colours ${forcedColors}, rows checked and selected`, async ({
+        page,
+        browserName,
+      }) => {
+        test.skip(forcedColors === "active" && browserName === "webkit", "WebKit has no forced colours mode");
+        test.skip(
+          forcedColors === "active" && browserName === "firefox",
+          "Playwright's Firefox paints the system's highlight below 4.5:1 under a selected row",
+        );
+        await page.emulateMedia({ colorScheme: scheme, forcedColors });
+        await open(page);
+        const rows = dataRows(lamps(page));
+        await rows.nth(0).getByRole("checkbox").check();
+        await rows.nth(1).getByRole("checkbox").check();
+        await rows.nth(1).locator("th").click();
+        await expect(rows.nth(1)).toHaveAttribute("aria-selected", "true");
+        const groundOf = (index: number) =>
+          rows
+            .nth(index)
+            .locator("th")
+            .evaluate((cell) => getComputedStyle(cell.parentElement!).backgroundColor);
+
+        if (forcedColors === "none") expect(await groundOf(0)).not.toBe(await groundOf(1));
+        expect(await AxeFindings.on(page)).toEqual([]);
+      });
+    }
+
+    test(`shows a double arrow on an unsorted header at 4.5:1 or more in ${scheme}, and sorting moves nothing`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page);
+      const header = lamps(page).getByRole("columnheader", { name: "Height (cm)" });
+      const arrow = header.locator("[aria-hidden]");
+      const drawn = () => arrow.evaluate((element) => getComputedStyle(element, "::after").content);
+      expect(await drawn()).toBe('"⇅"');
+      const contrast = await arrow.evaluate((element) => {
+        const luminance = (colour: string) => {
+          const [r, g, b] = (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map((channel) => {
+            const value = Number(channel) / 255;
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        const ink = luminance(getComputedStyle(element, "::after").color);
+        const ground = luminance(getComputedStyle(element.closest("th")!).backgroundColor);
+        return (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05);
+      });
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+      const before = await arrow.boundingBox();
+
+      await header.getByRole("button").click();
+
+      await expect(header).toHaveAttribute("aria-sort", "ascending");
+      expect(await drawn()).toBe('"↑"');
+      expect((await arrow.boundingBox())!.width).toBe(before!.width);
+    });
+  }
+
+  test("keeps the double arrow and a checked box of the selected row in forced colours", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName === "webkit", "WebKit has no forced colours mode");
+    await page.emulateMedia({ forcedColors: "active" });
+    await open(page);
+    const arrow = lamps(page).getByRole("columnheader", { name: "Height (cm)" }).locator("[aria-hidden]");
+    const colours = await arrow.evaluate((element) => [
+      getComputedStyle(element, "::after").content,
+      getComputedStyle(element, "::after").color,
+      getComputedStyle(element.closest("th")!).backgroundColor,
+    ]);
+    expect(colours[0]).toBe('"⇅"');
+    expect(colours[1]).not.toBe(colours[2]);
+
+    const row = dataRows(lamps(page)).first();
+    await row.getByRole("checkbox").check();
+    await row.locator("th").click();
+    const adjust = await row.getByRole("checkbox").evaluate((box) => getComputedStyle(box).forcedColorAdjust);
+    expect(adjust).toBe("auto");
+  });
+});
