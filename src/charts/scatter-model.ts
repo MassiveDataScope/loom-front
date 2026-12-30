@@ -23,7 +23,7 @@ export class ScatterModel implements ChartModel<RowSelection> {
   constructor(
     { data, groups }: ScatterRows,
     private readonly styles: readonly SeriesStyle[],
-    private readonly yName: string,
+    private readonly yTitle: string,
     private readonly firstRow: number,
   ) {
     this.data = data;
@@ -65,7 +65,7 @@ export class ScatterModel implements ChartModel<RowSelection> {
   read(place: ChartPlace): ChartReading {
     const position = this.rowPosition(place);
     return {
-      name: this.data.xName,
+      name: this.data.xTitle,
       at: this.data.xText(position),
       series: this.seriesText(place.series),
       value: this.data.valueText(0, position),
@@ -148,7 +148,7 @@ export class ScatterModel implements ChartModel<RowSelection> {
 
   /** Which measure a value is of, after the group's name when there are groups. */
   private seriesText(series: number): string {
-    const name = this.styles[series]?.label ?? this.yName;
-    return name === this.yName ? name : `${name} · ${this.yName}`;
+    const name = this.styles[series]?.label ?? this.yTitle;
+    return name === this.yTitle ? name : `${name} · ${this.yTitle}`;
   }
 }

@@ -1,3 +1,4 @@
+import { ColumnTitles } from "../data/column-titles.js";
 import type { TabularSource } from "../data/index.js";
 import type { SpanWindow } from "./chart-span.js";
 import type { SeriesPoint } from "./point-reduction.js";
@@ -17,7 +18,7 @@ export class SeriesData {
 
   private constructor(
     private readonly source: TabularSource,
-    readonly xName: string,
+    readonly xTitle: string,
     readonly xIndex: number,
     readonly isTime: boolean,
     private readonly seriesIndexes: readonly number[],
@@ -89,7 +90,7 @@ export class SeriesData {
     const seriesIndexes = series.map((name) => SeriesData.indexOf(source, name));
     return new SeriesData(
       source,
-      source.columns[xIndex]!.name,
+      new ColumnTitles(source.columns).titleAt(xIndex),
       xIndex,
       isTime,
       seriesIndexes,
@@ -105,7 +106,7 @@ export class SeriesData {
     const only = <Value>(values: readonly Value[]) => held.map((position) => values[position]!);
     return new SeriesData(
       this.source,
-      this.xName,
+      this.xTitle,
       this.xIndex,
       this.isTime,
       this.seriesIndexes,

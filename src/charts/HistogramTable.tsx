@@ -14,7 +14,7 @@ export function HistogramTable({ bins, labels }: Readonly<HistogramTableProps>) 
       <caption className="nt-sr-only">{labels.intervals}</caption>
       <thead>
         <tr>
-          <th scope="col">{bins.columnName}</th>
+          <th scope="col">{bins.columnTitle}</th>
           <th scope="col">{labels.count}</th>
         </tr>
       </thead>

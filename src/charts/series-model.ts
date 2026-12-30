@@ -39,7 +39,7 @@ export abstract class SeriesModel implements ChartModel<RowSelection> {
 
   read(place: ChartPlace): ChartReading {
     return {
-      name: this.data.xName,
+      name: this.data.xTitle,
       at: this.data.xText(place.position),
       series: this.styles[place.series]?.label ?? "",
       value: this.data.valueText(place.series, place.position),
@@ -48,7 +48,7 @@ export abstract class SeriesModel implements ChartModel<RowSelection> {
 
   detail(place: ChartPlace): ChartDetailContent {
     return {
-      name: this.data.xName,
+      name: this.data.xTitle,
       at: this.data.xText(place.position),
       values: this.detailSeries(place).map((series) => ({
         ...this.styles[series]!,

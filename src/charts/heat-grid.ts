@@ -1,3 +1,4 @@
+import { ColumnTitles } from "../data/column-titles.js";
 import type { CellValue, DataColumn, TabularSource } from "../data/index.js";
 
 /** More than this freezes the page, and a cell would be under a pixel. */
@@ -44,8 +45,8 @@ export class HeatGrid {
 
   private constructor(
     private readonly source: TabularSource,
-    readonly xName: string,
-    readonly yName: string,
+    readonly xTitle: string,
+    readonly yTitle: string,
     readonly valueName: string,
     private readonly indexes: readonly [x: number, y: number, value: number],
   ) {}
@@ -58,7 +59,9 @@ export class HeatGrid {
   static read(source: TabularSource, x: string, y: string, value: string): HeatGrid | undefined {
     if (source.columns.length === 0) return undefined;
     const indexOf = (name: string) => HeatGrid.indexOf(source.columns, name);
-    const grid = new HeatGrid(source, x, y, value, [indexOf(x), indexOf(y), indexOf(value)]);
+    const indexes = [indexOf(x), indexOf(y), indexOf(value)] as const;
+    const titles = new ColumnTitles(source.columns);
+    const grid = new HeatGrid(source, titles.titleAt(indexes[0]), titles.titleAt(indexes[1]), value, indexes);
     grid.lay(source.getSnapshot().rowCount);
     return grid;
   }

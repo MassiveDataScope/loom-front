@@ -42,9 +42,9 @@ export class HeatModel implements ChartModel<RowSelection> {
 
   read({ position, series }: ChartPlace): ChartReading {
     return {
-      name: this.grid.xName,
+      name: this.grid.xTitle,
       at: this.grid.columns.names[position]!,
-      series: `${this.grid.yName} ${this.grid.rows.names[series]!}`,
+      series: `${this.grid.yTitle} ${this.grid.rows.names[series]!}`,
       value: this.grid.textAt(position, series) ?? this.labels.noData,
     };
   }

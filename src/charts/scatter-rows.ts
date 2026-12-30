@@ -1,3 +1,4 @@
+import { ColumnTitles } from "../data/column-titles.js";
 import type { TabularSource } from "../data/index.js";
 import { Categories } from "./heat-grid.js";
 import { SeriesData } from "./series-data.js";
@@ -11,11 +12,12 @@ export class ScatterRows {
     readonly series: readonly ChartSeries[],
     /** The positions of `data` in each group, in order of x. */
     readonly groups: readonly (readonly number[])[],
+    readonly yTitle: string,
   ) {}
 
   /**
    * Reads the source as it is now. Answers `undefined` while there is no point to draw. A row with no y is in no group.
-   * Without `group`, all points form one, named after `y`.
+   * Without `group`, all points form one, titled as the column of `y`.
    *
    * @throws RangeError when a named column does not exist.
    */
@@ -24,6 +26,7 @@ export class ScatterRows {
     if (!data?.hasValues) return undefined;
     const groupColumn = group === undefined ? undefined : source.columns.findIndex(({ name }) => name === group);
     if (groupColumn === -1) throw new RangeError(`the source has no column "${group}"`);
+    const yTitle = new ColumnTitles(source.columns).titleAt(source.columns.findIndex(({ name }) => name === y));
     const groups = new Categories();
     const groupOf = (row: number) => (groupColumn === undefined ? 0 : groups.add(source.cell(row, groupColumn)));
     // Placed in the source's order of rows, so that a group keeps its colour however x sorts them.
@@ -36,12 +39,13 @@ export class ScatterRows {
     const held = members.flatMap((positions, group) =>
       positions.length === 0
         ? []
-        : [{ series: { column: groups.keys[group] ?? y, label: groups.names[group] ?? y }, positions }],
+        : [{ series: { column: groups.keys[group] ?? y, label: groups.names[group] ?? yTitle }, positions }],
     );
     return new ScatterRows(
       data,
       held.map(({ series }) => series),
       held.map(({ positions }) => positions),
+      yTitle,
     );
   }
 }

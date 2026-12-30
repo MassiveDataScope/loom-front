@@ -75,7 +75,7 @@ export class TimelineModel implements ChartModel<RowSelection> {
     const { rows, looks, labels } = this.options;
     const span = this.spanAt(place);
     return {
-      name: rows.names.lane,
+      name: rows.titleOf("lane"),
       at: rows.lanes.names[span.lane]!,
       series: looks.of(span.state).text,
       value: labels.spanOf(rows.textOf(span.row, "start"), this.endOf(span), this.durationOf(span)),
@@ -88,7 +88,7 @@ export class TimelineModel implements ChartModel<RowSelection> {
     const { name, at, series } = this.read(place);
     const tile = looks.of(span.state);
     const duration = this.durationOf(span);
-    const state = { column: rows.names.state, label: rows.names.state, value: series, isActive: true };
+    const state = { column: rows.names.state, label: rows.titleOf("state"), value: series, isActive: true };
     return {
       name,
       at,

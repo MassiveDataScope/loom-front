@@ -36,7 +36,7 @@ export class HistogramModel implements ChartModel<IntervalSelection> {
   read({ position }: ChartPlace): ChartReading {
     const bin = this.binAt(position);
     return {
-      name: this.data.columnName,
+      name: this.data.columnTitle,
       at: this.labels.interval(bin.from, bin.to, bin.includesTo),
       series: this.labels.count,
       value: this.labels.formatNumber(bin.count),

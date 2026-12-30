@@ -1,3 +1,4 @@
+import { ColumnTitles } from "../data/column-titles.js";
 import type { TabularSource } from "../data/index.js";
 import { Categories } from "./heat-grid.js";
 
@@ -93,6 +94,10 @@ export class TimelineRows {
       last = Math.max(last, end ?? start);
     }
     return [first, last];
+  }
+
+  titleOf(column: keyof TimelineColumns): string {
+    return new ColumnTitles(this.source.columns).titleAt(this.indexes[column]);
   }
 
   /** The start or the end of a span as the source shows it. */

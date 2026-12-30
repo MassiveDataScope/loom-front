@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CsvDocument, type CsvOptions, type JsonColumn, type JsonRow, type TabularSource } from "../../../src/data";
+import {
+  CsvDocument,
+  JsonTable,
+  type CsvOptions,
+  type JsonColumn,
+  type JsonRow,
+  type TabularSource,
+} from "../../../src/data";
 import { ArrowHarness, JsonHarness } from "../../support/tabular-harness";
 
 const BOM = "\uFEFF";
@@ -16,6 +23,17 @@ const SOURCES = [
   ["JsonTable", (columns: readonly JsonColumn[]) => new JsonHarness(columns)],
   ["ResultBuffer", (columns: readonly JsonColumn[]) => new ArrowHarness(columns)],
 ] as const;
+
+describe("a column with a label", () => {
+  it("shows it on screen only: the file keeps the name", async () => {
+    const source = new JsonTable({ columns: [{ name: "stock_qty", type: "int64", label: "In stock" }] });
+    source.open();
+    source.append([{ stock_qty: 4 }]);
+
+    expect(source.columns[0]).toMatchObject({ name: "stock_qty", label: "In stock" });
+    expect(await Written.textOf(source)).toBe(`${BOM}stock_qty\r\n4\r\n`);
+  });
+});
 
 describe.each(SOURCES)("CsvDocument of a %s", (_, harnessFor) => {
   function sourceOf(columns: readonly JsonColumn[], rows: readonly JsonRow[]): TabularSource {

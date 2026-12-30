@@ -27,7 +27,7 @@ export class JsonRows {
     readonly timeZone?: string;
   }) {
     this.readers = columns.map((column) => new JsonColumnReader(column));
-    this.columns = columns.map(({ name, type, isNullable = true }) => ({ name, type, isNullable }));
+    this.columns = columns.map(({ name, label, type, isNullable = true }) => ({ name, label, type, isNullable }));
     this.formats = LocaleFormats.from(locale, timeZone);
   }
 
