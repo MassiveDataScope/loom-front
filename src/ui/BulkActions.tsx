@@ -36,7 +36,9 @@ export function BulkActions({ count, labels, children, onClear }: BulkActionsPro
       data-active={count > 0 || undefined}
       className={styles.bar}
     >
-      <span role="status">{text.count(count)}</span>
+      <span role="status" className={styles.count}>
+        {text.count(count)}
+      </span>
       <div ref={actionsRef} inert={count === 0} className={styles.actions}>
         {children}
         <Button variant="quiet" onClick={onClear}>

@@ -146,13 +146,20 @@ test("draws the checked rows' bar as tall with none checked as with some", async
   await expect(bar).toBeVisible();
   const box = page.getByRole("checkbox", { name: "Select all rows on this page" });
   await expect(box).toBeEnabled();
-  const height = () => bar.evaluate((node) => node.getBoundingClientRect().height);
-  const [before, ground] = [await height(), await Computed.of(bar, "background-color")];
+  // Every width where the count could be what sends the actions to a second line.
+  const heights = () =>
+    bar.evaluate((node) =>
+      Array.from({ length: 60 }, (_, step) => {
+        node.style.maxInlineSize = `${280 + 2 * step}px`;
+        return node.getBoundingClientRect().height;
+      }),
+    );
+  const [before, ground] = [await heights(), await Computed.of(bar, "background-color")];
 
   await box.check();
   await expect(bar.getByRole("status")).not.toHaveText("0 selected");
 
-  expect(await height()).toBe(before);
+  expect(await heights()).toEqual(before);
   expect(await Computed.of(bar, "background-color")).not.toBe(ground);
 });
 
