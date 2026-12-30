@@ -35,6 +35,8 @@ describe("QueryView", () => {
 
   it.each([
     ["a retryable failure", ApiError.fromLoomBody(503, undefined)],
+    ["a server error", ApiError.fromLoomBody(500, undefined)],
+    ["a server error that says it is not retryable", ApiError.fromLoomBody(502, { retryable: false })],
     ["a failure without an answer", ApiError.fromClientFailure("request_failed", "boom")],
   ])("offers to retry %s", (_, error) => {
     const retry = vi.fn();
