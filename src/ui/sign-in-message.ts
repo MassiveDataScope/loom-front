@@ -23,6 +23,10 @@ export class SignInMessage {
         return this.labels.unavailable;
       case "offline":
         return this.labels.offline;
+      default: {
+        const unreachable: never = kind;
+        return unreachable;
+      }
     }
   }
 }
