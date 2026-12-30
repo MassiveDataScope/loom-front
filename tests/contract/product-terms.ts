@@ -31,11 +31,12 @@ export const PRODUCT_TERMS = [
 
 const CUSTOM_PROPERTY = /(--[\w-]+)\s*:/g;
 
-/** What the library shows a consumer: the names every entry exports, and the custom properties of its tokens. */
+/** What the library shows a consumer: its entries' exported names, its tokens' custom properties and its skills. */
 export class ExportedSurface {
   private constructor(
     private readonly exported: readonly string[],
     private readonly customProperties: readonly string[],
+    private readonly skillWords: readonly string[],
   ) {}
 
   /** @param root - The repository root. */
@@ -44,7 +45,9 @@ export class ExportedSurface {
     const exported = entries.flatMap((entry) => ExportedSurface.exportedNamesIn(readFileSync(entry, "utf8")));
     const tokens = readFileSync(join(root, "src", "ui", "tokens.css"), "utf8");
     const customProperties = [...tokens.matchAll(CUSTOM_PROPERTY)].map((match) => match[1] ?? "");
-    return new ExportedSurface(exported, customProperties);
+    const skills = new SourceTree(join(root, "skills")).files((name) => name.endsWith(".md"));
+    const skillWords = skills.flatMap((skill) => readFileSync(skill, "utf8").match(/--[\w-]+|\w+/g) ?? []);
+    return new ExportedSurface(exported, customProperties, skillWords);
   }
 
   /** Every exported name or custom property that contains a product term, as `name (term)`. */
@@ -52,6 +55,19 @@ export class ExportedSurface {
     return [...this.exported, ...this.customProperties].flatMap((name) =>
       terms.filter((term) => name.toLowerCase().includes(term.toLowerCase())).map((term) => `${name} (${term})`),
     );
+  }
+
+  /**
+   * Every word of the agent skills that is a product term, in the singular or the plural. Whole words, unlike names:
+   * prose says "trail" without meaning a rail.
+   */
+  productWordsFound(terms: readonly string[]): string[] {
+    return this.skillWords.flatMap((word) => {
+      const lower = word.toLowerCase();
+      const isTerm = (term: string) =>
+        term.startsWith("--") ? lower.startsWith(term) : [term.toLowerCase(), `${term.toLowerCase()}s`].includes(lower);
+      return terms.filter(isTerm).map((term) => `${word} (${term})`);
+    });
   }
 
   private static exportedNamesIn(text: string): string[] {

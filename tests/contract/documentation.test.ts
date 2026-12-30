@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import * as ui from "../../src/ui";
@@ -7,6 +7,15 @@ import { MarkdownPage } from "../support/markdown-page";
 import { ScratchRepositories } from "../support/scratch-repositories";
 
 const ROOT = join(import.meta.dirname, "..", "..");
+const PACKAGE = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+  name: string;
+  files: string[];
+  exports: object;
+};
+/** What npm packs: `files`, and the three it always adds. */
+const PUBLISHED = [...PACKAGE.files, "README.md", "LICENSE", "package.json"];
+const SKILL = "skills/loom-front/SKILL.md";
+const SKILL_BUDGET_BYTES = 8 * 1024;
 const BLOB = "https://github.com/MassiveDataScope/loom-front/blob/master/";
 const documentation = Documentation.ofRepository();
 const scratch = new ScratchRepositories();
@@ -104,8 +113,7 @@ describe("the README and the guides", () => {
   });
 
   it("names every entry point of the package in the README", () => {
-    const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { exports: object };
-    const entryPoints = Object.keys(manifest.exports)
+    const entryPoints = Object.keys(PACKAGE.exports)
       .filter((key) => key !== "./package.json")
       .map((key) => key.slice("./".length));
 
@@ -138,5 +146,109 @@ describe("the pieces of ui", () => {
 
     expect(pieces).toEqual(expect.arrayContaining(["Button", "ColumnType", "ThemePreference"]));
     expect(documentation.undocumented(pieces)).toEqual([]);
+  });
+});
+
+describe("the links of what the package ships", () => {
+  it("are caught when they leave the package", () => {
+    const pages = scratch.documentation({
+      "docs/a.md": "[in](b.md#x) [up](../README.md) [out](../CONTRIBUTING.md) [beyond](../../x.md) [#](#top)\n",
+      "docs/b.md": `[absolute](${BLOB}CONTRIBUTING.md) [web](https://example.com)\n`,
+      "skills/s/SKILL.md": "[guide](../../docs/a.md) [source](../../src/ui/index.ts)\n",
+    });
+
+    expect(pages.linksLeaving(["docs", "skills", "README.md"])).toEqual([
+      "docs/a.md -> ../CONTRIBUTING.md",
+      "docs/a.md -> ../../x.md",
+      "skills/s/SKILL.md -> ../../src/ui/index.ts",
+    ]);
+  });
+
+  it("all stay inside it", () => {
+    expect(PUBLISHED).toEqual(expect.arrayContaining(["docs", "skills"]));
+    expect(documentation.linksLeaving(PUBLISHED)).toEqual([]);
+  });
+
+  it("are all absolute in the README, which npm renders away from its files", () => {
+    const relative = new MarkdownPage("README.md", readFileSync(join(ROOT, "README.md"), "utf8"))
+      .links()
+      .filter((link) => !link.startsWith("https://") && !link.startsWith("#"));
+
+    expect(relative).toEqual([]);
+  });
+});
+
+describe("the agent skill", () => {
+  const skill = readFileSync(join(ROOT, SKILL), "utf8");
+  const page = new MarkdownPage(SKILL, skill);
+
+  it("says its name and when to use it", () => {
+    const header = page.header();
+
+    expect(header.name).toBe("loom-front");
+    expect(header.description).toMatch(/\bUse (it )?when\b/);
+    expect(String(header.description).length).toBeLessThanOrEqual(1024);
+  });
+
+  it("is under 8 KB", () => {
+    expect(Buffer.byteLength(skill)).toBeLessThan(SKILL_BUDGET_BYTES);
+  });
+
+  it("is told apart when it names an entry point that does not exist", () => {
+    const scratched = scratch.documentation({
+      "skills/s/SKILL.md": [
+        "Import `@massivedatascope/loom-front/ui` and `@massivedatascope/loom-front/forms`.",
+        "```ts",
+        'import "@massivedatascope/loom-front/theme.css";',
+        "```",
+        "Read `node_modules/@massivedatascope/loom-front/docs/a.md`.",
+      ].join("\n"),
+    });
+
+    expect(scratched.unknownEntries("skills/s/SKILL.md", PACKAGE.name, ["./ui"])).toEqual(["forms", "theme.css"]);
+  });
+
+  it("names only entry points of the package", () => {
+    expect(documentation.unknownEntries(SKILL, PACKAGE.name, Object.keys(PACKAGE.exports))).toEqual([]);
+  });
+
+  it("is told apart when it names a path that does not exist", () => {
+    const scratched = scratch.documentation({
+      "skills/s/SKILL.md":
+        "`node_modules/@x/y/docs/a.md` `docs/gone.md` `dist/types/` `--nt-*` `dist/*.js` `npm run x`\n",
+    });
+
+    expect(scratched.citedPaths("skills/s/SKILL.md", "@x/y")).toEqual(["docs/a.md", "docs/gone.md", "dist/types"]);
+  });
+
+  it("names only paths that are published and, short of the build, exist", () => {
+    const cited = documentation.citedPaths(SKILL, PACKAGE.name);
+
+    expect(cited).toContain("docs/README.md");
+    expect(cited.filter((path) => !PUBLISHED.some((entry) => path === entry || path.startsWith(`${entry}/`)))).toEqual(
+      [],
+    );
+    expect(cited.filter((path) => !path.startsWith("dist/") && !existsSync(join(ROOT, path)))).toEqual([]);
+  });
+
+  it("does not count a guide that only an absolute link reaches", () => {
+    const scratched = scratch.documentation({
+      "skills/s/SKILL.md": "Read `docs/README.md`.\n",
+      "docs/README.md": `[a](a.md) [b](${BLOB}docs/b.md)\n`,
+      "docs/a.md": "# A\n",
+      "docs/b.md": "# B\n",
+    });
+
+    expect([...scratched.reachedFrom("skills/s/SKILL.md", "@x/y")].sort()).toEqual([
+      "docs/README.md",
+      "docs/a.md",
+      "skills/s/SKILL.md",
+    ]);
+  });
+
+  it("leads to every guide, by the paths it names and the links that follow", () => {
+    const reached = documentation.reachedFrom(SKILL, PACKAGE.name);
+
+    expect(documentation.guides().filter((guide) => !reached.has(guide))).toEqual([]);
   });
 });

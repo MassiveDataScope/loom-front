@@ -118,6 +118,10 @@ loom 422, so the example cannot silently go stale.
 - [Testing your adapters](https://github.com/MassiveDataScope/loom-front/blob/master/docs/testing.md): contract suites and doubles.
 - [Security](https://github.com/MassiveDataScope/loom-front/blob/master/docs/security.md): credentials, the server's part and traceability.
 
+The installed package carries these guides for its own version, from
+`node_modules/@massivedatascope/loom-front/docs/README.md`, and a skill for coding agents in
+`node_modules/@massivedatascope/loom-front/skills/loom-front/SKILL.md`: link or copy it where your agent looks.
+
 ## Security
 
 `LoomClient` sends a credential only to the origin of its `baseUrl`, and no request with one follows a redirect. The
