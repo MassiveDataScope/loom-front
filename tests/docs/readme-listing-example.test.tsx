@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { NoticeCenter } from "../../src/core";
 import { QueryStore, QueryStoreProvider } from "../../src/query";
@@ -28,9 +28,12 @@ describe("the documented listing screen", () => {
     );
   });
 
-  it("filters, reserves what is checked, says so and gives the focus back to the row", async () => {
+  it("filters, reserves what is checked, says so and keeps the focus in the listing when the part is gone", async () => {
     const reserve = vi.fn(async () => undefined);
-    const partsOf = vi.fn((material: string | null) => ({ key: ["parts", material], load: async () => PAGE }));
+    const partsOf = vi.fn((material: string | null) => ({
+      key: ["parts", material],
+      load: async () => (reserve.mock.calls.length === 0 ? PAGE : { ...PAGE, parts: [] }),
+    }));
     const notices = new NoticeCenter();
     render(
       <QueryStoreProvider store={new QueryStore()}>
@@ -49,6 +52,7 @@ describe("the documented listing screen", () => {
     expect(reserve).toHaveBeenCalledExactlyOnceWith(["a"]);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getAllByText("Parts reserved")).not.toEqual([]);
-    expect(document.activeElement).toBe(screen.getByRole("checkbox", { name: "Select Axle" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Select Axle" })).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Parts to reserve" }));
   });
 });

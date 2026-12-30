@@ -307,6 +307,21 @@ test.describe("checking rows", () => {
     expect(await scrolled()).toEqual(before);
   });
 
+  test("gives each box a place of its own to press, as tall as a finger needs on a phone", async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page);
+    const areas = await dataRows(lamps(page)).evaluateAll((rows) =>
+      rows.map((row) => {
+        const { top, bottom } = row.querySelector("label")!.getBoundingClientRect();
+        return { top, bottom };
+      }),
+    );
+    expect(Math.min(...areas.map(({ top, bottom }) => bottom - top))).toBeGreaterThanOrEqual(isMobile ? 43 : 24);
+    areas.slice(1).forEach(({ top }, index) => expect(top).toBeGreaterThanOrEqual(areas[index]!.bottom - 0.01));
+  });
+
   test("centres each box in its row", async ({ page }) => {
     for (const viewport of [
       { width: 1280, height: 900 },

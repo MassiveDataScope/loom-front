@@ -97,7 +97,7 @@ same list: between two records it would show the data of one as the other's.
 - `useCommand({ send, refreshes })` sends once at a time and never retries. It refreshes after a success and after
   `unconfirmed`, since the server may have applied it.
 - `QueryView` draws progress, the content, a not-found for a 404, or the `ApiError`; its words are `labels`. It offers
-  a retry when there was no answer, on any 5xx, on a 429 and on an error that says it is retryable. A command is never
+  a retry when there was no answer, on any 5xx and on an error that is retryable, as a 429 is unless it says otherwise. A command is never
   repeated by itself.
 
 Nothing is retried, nor asked for on window focus or on reconnecting.

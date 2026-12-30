@@ -119,7 +119,8 @@ const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
   them when you change page if they should not last.
 - `BulkActions` stays with `count` 0, its actions hidden in place, so that checking the first row does not move the
   table; keep the sentences of `labels.count` about as long as each other, or a narrow bar may wrap differently. When the count reaches 0 and the focus was on one of them, it goes to the bar. It never moves a focus that
-  is elsewhere: after a `ConfirmDialog` whose button is gone, give it back with `focusRow(key)`.
+  is elsewhere: after a `ConfirmDialog` whose button is gone, give it back with `focusRow(key)`, or to something
+  that stays when that row may be gone or can no longer be checked.
 - A checked row has its own ground (`--nt-color-row-checked`); the selected one keeps the selection's.
 
 ## A whole listing screen
@@ -142,7 +143,6 @@ import {
   FacetList,
   FilterTags,
   type DataTableColumn,
-  type DataTableHandle,
   type FacetOption,
 } from "@massivedatascope/loom-front/ui";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -202,17 +202,16 @@ type ReservablePartsProps = Pick<PartsListingProps, "reserve" | "notices"> & Pic
 
 function ReservableParts({ parts, reserve, notices }: ReservablePartsProps) {
   const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
-  const table = useRef<DataTableHandle>(null);
-  const reservation = useReservation(table, reserve, notices, () => setKeys(new Set()));
+  const region = useRef<HTMLElement>(null);
+  const reservation = useReservation(region, reserve, notices, () => setKeys(new Set()));
   return (
-    <>
+    <section ref={region} tabIndex={-1} aria-label="Parts to reserve">
       <BulkActions count={keys.size} onClear={() => setKeys(new Set())}>
         <Button variant="primary" onClick={reservation.ask}>
           Reserve
         </Button>
       </BulkActions>
       <DataTable
-        ref={table}
         label="Parts"
         columns={COLUMNS}
         rows={parts}
@@ -234,35 +233,36 @@ function ReservableParts({ parts, reserve, notices }: ReservablePartsProps) {
       >
         {reservation.failure ? <ErrorNotice error={reservation.failure} /> : null}
       </ConfirmDialog>
-    </>
+    </section>
   );
 }
 
-/** Asks, sends, says how it went and gives the focus back to the table. */
+/** Asks, sends, says how it went and gives the focus back to the listing. */
 function useReservation(
-  table: RefObject<DataTableHandle | null>,
+  region: RefObject<HTMLElement | null>,
   reserve: PartsListingProps["reserve"],
   notices: NoticeCenter,
   onDone: () => void,
 ) {
-  const rowToFocus = useRef<string | null>(null);
+  const isFocusDue = useRef(false);
   const [isAsked, setIsAsked] = useState(false);
   const command = useCommand({
     send: async (ids: readonly string[]) => {
       await reserve(ids);
       notices.notify({ tone: "success", title: "Parts reserved" });
-      rowToFocus.current = ids[0] ?? null;
+      isFocusDue.current = true;
       onDone();
       setIsAsked(false);
     },
     refreshes: [["parts"]],
   });
-  // The button that opened the dialog is hidden once nothing is checked, so the dialog cannot give it the focus.
+  // The button that opened the dialog is hidden once nothing is checked, and the rows are about to be read again: the
+  // focus goes to what stays.
   useEffect(() => {
-    if (isAsked || rowToFocus.current === null) return;
-    table.current?.focusRow(rowToFocus.current);
-    rowToFocus.current = null;
-  }, [isAsked, table]);
+    if (isAsked || !isFocusDue.current) return;
+    region.current?.focus();
+    isFocusDue.current = false;
+  }, [isAsked, region]);
   return {
     isAsked,
     isSending: command.state.status === "sending",
