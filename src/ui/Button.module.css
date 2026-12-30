@@ -1,11 +1,12 @@
 .button {
+  box-sizing: border-box; /* a link is not one by itself, and would be taller than a button */
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--nt-space-2);
   min-inline-size: var(--nt-size-control);
   min-height: var(--nt-size-control);
-  padding: 0 var(--nt-space-4);
+  padding: var(--nt-border-width) var(--nt-space-4);
   border: var(--nt-border-width) solid var(--nt-color-border-strong);
   border-radius: var(--nt-radius-full);
   background: none;
@@ -69,7 +70,8 @@
 /* Ink and a thicker line, so that forced colours show it too. The padding gives back what the line takes. */
 .button[data-variant][aria-pressed="true"],
 .button[data-variant][aria-pressed="true"]:hover:not(:disabled, [aria-disabled="true"]) {
-  padding-inline: calc(var(--nt-space-4) + var(--nt-border-width) - var(--nt-border-width-strong));
+  padding: calc(2 * var(--nt-border-width) - var(--nt-border-width-strong))
+    calc(var(--nt-space-4) + var(--nt-border-width) - var(--nt-border-width-strong));
   border: var(--nt-border-width-strong) solid var(--nt-color-accent);
   background: var(--nt-color-accent-surface);
   color: var(--nt-color-text);

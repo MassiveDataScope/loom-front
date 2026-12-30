@@ -60,6 +60,31 @@ test("keeps a button where it is, and its words, when it is pressed in", async (
   await expect(list).toHaveCSS("border-top-width", "1px");
 });
 
+test("keeps the height of a pressed button whose words take two lines", async ({ page }) => {
+  await Playground.open(page);
+  const cards = Buttons.named(page, "As cards");
+  await cards.scrollIntoViewIfNeeded();
+  await cards.evaluate((node) => {
+    node.style.inlineSize = "4.5rem";
+  });
+  const before = await Placed.of(cards);
+  expect(before.height).toBeGreaterThan(36);
+
+  await cards.click();
+  await expect(cards).toHaveAttribute("aria-pressed", "true");
+
+  expect(await Placed.of(cards)).toEqual(before);
+});
+
+test("draws a link that looks like a button as tall as a button", async ({ page }) => {
+  await Playground.open(page);
+  const link = page.getByRole("link", { name: "Secondary link", exact: true });
+
+  const { height } = await Placed.of(Buttons.named(page, "Secondary"));
+
+  expect((await Placed.of(link)).height).toBe(height);
+});
+
 test("shows a ring on a busy button without moving its words or its neighbours", async ({ page }) => {
   await Playground.open(page);
   const [send, hold] = [Buttons.named(page, "Send order"), Buttons.named(page, "Hold it busy")];

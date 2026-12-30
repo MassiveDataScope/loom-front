@@ -68,6 +68,11 @@ export function Warehouse({ isLoading, parts }: { isLoading: boolean; parts: num
 | `ColumnType`        | `ColumnType.parse` reads a type as pyarrow or Arrow JS spell it and gives its `family`                                |
 | `Column`            | a name and a `ColumnType`, with `isIdentifier` and the `alignment` it reads best in                                   |
 
+- `Icon` and `TypeBadge` are hidden from assistive technology: say in text what they mean, such as the name of the
+  control that holds an icon or the type beside a badge. Render only the selected `TabPanel`.
+- A type `ColumnType` does not know is `nested`. A column whose name is `id` or ends in `_id`, `_key` or `_code` is an
+  identifier; other integers and decimals align to the end.
+
 ## Buttons
 
 `Button` and `ButtonLink` take a `variant`, from the loudest to the softest:
@@ -87,8 +92,3 @@ Two states of a `Button` have a look of their own:
   press and keeps the focus. Draw no spinner of your own inside it.
 
 Neither changes the button's size. `disabled` is for what cannot be done at all.
-
-- `Icon` and `TypeBadge` are hidden from assistive technology: say in text what they mean, such as the name of the
-  control that holds an icon or the type beside a badge. Render only the selected `TabPanel`.
-- A type `ColumnType` does not know is `nested`. A column whose name is `id` or ends in `_id`, `_key` or `_code` is an
-  identifier; other integers and decimals align to the end.
