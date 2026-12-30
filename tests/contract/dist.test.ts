@@ -361,11 +361,10 @@ describe("the built package", () => {
     const skill = "skills/loom-front/SKILL.md";
     const loose = ["LICENSE", "README.md", "package.json"];
     expect(documentation.guides()).not.toEqual([]);
-    expect(paths).toEqual(
-      expect.arrayContaining([...loose, "dist/tokens.css", "dist/styles.css", "docs/README.md", skill]),
+    expect(paths).toEqual(expect.arrayContaining(["dist/tokens.css", "dist/styles.css"]));
+    expect(paths.filter((path) => !path.startsWith("dist/")).sort()).toEqual(
+      [...loose, "docs/README.md", ...documentation.guides(), skill].sort(),
     );
-    expect(paths).toEqual(expect.arrayContaining(documentation.guides()));
-    expect(paths.filter((path) => !/^(dist|docs|skills)\//.test(path) && !loose.includes(path))).toEqual([]);
     expect(documentation.linksLeaving(paths)).toEqual([]);
     const cited = documentation.citedPaths(skill, PACKAGE.name);
     expect(cited.filter((cite) => !paths.some((path) => path === cite || path.startsWith(`${cite}/`)))).toEqual([]);

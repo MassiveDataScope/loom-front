@@ -57,7 +57,7 @@ export function Warehouse({ isLoading, parts }: { isLoading: boolean; parts: num
 
 | Piece               | What it is                                                                                                            |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `ButtonLink`        | a link that looks like a button (`href`, `variant`), so it opens in a new tab and can be copied                       |
+| `ButtonLink`        | a link that looks like a button (`href`, `variant`), so a person can open it in a new tab or copy its address         |
 | `Panel`             | a region named by its `title`, with optional `actions`; `isFlush` lays the content edge to edge                       |
 | `Tabs` + `TabPanel` | a tab list with one tab stop: arrows, Home and End move and select; both take the same `idPrefix`, unique on the page |
 | `Progress`          | a progress bar of unknown length, named by `label`                                                                    |
