@@ -107,17 +107,17 @@ function EmptyBody({ isEmpty, colSpan, children }: EmptyBodyProps) {
 }
 
 interface TableFrameProps {
-  /** Whether anything inside may take the focus. */
-  readonly hasFocusInside: boolean;
+  /** One entry for each kind of thing inside that may take the focus: whether there is one. */
+  readonly focusStops: readonly (boolean | undefined)[];
   readonly name: { readonly "aria-label": string | undefined; readonly "aria-labelledby": string | undefined };
   readonly className: string | undefined;
   readonly children: ReactNode;
 }
 
 /** What the table scrolls in. */
-function TableFrame({ hasFocusInside, name, className, children }: TableFrameProps) {
+function TableFrame({ focusStops, name, className, children }: TableFrameProps) {
   // A frame with nothing to focus inside has to take the focus itself, or the keyboard cannot scroll it.
-  const reachable = hasFocusInside ? {} : { role: "region", tabIndex: 0, ...name };
+  const reachable = focusStops.includes(true) ? {} : { role: "region", tabIndex: 0, ...name };
   return (
     <div {...reachable} className={classNames(styles.frame, className)}>
       {children}
@@ -143,10 +143,9 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
   const name = { "aria-label": label, "aria-labelledby": labelledBy };
   const hasSortButtons = sorting !== undefined && columns.some((column) => column.isSortable);
   const hasRowStop = isSelectable && focus.tabStop !== undefined;
-  const hasFocusInside = [hasRowStop, hasSortButtons, checks?.hasCheckable].includes(true);
 
   return (
-    <TableFrame hasFocusInside={hasFocusInside} name={name} className={className}>
+    <TableFrame focusStops={[hasRowStop, hasSortButtons, checks?.hasCheckable]} name={name} className={className}>
       <table
         ref={tableRef}
         role={isSelectable ? "grid" : undefined}

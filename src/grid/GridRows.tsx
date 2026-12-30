@@ -45,7 +45,6 @@ export function HeaderRow({
   onFocusColumn,
   onResizeStart,
 }: Readonly<HeaderRowProps>) {
-  const titles = new ColumnTitles(fields);
   return (
     <div role="row" aria-rowindex={1} className={styles.headerRow} style={{ blockSize: HEADER_HEIGHT, inlineSize }}>
       <div aria-hidden="true" className={styles.gutter} style={{ inlineSize: GUTTER_WIDTH }} />
@@ -72,7 +71,7 @@ export function HeaderRow({
             onFocus={() => onFocusColumn(item.index)}
           >
             <TypeBadge family={column.type.family} variant="plain" />
-            <span className={styles.columnName}>{titles.titleAt(item.index)}</span>
+            <span className={styles.columnName}>{new ColumnTitles(fields).titleAt(item.index)}</span>
             {renderHeaderMenu ? (
               <span className={styles.headerMenu}>{renderHeaderMenu({ index: item.index, column })}</span>
             ) : null}
