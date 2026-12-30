@@ -7,11 +7,25 @@ export type ButtonVariant = (typeof BUTTON_VARIANTS)[number];
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant;
+  /**
+   * Its action is under way: it says it cannot be used, ignores the press and submits no form, yet keeps the focus,
+   * which `disabled` would drop.
+   */
+  readonly isBusy?: boolean | undefined;
   readonly ref?: Ref<HTMLButtonElement>;
 }
 
-export function Button({ variant = "secondary", type = "button", className, ...rest }: ButtonProps) {
-  return <button {...rest} type={type} data-variant={variant} className={classNames(styles.button, className)} />;
+export function Button({ variant = "secondary", type = "button", className, isBusy, ...rest }: ButtonProps) {
+  return (
+    <button
+      {...rest}
+      type={type}
+      data-variant={variant}
+      className={classNames(styles.button, className)}
+      // Enter in a field presses the default button: cancelling the click is what keeps the form from being sent.
+      {...(isBusy && { "aria-disabled": true, onClick: (event) => event.preventDefault() })}
+    />
+  );
 }
 
 export interface ButtonLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {

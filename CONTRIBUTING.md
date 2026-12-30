@@ -46,6 +46,7 @@ reason is written in the `test.skip`:
 | Firefox, WebKit | `charts.limits`: stays responsive with 5,000 points        | only Chromium reports long tasks                                       |
 | Firefox, WebKit | `charts.span`: leaves a finger to move the page            | only Chromium lets a test drag a finger, through its DevTools protocol |
 | WebKit          | `forms` and `session-pieces`: forced colours               | WebKit has no forced colours mode                                      |
+| Firefox, WebKit | `forms`: files really dropped on a file field              | only Chromium lets a test drop a file, through its DevTools protocol   |
 | WebKit          | `dialog`: a search field is emptied by Escape              | Playwright's WebKit sends an Escape that a search field does not take  |
 | mobile-webkit   | `notices.mobile`: a tapped close button moves the focus on | Safari does not focus a tapped button, so there is no focus to move    |
 

@@ -20,6 +20,8 @@ export interface FieldOptions {
   readonly id?: string;
   readonly hint?: string;
   readonly error?: string;
+  /** What the control itself found wrong, said after the host's `error`. */
+  readonly ownError?: string | undefined;
   /** Ids of other texts that also describe the control. */
   readonly "aria-describedby"?: string;
   readonly "aria-invalid"?: boolean | "true" | "false" | "grammar" | "spelling";
@@ -29,7 +31,7 @@ export interface FieldOptions {
  * The one owner of what surrounds a control: its ids, what describes it, whether it is wrong and, inside a `Form`,
  * the violations of its name, which it also tells the form it shows.
  */
-export function useField({ name, id, hint, error, ...own }: FieldOptions) {
+export function useField({ name, id, hint, error, ownError, ...own }: FieldOptions) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
   const form = useContext(FormFieldsContext);
@@ -37,7 +39,8 @@ export function useField({ name, id, hint, error, ...own }: FieldOptions) {
   useLayoutEffect(() => (name === undefined ? undefined : register?.(name)), [register, name]);
 
   const violations = form?.violations.filter((violation) => violation.field === name) ?? [];
-  const messages = [...(error ? [error] : []), ...violations.map((violation) => violation.message)];
+  const messages = [error, ownError].flatMap((message) => (message ? [message] : []));
+  messages.push(...violations.map((violation) => violation.message));
   const hintId = hint ? `${generatedId}-hint` : undefined;
   const errorId = messages.length > 0 ? `${generatedId}-error` : undefined;
   return {

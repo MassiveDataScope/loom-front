@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type TokenSource } from "../../../src/core";
 import { LoomClient } from "../../../src/http";
+import { RecordingClient, TOKEN, tokenSource } from "./client-doubles";
 import type { Paths } from "./paths";
 
 function recordingFetch(answer: () => Response | Promise<Response> = () => Response.json({ tables: ["orders"] })) {
@@ -70,6 +71,22 @@ describe("LoomClient", () => {
     const request = fetchMock.mock.calls[0]?.[0];
     expect(request?.method).toBe("POST");
     expect(await request?.json()).toEqual({ name: "orders" });
+  });
+
+  it("sends a FormData as multipart, with its boundary, the file's name and the credential", async () => {
+    const { client, sent } = new RecordingClient({ tokenSource });
+    const form = new FormData();
+    form.append("passengers", new File(["name\nAna\n"], "list.csv", { type: "text/csv" }));
+
+    await client.api.POST("/uploads", { body: form as unknown as { passengers: string } });
+
+    const [request] = sent();
+    expect(request?.headers.get("content-type")).toMatch(/^multipart\/form-data; boundary=\S+$/);
+    expect(request?.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
+    const body = await request!.text();
+    expect(body).toContain('name="passengers"; filename="list.csv"');
+    expect(body).toContain("Content-Type: text/csv");
+    expect(body).toContain("name\nAna\n");
   });
 
   it("sends the token of its TokenSource, asked on every request", async () => {

@@ -21,6 +21,18 @@ export const DEFAULT_PERIOD_LABELS: PeriodLabels = {
   inverted: "The start is after the end.",
 };
 
+export interface FileFieldLabels {
+  /** Refuses a file that weighs more than `maxBytes`. */
+  readonly tooLarge: (name: string, maxBytes: number) => string;
+  /** Refuses a file that `accept` does not take. */
+  readonly wrongType: (name: string) => string;
+}
+
+export const DEFAULT_FILE_FIELD_LABELS: FileFieldLabels = {
+  tooLarge: (name, maxBytes) => `${name} is over the limit of ${maxBytes.toLocaleString("en")} bytes.`,
+  wrongType: (name) => `${name} is not an accepted type.`,
+};
+
 export interface ConfirmDialogLabels extends FormLabels {
   readonly cancel: string;
 }

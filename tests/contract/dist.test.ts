@@ -52,6 +52,10 @@ const FORMS_KIT = [
   "DateField",
   "PeriodField",
   "ConfirmDialog",
+  "TextAreaField",
+  "NumberField",
+  "FileField",
+  "DEFAULT_FILE_FIELD_LABELS",
   "DEFAULT_FORM_LABELS",
   "DEFAULT_PERIOD_LABELS",
   "DEFAULT_CONFIRM_DIALOG_LABELS",
@@ -65,11 +69,12 @@ const IMAGE_BUDGET_BYTES = 2 * 1024;
 /**
  * What the span adds to the charts that take it (spec 014, delivery 6c). It lives inside them, so it is measured against
  * what the three downloaded before it, at commit 966258f and compressed on Linux as in CI: a Mac's zlib gives 24 B less.
- * The 53 B are what later fixes to every chart, which are not the span's, added to those three.
+ * What was added to those three later and is not the span's: 53 B of fixes to every chart, and 34 B of `Button`, which
+ * learnt to be busy.
  */
 const SPAN_BUDGET_BYTES = 2.5 * 1024;
 const SPAN_CHARTS = ["LineChart", "AreaChart", "RangeChart"];
-const SPAN_CHARTS_BEFORE_BYTES = 22_191 + 53;
+const SPAN_CHARTS_BEFORE_BYTES = 22_191 + 53 + 34;
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
@@ -464,6 +469,22 @@ export const text: Pick<ui.TextFieldProps, Field> = { hint: undefined, error: un
 export const select: Pick<ui.SelectFieldProps, Field> = { hint: undefined, error: undefined };
 export const checkbox: Pick<ui.CheckboxFieldProps, Field> = { hint: undefined, error: undefined };
 export const date: Pick<ui.DateFieldProps, Field> = { hint: undefined, error: undefined };
+export const area: Pick<ui.TextAreaFieldProps, Field> = { hint: undefined, error: undefined };
+export const amount: Pick<ui.NumberFieldProps, Field | "unit"> = { hint: undefined, error: undefined, unit: undefined };
+export const file: Pick<
+  ui.FileFieldProps,
+  Field | "accept" | "multiple" | "maxBytes" | "required" | "disabled" | "labels"
+> = {
+  hint: undefined,
+  error: undefined,
+  accept: undefined,
+  multiple: undefined,
+  maxBytes: undefined,
+  required: undefined,
+  disabled: undefined,
+  labels: undefined,
+};
+export const button: Pick<ui.ButtonProps, "isBusy"> = { isBusy: undefined };
 export const radio: Pick<ui.RadioFieldProps, Field> = { hint: undefined, error: undefined };
 export const period: Pick<ui.PeriodFieldProps, Field | "labels"> = {
   hint: undefined,

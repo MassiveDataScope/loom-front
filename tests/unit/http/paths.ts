@@ -35,6 +35,21 @@ export interface Paths {
     options?: never;
     trace?: never;
   };
+  "/uploads": {
+    parameters: { query?: never; header?: never; path?: never; cookie?: never };
+    post: {
+      parameters: { query?: never; header?: never; path?: never; cookie?: never };
+      requestBody: { content: { "multipart/form-data": { passengers: string } } };
+      responses: { 204: { headers: Record<string, unknown>; content?: never } };
+    };
+    get?: never;
+    put?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/readings/events": {
     parameters: { query?: never; header?: never; path?: never; cookie?: never };
     get: {
