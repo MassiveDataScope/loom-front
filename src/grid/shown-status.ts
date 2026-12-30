@@ -28,7 +28,7 @@ export const GRID_NOTICE_KINDS = Object.keys(NOTICE_LABELS) as readonly GridNoti
 /** The host's view of the execution; `ShownStatus.fromExecution` builds it from an `ArrowQueryController`'s state. */
 export interface GridStatusInput {
   readonly kind: GridStatusKind;
-  readonly message?: string;
+  readonly message?: string | undefined;
 }
 
 /**

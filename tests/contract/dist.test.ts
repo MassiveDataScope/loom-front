@@ -538,6 +538,21 @@ export const others: [
 ];
 `;
 
+/** A product that uses the whole package installs every peer of it. */
+const EVERY_PEER = [
+  ...PEERS_WITHOUT_ARROW,
+  "apache-arrow",
+  "@tanstack/charts",
+  "vitest",
+  "openapi-fetch",
+  "openapi-typescript-helpers",
+  "vite",
+];
+const EVERY_ENTRY_SOURCE = Object.entries(PACKAGE.exports)
+  .filter(([, target]) => typeof target !== "string")
+  .map(([key], index) => `export * as entry${index} from "${PACKAGE.name}/${key.slice("./".length)}";`)
+  .join("\n");
+
 const RESOLUTIONS = [
   ["NodeNext", { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext }],
   ["Bundler", { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler }],
@@ -572,6 +587,27 @@ describe("a consumer without apache-arrow", () => {
     const options = { ...BASE, ...resolution, exactOptionalPropertyTypes: true };
     expect(consumer.diagnosticsOf("forwarding.ts", FORWARDING_SOURCE, options)).toEqual([]);
   });
+});
+
+describe("a consumer of every entry", () => {
+  let consumer: IsolatedConsumer;
+  beforeAll(() => {
+    consumer = new IsolatedConsumer(ROOT, PACKAGE.name, EVERY_PEER);
+  });
+  afterAll(() => consumer.remove());
+
+  it.each(RESOLUTIONS)(
+    "compiles them all as %s under exactOptionalPropertyTypes, checking every declaration",
+    (name, resolution) => {
+      const options = { ...BASE, ...resolution, skipLibCheck: false, exactOptionalPropertyTypes: true };
+      // What a peer's own declarations say of this option is not the package's to fix.
+      const own = consumer
+        .diagnosticsOf(`${name}.ts`, EVERY_ENTRY_SOURCE, options)
+        .filter((diagnostic) => diagnostic.includes(PACKAGE.name) || diagnostic.startsWith(name));
+      expect(own).toEqual([]);
+    },
+    120_000,
+  );
 });
 
 describe("the documented examples", () => {
