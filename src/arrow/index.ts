@@ -20,20 +20,14 @@ export {
   type ArrowStreamReaderOptions,
 } from "./stream-reader.js";
 export {
-  QUERY_STATES,
-  type ArrowQueryTransport,
-  type QueryStartOptions,
-  type QueryState,
-  type QueryStatus,
-  type StartedQuery,
-  type TransportCallOptions,
-} from "./query-transport.js";
-export {
-  ArrowQueryController,
   QUERY_EXECUTION_KINDS,
-  type ArrowQueryControllerDependencies,
+  QUERY_STATES,
   type QueryController,
   type QueryExecution,
   type QueryExecutionKind,
+  type QueryState,
+  type QueryStatus,
   type RunOptions,
-} from "./query-controller.js";
+} from "./query-execution.js";
+export type { ArrowQueryTransport, QueryStartOptions, StartedQuery, TransportCallOptions } from "./query-transport.js";
+export { ArrowQueryController, type ArrowQueryControllerDependencies } from "./query-controller.js";

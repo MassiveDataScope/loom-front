@@ -50,6 +50,11 @@ describe("filter tags", () => {
     expect(screen.getByRole("button", { name: "Quitar Beta", description: "No filtra" })).toBeTruthy();
   });
 
+  it("keeps its other words when the host gives only one", () => {
+    render(<FilterTags label="Filters" tags={TAGS} labels={{ idle: "No filtra" }} onChoose={() => undefined} />);
+    expect(screen.getByRole("button", { name: "Remove Beta", description: "No filtra" })).toBeTruthy();
+  });
+
   it("calls with the tag's key", () => {
     const onRemove = vi.fn();
     render(<FilterTags label="Filters" tags={TAGS} onChoose={onRemove} />);

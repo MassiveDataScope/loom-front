@@ -29,7 +29,7 @@ export interface ChartProps<Selection extends ChartSelection> {
   readonly height?: number;
   /** The host's view of the execution; without it, the source's own state is shown. */
   readonly status?: GridStatusInput;
-  readonly labels?: Partial<ChartLabels>;
+  readonly labels?: Partial<ChartLabels> | undefined;
   readonly onSelect?: (selection: Selection) => void;
   /** The selection to mark, typically the last one `onSelect` gave. */
   readonly selection?: ChartSelection;

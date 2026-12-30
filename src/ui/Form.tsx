@@ -21,8 +21,8 @@ export interface FormProps extends Omit<FormHTMLAttributes<HTMLFormElement>, "on
    * What the server refused, such as `ApiError.violations`. Each list that is new, by identity, moves the focus:
    * pass the same array for as long as it is the same answer.
    */
-  readonly violations?: readonly Violation[];
-  readonly labels?: Partial<FormLabels>;
+  readonly violations?: readonly Violation[] | undefined;
+  readonly labels?: Partial<FormLabels> | undefined;
   readonly ref?: Ref<HTMLFormElement>;
   /** The native submission is already stopped. */
   onSubmit(event: SubmitEvent<HTMLFormElement>): void;

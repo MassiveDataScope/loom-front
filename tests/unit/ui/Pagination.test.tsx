@@ -59,6 +59,37 @@ describe("numbered pages", () => {
     expect(onGo).toHaveBeenCalledExactlyOnceWith(2);
   });
 
+  it("keeps its other words when the host gives only one", () => {
+    render(
+      <Pagination
+        label="Pages"
+        page={2}
+        limit={50}
+        totalCount={120}
+        hasNext
+        hrefOf={hrefOfPage}
+        labels={{ next: "Siguiente" }}
+      />,
+    );
+    expect(link("Siguiente")).toBeTruthy();
+    expect(link("Previous")).toBeTruthy();
+    expect(screen.getByText("51–100 of 120")).toBeTruthy();
+  });
+
+  it("keeps the other word of the pages by cursor when the host gives only one", () => {
+    render(
+      <CursorPagination
+        label="Pages"
+        isFirstPage={false}
+        nextCursor="c"
+        onChoose={vi.fn()}
+        labels={{ first: "Inicio" }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Inicio" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next" })).toBeTruthy();
+  });
+
   it("shows only the count when there is one page", () => {
     render(numbered(1, 30));
     expect(screen.getByText("1–30 of 30")).toBeTruthy();

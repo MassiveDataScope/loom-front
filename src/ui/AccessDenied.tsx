@@ -19,7 +19,7 @@ export interface AccessDeniedProps {
   readonly contact?: ReactNode;
   /** Makes the title a heading of this level; without it the title is plain text, so no outline is broken. */
   readonly headingLevel?: HeadingLevel;
-  readonly labels?: Partial<AccessDeniedLabels>;
+  readonly labels?: Partial<AccessDeniedLabels> | undefined;
   onBack?(): void;
 }
 

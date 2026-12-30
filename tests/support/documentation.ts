@@ -24,6 +24,12 @@ export class Documentation {
     return this.docs().filter((path) => path !== "docs/README.md");
   }
 
+  /** The names that no guide writes as code. */
+  undocumented(names: readonly string[]): string[] {
+    const guides = this.guides().map((path) => this.page(path));
+    return names.filter((name) => !guides.some((guide) => guide.mentionsInCode(name)));
+  }
+
   /** The code of the example `name`, which must be in exactly one place of the README and `docs/`. */
   example(name: string): string {
     const pages = ["README.md", ...this.docs()].map((path) => this.page(path));

@@ -13,7 +13,7 @@ export interface AccountMenuProps {
   /** The product's readable name of a role. Only its own properties count. */
   readonly roleNames?: Readonly<Record<string, string>>;
   readonly isSigningOut?: boolean;
-  readonly labels?: Partial<AccountMenuLabels>;
+  readonly labels?: Partial<AccountMenuLabels> | undefined;
   onSignOut(): void;
 }
 

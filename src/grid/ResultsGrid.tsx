@@ -31,7 +31,7 @@ export interface ResultsGridProps {
   /** Extra content for each header, typically a menu. The grid does not know what it does. */
   readonly renderHeaderMenu?: (column: GridColumn) => ReactNode;
   readonly onCopyCell?: (text: string) => void;
-  readonly labels?: Partial<GridLabels>;
+  readonly labels?: Partial<GridLabels> | undefined;
   /** Draws its own frame (the default); false inside a container that already draws one. */
   readonly isFramed?: boolean;
   /**

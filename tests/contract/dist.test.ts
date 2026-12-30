@@ -4,7 +4,8 @@ import { basename, dirname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
 import ts from "typescript";
 import { build } from "vite";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { IsolatedConsumer } from "../support/isolated-consumer";
 import { SourceTree } from "../support/source-tree";
 
 /**
@@ -429,6 +430,138 @@ describe("the published types", () => {
     },
     60_000,
   );
+});
+
+/** What a product with no Arrow installs: the peers of `ui`, `grid`, `react` and `query`, and their types. */
+const PEERS_WITHOUT_ARROW = [
+  "react",
+  "@types/react",
+  "csstype",
+  "@tanstack/react-query",
+  "@tanstack/query-core",
+  "@tanstack/react-virtual",
+  "@tanstack/virtual-core",
+];
+const NO_ARROW_SOURCE = ["ui", "grid", "react", "query"]
+  .map((entry) => `export * as ${entry} from "${PACKAGE.name}/${entry}";`)
+  .join("\n");
+
+/** A host that forwards what it may not have to each optional prop it commonly does that with. */
+const FORWARDING_SOURCE = `
+import type * as ui from "${PACKAGE.name}/ui";
+import type { CsvButtonProps, ResultsGridProps } from "${PACKAGE.name}/grid";
+import type { QueryViewProps } from "${PACKAGE.name}/query";
+
+type Field = "hint" | "error";
+export const form: Pick<ui.FormProps, "violations" | "labels"> = { violations: undefined, labels: undefined };
+export const text: Pick<ui.TextFieldProps, Field> = { hint: undefined, error: undefined };
+export const select: Pick<ui.SelectFieldProps, Field> = { hint: undefined, error: undefined };
+export const checkbox: Pick<ui.CheckboxFieldProps, Field> = { hint: undefined, error: undefined };
+export const date: Pick<ui.DateFieldProps, Field> = { hint: undefined, error: undefined };
+export const radio: Pick<ui.RadioFieldProps, Field> = { hint: undefined, error: undefined };
+export const period: Pick<ui.PeriodFieldProps, Field | "labels"> = {
+  hint: undefined,
+  error: undefined,
+  labels: undefined,
+};
+export const confirm: Pick<
+  ui.ConfirmDialogProps,
+  "isDangerous" | "isBusy" | "isConfirmDisabled" | "violations" | "children" | "labels"
+> = {
+  isDangerous: undefined,
+  isBusy: undefined,
+  isConfirmDisabled: undefined,
+  violations: undefined,
+  children: undefined,
+  labels: undefined,
+};
+export const view: Pick<QueryViewProps<string>, "notFound" | "labels"> = { notFound: undefined, labels: undefined };
+export const pages: Pick<ui.PaginationProps, "labels"> = { labels: undefined };
+export const cursors: Pick<ui.CursorPaginationProps<string>, "labels"> = { labels: undefined };
+export const tags: Pick<ui.FilterTagsProps, "labels"> = { labels: undefined };
+export const others: [
+  Pick<ui.AccessDeniedProps, "labels">,
+  Pick<ui.AccountMenuProps, "labels">,
+  Pick<ui.CopyButtonProps, "labels">,
+  Pick<ui.ErrorBoundaryProps, "labels">,
+  Pick<ui.NoticeRegionProps, "labels">,
+  Pick<ui.SessionExpiryDialogProps, "labels">,
+  Pick<ui.SignInErrorProps, "labels">,
+  Pick<CsvButtonProps, "labels">,
+  Pick<ResultsGridProps, "labels">,
+] = [
+  { labels: undefined },
+  { labels: undefined },
+  { labels: undefined },
+  { labels: undefined },
+  { labels: undefined },
+  { labels: undefined },
+  { labels: undefined },
+  { labels: undefined },
+  { labels: undefined },
+];
+`;
+
+const RESOLUTIONS = [
+  ["NodeNext", { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext }],
+  ["Bundler", { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler }],
+] as const;
+
+describe("a consumer without apache-arrow", () => {
+  let consumer: IsolatedConsumer;
+  beforeAll(() => {
+    consumer = new IsolatedConsumer(ROOT, PACKAGE.name, PEERS_WITHOUT_ARROW);
+  });
+  afterAll(() => consumer.remove());
+
+  it.each(RESOLUTIONS)(
+    "compiles ui, grid, react and query as %s, checking every declaration",
+    (name, resolution) => {
+      const options = { ...BASE, ...resolution, skipLibCheck: false };
+      expect(consumer.diagnosticsOf(`${name}.ts`, NO_ARROW_SOURCE, options)).toEqual([]);
+    },
+    60_000,
+  );
+
+  it("cannot reach apache-arrow, or the check above would pass falsely", () => {
+    const [, resolution] = RESOLUTIONS[1];
+    const source = 'export * from "apache-arrow";';
+    expect(consumer.diagnosticsOf("arrow.ts", source, { ...BASE, ...resolution })).toEqual([
+      expect.stringContaining("Cannot find module 'apache-arrow'"),
+    ]);
+  });
+
+  it("may forward an undefined value under exactOptionalPropertyTypes", () => {
+    const [, resolution] = RESOLUTIONS[1];
+    const options = { ...BASE, ...resolution, exactOptionalPropertyTypes: true };
+    expect(consumer.diagnosticsOf("forwarding.ts", FORWARDING_SOURCE, options)).toEqual([]);
+  });
+});
+
+describe("the documented examples", () => {
+  it("compile against the published types with exactOptionalPropertyTypes", () => {
+    const folder = join(ROOT, "tests", "docs");
+    const examples = new SourceTree(folder).files((name) => !name.includes(".test."));
+    const program = ts.createProgram(examples, {
+      ...BASE,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
+      exactOptionalPropertyTypes: true,
+      types: ["vite/client"],
+    });
+    // One example imports the library's source, which is not held to this option: only the examples are.
+    const diagnostics = ts
+      .getPreEmitDiagnostics(program)
+      .filter((diagnostic) => diagnostic.file?.fileName.startsWith(folder) ?? true)
+      .map((diagnostic) => {
+        const about = diagnostic.file ? basename(diagnostic.file.fileName) : "(options)";
+        return `${about}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")}`;
+      });
+
+    expect(examples.length).toBeGreaterThan(0);
+    expect(diagnostics).toEqual([]);
+  }, 60_000);
 });
 
 describe("the packed tarball", () => {

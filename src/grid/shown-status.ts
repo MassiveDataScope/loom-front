@@ -1,4 +1,4 @@
-import type { QueryExecution } from "../arrow/index.js";
+import type { QueryExecution } from "../arrow/query-execution.js";
 import type { TabularSnapshot } from "../data/index.js";
 import type { GridLabels } from "./labels.js";
 

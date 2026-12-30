@@ -32,6 +32,13 @@ export class MarkdownPage {
     return this.text.split(`<!-- ${name}:start -->`).length - 1;
   }
 
+  /** Whether the name is written as code, inline or fenced: the same word in a sentence does not count. */
+  mentionsInCode(name: string): boolean {
+    const code = this.text.match(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1[ \t]*$/gm) ?? [];
+    const inline = this.prose().match(/`+[^`]*`+/g) ?? [];
+    return new RegExp(`\\b${name}\\b`).test([...code, ...inline].join("\n"));
+  }
+
   /** The code between the example's markers, if it is there as one fenced block. */
   block(name: string): string | undefined {
     const marked = new RegExp(`<!-- ${name}:start -->\\s*\`\`\`tsx?\\n([\\s\\S]*?)\`\`\`\\s*<!-- ${name}:end -->`);

@@ -17,7 +17,7 @@ export type FilterTagsProps = Destination<string> & {
   /** Accessible name of the group. */
   readonly label: string;
   readonly tags: readonly FilterTag[];
-  readonly labels?: FilterTagsLabels;
+  readonly labels?: Partial<FilterTagsLabels> | undefined;
 };
 
 interface Removal {
@@ -53,7 +53,8 @@ function useFocusAfterRemoval(tags: readonly FilterTag[]) {
 
 /** The filters in force, each with the way to remove it; nothing without any. */
 export function FilterTags(props: FilterTagsProps) {
-  const { label, tags, labels = DEFAULT_FILTER_TAGS_LABELS } = props;
+  const { label, tags, labels: labelOverrides } = props;
+  const labels = { ...DEFAULT_FILTER_TAGS_LABELS, ...labelOverrides };
   const id = useId();
   const { groupRef, onBlur, expectRemoval, isHolding } = useFocusAfterRemoval(tags);
   if (tags.length === 0 && !isHolding) return null;

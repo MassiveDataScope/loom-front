@@ -13,8 +13,9 @@ Find a guide by what you want to do. The playground runs with `npm run playgroun
 | Read from the server and send commands          | [Reading and sending](query.md)                    | `query`                          | `#queries`                    |
 | Build a form                                    | [Forms and dates](forms.md)                        | `ui`                             | `#forms`                      |
 | Sign in and sign out                            | [Session](session.md)                              | `session`, `react`, `ui`         | `#session`                    |
-| Open a menu, a panel or a tip, or copy a text   | [Menus, panels, tips and copying](popovers.md)     | `ui`                             | `#popovers`                   |
+| Open a menu, a panel, a tip or a dialog, copy   | [Menus, panels, tips and copying](popovers.md)     | `ui`                             | `#popovers`                   |
 | Limit a request or contain a failed screen      | [Requests and failures](http.md)                   | `http`, `ui`                     | `#errors`                     |
+| Lay out a screen with its small pieces          | [Building blocks](building-blocks.md)              | `ui`                             | —                             |
 | Change the look or the theme                    | [Styles, theme and branding](styles.md)            | `tokens.css`, `styles.css`, `ui` | Brand and Theme, at the top   |
 | Tell a person that something happened           | [Notices](notices.md)                              | `core`, `ui`, `live`             | `#notices`, `#server-notices` |
 | Show numbers and dates in the reader's language | [Locale-aware values](locale.md)                   | `arrow`                          | —                             |

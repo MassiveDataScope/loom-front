@@ -1,6 +1,6 @@
 # Menus, panels, tips and copying
 
-Use this for a menu of actions, a panel, a tip or a copy button. Import `MenuButton`, `Popover`, `Tooltip` and `CopyButton` from `@massivedatascope/loom-front/ui`.
+Use this for a menu of actions, a panel, a tip, a copy button or a modal dialog. Import `MenuButton`, `Popover`, `Tooltip`, `CopyButton` and `Dialog` from `@massivedatascope/loom-front/ui`.
 
 See it in the playground: run `npm run playground` and open `#popovers`.
 
@@ -53,3 +53,43 @@ export function RowActions({ id, onDelete }: { id: string; onDelete: () => void 
 - `CopyButton` uses `navigator.clipboard`, which a page only has over HTTPS or on localhost; pass `copy` to use
   something else. It never says "Copied" for a copy that failed. Its `name` should contain its `label`.
 - In jsdom, which has no `popover` API, a test that opens one has to stub `togglePopover` and `ResizeObserver`.
+
+## A modal dialog
+
+`Dialog` is the native `<dialog>` opened with `showModal`: it sits in the top layer, keeps the focus inside and makes
+the rest of the page inert. When it closes, the focus goes back to what had it. To ask for a confirmation, use
+`ConfirmDialog` ([Forms and dates](forms.md)).
+
+<!-- readme-dialog-example:start -->
+
+```tsx
+import { Button, Dialog } from "@massivedatascope/loom-front/ui";
+import { useId, useState } from "react";
+
+export function AboutOrder({ id }: { id: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const titleId = useId();
+  const close = () => setIsOpen(false);
+  return (
+    <>
+      <Button onClick={() => setIsOpen(true)}>Details</Button>
+      <Dialog open={isOpen} titleId={titleId} onClose={close}>
+        <h2 id={titleId}>Order {id}</h2>
+        <p>Shipped on Monday.</p>
+        <Button onClick={close}>Close</Button>
+      </Dialog>
+    </>
+  );
+}
+```
+
+<!-- readme-dialog-example:end -->
+
+- `open`, `titleId` (the id of the element that names it) and `onClose` are required. Its children are drawn only while
+  it is open.
+- Escape, a press outside it and Android's back gesture call `onClose`. Only the host closes it: keep `open` true and
+  it stays.
+- Escape is left to what is inside when that calls `preventDefault`, is composing text, is a search field with text to
+  empty, or is an open popover that Escape closes.
+- `anchor` is `center` (the default), `corner` (bottom left) or `corner-end` (bottom right). `size`
+  (`{ width, height }`) fixes the box, which otherwise fits its content; `className` styles it.

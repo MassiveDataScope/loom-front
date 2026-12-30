@@ -32,7 +32,7 @@ const LAYERS = {
   live: { packages: [], layers: ["core"] },
   session: { packages: [], layers: ["core"] },
   arrow: { packages: ["apache-arrow"], layers: ["core", "data"] },
-  react: { packages: ["react"], typePackages: ["apache-arrow"], layers: ["core"], typeLayers: ["arrow", "session"] },
+  react: { packages: ["react"], layers: ["core"], typeLayers: ["arrow", "session"] },
   ui: { packages: ["react"], typeLayers: ["core"] },
   grid: { packages: ["react", "@tanstack/react-virtual"], layers: ["data", "ui"], typeLayers: ["core", "arrow"] },
   charts: { packages: ["react"], layers: ["data", "ui", "grid"], typeLayers: ["core"] },
@@ -50,23 +50,14 @@ const CHART_ENGINE = { folder: "charts/engine", package: "@tanstack/charts" };
 
 /** The `no-restricted-imports` patterns that refuse everything `LAYERS[name]` does not allow. */
 function patternsFor(name, extraPackages = []) {
-  const { packages: own = [], typePackages = [], layers = [], typeLayers = [] } = LAYERS[name];
+  const { packages: own = [], layers = [], typeLayers = [] } = LAYERS[name];
   const packages = [...own, ...extraPackages];
   const refusedLayers = Object.keys(LAYERS).filter(
     (other) => other !== name && !layers.includes(other) && !typeLayers.includes(other),
   );
-  const allowedPackages = [...packages, ...typePackages].join(", ") || "no package";
+  const allowedPackages = packages.join(", ") || "no package";
   return [
-    { regex: packageOutside(...packages, ...typePackages), message: `${name} may import only ${allowedPackages}.` },
-    ...(typePackages.length > 0
-      ? [
-          {
-            regex: pkg(...typePackages),
-            allowTypeImports: true,
-            message: `${name} may only import types from ${typePackages.join(", ")}.`,
-          },
-        ]
-      : []),
+    { regex: packageOutside(...packages), message: `${name} may import only ${allowedPackages}.` },
     ...(refusedLayers.length > 0
       ? [{ regex: layer(...refusedLayers), message: `${name} may not import ${refusedLayers.join(", ")}.` }]
       : []),

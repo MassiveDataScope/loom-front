@@ -9,7 +9,7 @@ export interface CopyButtonProps {
   readonly label: string;
   /** A fuller accessible name, which should contain `label`, such as "Copy the request id". */
   readonly name?: string;
-  readonly labels?: Partial<CopyLabels>;
+  readonly labels?: Partial<CopyLabels> | undefined;
   /** By default, the browser's clipboard, which a page only has over HTTPS or on localhost. */
   readonly copy?: (text: string) => Promise<void>;
   /** Of the button, as a `Tooltip` around this sets it. */

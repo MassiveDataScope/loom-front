@@ -10,15 +10,16 @@ export interface QueryViewProps<Value> {
   readonly children: (value: Value) => ReactNode;
   /** Shown for a 404 instead of the default words. */
   readonly notFound?: ReactNode;
-  readonly labels?: QueryLabels;
+  readonly labels?: Partial<QueryLabels> | undefined;
 }
 
 const NOT_FOUND = 404;
 const NO_RESPONSE = 0;
 
 /** Draws a read: progress, its content, or what failed, with a retry only where trying again may help. */
-export function QueryView<Value>({ query, children, notFound, labels = DEFAULT_QUERY_LABELS }: QueryViewProps<Value>) {
+export function QueryView<Value>({ query, children, notFound, labels: labelOverrides }: QueryViewProps<Value>) {
   const { state, retry } = query;
+  const labels = { ...DEFAULT_QUERY_LABELS, ...labelOverrides };
   const retryOf = (error: ApiError) => (error.isRetryable || error.status === NO_RESPONSE ? retry : undefined);
 
   if (state.status === "loading") return <Progress label={labels.loading} />;

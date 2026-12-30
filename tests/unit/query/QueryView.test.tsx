@@ -16,6 +16,18 @@ describe("QueryView", () => {
     expect(screen.getByRole("progressbar").getAttribute("aria-label")).toBe(DEFAULT_QUERY_LABELS.loading);
   });
 
+  it("keeps its other words when the host gives only one", () => {
+    render(
+      <QueryView
+        query={{ state: failed(ApiError.fromLoomBody(404, undefined)), retry: vi.fn() }}
+        labels={{ loading: "Cargando" }}
+      >
+        {() => null}
+      </QueryView>,
+    );
+    expect(screen.getByText(DEFAULT_QUERY_LABELS.notFound)).toBeTruthy();
+  });
+
   it("shows the content", () => {
     view({ status: "ready", value: "one", isPrevious: false, isRefreshing: false });
     expect(screen.getByText("value one")).toBeTruthy();
