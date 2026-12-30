@@ -46,7 +46,7 @@ export function Heatmap({ labels: labelOverrides, x, y, value, onProblem, ...pro
   const [marks] = useState(() => new CellMarks());
   const model = drawable && scale ? new HeatModel(drawable, scale, marks, labels) : undefined;
   const content = useMemo(
-    () => (drawable && scale ? HeatDrawing.of(drawable, scale, labels) : undefined),
+    () => (drawable && scale ? new HeatDrawing(drawable, scale, labels) : undefined),
     [drawable, scale, labels],
   );
 

@@ -42,7 +42,7 @@ interface RangeRowsOptions {
   readonly onProblem: ((problem: ChartProblem) => void) | undefined;
 }
 
-/** The rows of a range chart and their band, telling the product of the first inverted one. */
+/** The rows of a range chart and the inverted ones, telling the product of the first inverted one. */
 function useRangeRows(rows: ChartSource, { source, x, typical, min, max, labels, onProblem }: RangeRowsOptions) {
   const data = useSourceRead(
     rows,
@@ -66,7 +66,7 @@ function useRangeRows(rows: ChartSource, { source, x, typical, min, max, labels,
     rows.firstRow,
     onProblem,
   );
-  return { data, band, inverted };
+  return { data, inverted };
 }
 
 /** A typical value over a continuous x, inside the range the rows give for it. */
@@ -87,7 +87,7 @@ export function RangeChart({
   const { firstRow } = rows;
   const [lineStyle] = useSeriesStyles([{ column: typical, label: labels.typical }]);
   const style = useByValue(lineStyle!);
-  const { data, band, inverted } = useRangeRows(rows, {
+  const { data, inverted } = useRangeRows(rows, {
     source: props.source,
     x,
     typical,
@@ -99,10 +99,10 @@ export function RangeChart({
   const span = useSpanWindow(props.span);
   const shown = useMemo(() => (span ? data?.within(span) : data), [data, span]);
   const content = useMemo(
-    () => data && band && RangeDrawing.of(data, band, style, { references, formatNumber, formatTime, span }),
-    [data, band, references, style, formatNumber, formatTime, span],
+    () => data && new RangeDrawing(data, style, { references, formatNumber, formatTime, span }),
+    [data, references, style, formatNumber, formatTime, span],
   );
-  const model = shown && new RangeModel(shown, style, firstRow, new RangeBand(shown), labels);
+  const model = shown && new RangeModel(shown, style, firstRow, labels);
 
   return (
     <SpanChartView

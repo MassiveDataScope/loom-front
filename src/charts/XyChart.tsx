@@ -48,7 +48,7 @@ export function XyChart({
   const model = useMemo(() => shown && new LineModel(shown, styles, firstRow), [shown, styles, firstRow]);
 
   const content = useMemo(
-    () => data && LineDrawing.of(data, styles, { isFilled, references, formatNumber, formatTime, span }),
+    () => data && new LineDrawing(data, styles, { isFilled, references, formatNumber, formatTime, span }),
     [data, references, styles, isFilled, formatNumber, formatTime, span],
   );
 

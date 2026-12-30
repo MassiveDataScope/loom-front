@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BarDrawing, type BarDrawingOptions, type BarStyle } from "../../../src/charts/bar-drawing";
+import { BarSeries } from "../../../src/charts/bar-series";
+import type { PlotContent } from "../../../src/charts/engine/canvas-plot";
 import { SeriesData } from "../../../src/charts/series-data";
 import { JsonTable, type JsonRow } from "../../../src/data";
 
@@ -8,7 +10,6 @@ const STYLES: readonly BarStyle[] = [
   { column: "b", label: "B", paint: "blue", dash: "6 4", glyph: { hatch: 1 } },
 ];
 const OPTIONS: BarDrawingOptions = {
-  firstRow: 0,
   layout: "grouped",
   orientation: "vertical",
   references: [],
@@ -34,8 +35,11 @@ describe("BarDrawing", () => {
     table.close("complete");
     return table;
   };
-  const drawn = (options: Partial<BarDrawingOptions> = {}, table = tableOf(ROWS)) =>
-    BarDrawing.of(SeriesData.readRows(table, "place", ["a", "b"])!, STYLES, { ...OPTIONS, ...options });
+  const drawn = (options: Partial<BarDrawingOptions> = {}, table = tableOf(ROWS)): PlotContent =>
+    new BarDrawing(new BarSeries(SeriesData.readRows(table, "place", ["a", "b"])!, STYLES, 0), {
+      ...OPTIONS,
+      ...options,
+    });
   const boxesOf = (content: ReturnType<typeof drawn>) =>
     content.shapes!({ width: 200, height: 100 }).map((shape) => ("boxes" in shape ? shape.boxes : []));
 

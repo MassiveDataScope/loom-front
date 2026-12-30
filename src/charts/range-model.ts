@@ -2,18 +2,19 @@ import type { ChartPlace } from "./chart-keys.js";
 import type { ChartDetailContent, ChartPointer, ChartReading } from "./chart-model.js";
 import type { PlotScales } from "./engine/canvas-plot.js";
 import type { ChartLabels } from "./labels.js";
-import { RANGE_SERIES, type RangeBand } from "./range-band.js";
+import { RANGE_SERIES, RangeBand } from "./range-band.js";
 import type { SeriesData } from "./series-data.js";
 import { SeriesModel } from "./series-model.js";
 import type { SeriesStyle } from "./series-palette.js";
 
 /** A typical value with its range: one series to move along, each position with three numbers. */
 export class RangeModel extends SeriesModel {
+  private readonly band = new RangeBand(this.data);
+
   constructor(
     data: SeriesData,
     typical: SeriesStyle,
     firstRow: number,
-    private readonly band: RangeBand,
     private readonly labels: ChartLabels,
   ) {
     super(data, [typical], firstRow);

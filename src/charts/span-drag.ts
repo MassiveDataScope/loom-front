@@ -7,16 +7,38 @@ const CLICK_REACH = 4;
 const MAIN_BUTTON = 1;
 
 /** The press a drag began with and where its pointer is now, in pixels and in the values of x. */
-interface Press {
-  readonly id: number | undefined;
-  readonly startPixel: number;
-  readonly start: number;
-  endPixel: number;
-  end: number;
+class Press {
+  /** Pixels between where it began and where its pointer is. */
+  private across = 0;
+  private end: number;
   /** Whether it ever went far enough not to be a click. */
-  isMarking: boolean;
+  isMarking = false;
   /** Dropped while the button is still down: it marks and chooses nothing more. */
-  isDropped: boolean;
+  isDropped = false;
+
+  constructor(
+    readonly id: number | undefined,
+    private readonly startPixel: number,
+    readonly start: number,
+  ) {
+    this.end = start;
+  }
+
+  follow(pixel: number, value: number): void {
+    this.across = Math.abs(pixel - this.startPixel);
+    this.end = value;
+    this.isMarking ||= this.across >= CLICK_REACH;
+  }
+
+  get isWide(): boolean {
+    return this.across >= CLICK_REACH && this.start !== this.end;
+  }
+
+  /** The span it marks now, if it marks one. */
+  get span(): ChartSpan | undefined {
+    if (!this.isMarking || this.isDropped) return undefined;
+    return { from: Math.min(this.start, this.end), to: Math.max(this.start, this.end) };
+  }
 }
 
 /** The one pointer that drags over a plot, and the click its release makes. */
@@ -39,7 +61,7 @@ export class SpanDrag {
   /** Begins a drag, unless another pointer has one. */
   press({ id, x }: ChartPointer, value: number): void {
     if (this.held && this.held.id !== id) return;
-    this.held = { id, startPixel: x, start: value, endPixel: x, end: value, isMarking: false, isDropped: false };
+    this.held = new Press(id, x, value);
   }
 
   /**
@@ -52,15 +74,13 @@ export class SpanDrag {
     const press = this.held;
     if (!press) return false;
     if (press.id === id) {
-      press.endPixel = x;
-      press.end = value;
-      press.isMarking ||= Math.abs(x - press.startPixel) >= CLICK_REACH;
+      press.follow(x, value);
       if ((buttons & ~MAIN_BUTTON) !== 0) {
         press.isDropped = true;
         this.isClickSpent ||= press.isMarking;
       }
     }
-    return press.isMarking && !press.isDropped;
+    return press.span !== undefined;
   }
 
   /** @returns what letting go here chooses, if anything. */
@@ -70,8 +90,7 @@ export class SpanDrag {
     this.move(pointer, value);
     this.held = undefined;
     this.isClickSpent = press.isMarking;
-    const isWide = Math.abs(press.endPixel - press.startPixel) >= CLICK_REACH && press.start !== press.end;
-    return !press.isDropped && press.isMarking && isWide ? SpanDrag.between(press) : undefined;
+    return press.isWide ? press.span : undefined;
   }
 
   /** The pointer was taken away: no release and no click will come. */
@@ -91,11 +110,6 @@ export class SpanDrag {
   }
 
   get marked(): ChartSpan | undefined {
-    const press = this.held;
-    return press?.isMarking && !press.isDropped ? SpanDrag.between(press) : undefined;
-  }
-
-  private static between({ start, end }: Press): ChartSpan {
-    return { from: Math.min(start, end), to: Math.max(start, end) };
+    return this.held?.span;
   }
 }

@@ -31,15 +31,14 @@ export interface PlotTiles {
 
 export type PlotShapes = PlotBoxes | PlotPoints | PlotTiles;
 
+/** The engine's two scales, each from a value to pixels. */
+type Scales = Readonly<Partial<Record<"x" | "y", { map(value: number | Date): number }>>>;
+
 /** Draws one series' bars or points as scene nodes. */
 export class ShapePainter {
   constructor(
-    private readonly paint: string,
-    private readonly isForced: boolean,
-    private readonly lineWidth: number,
-    private readonly isHorizontal: boolean,
-    /** Where a value of each axis falls, in pixels from the left and from the top. */
-    private readonly at: (x: number, y: number) => readonly [number, number],
+    private readonly look: Look,
+    private readonly scales: Scales,
   ) {}
 
   /**
@@ -49,15 +48,23 @@ export class ShapePainter {
    */
   bar(key: string, shape: PlotBoxes["boxes"][number], hatch: number): SceneNode[] {
     const box = this.boxOf(shape);
-    const isHollow = this.isForced && hatch > 0;
-    const style = isHollow ? { fill: "none", stroke: this.paint, strokeWidth: 1 } : { fill: this.paint };
-    const ink = { stroke: this.isForced ? this.paint : "var(--nt-color-bg)", strokeWidth: 1.5 };
+    const { isForced, paint } = this.look;
+    const isHollow = isForced && hatch > 0;
+    const style = isHollow ? { fill: "none", stroke: paint, strokeWidth: 1 } : { fill: paint };
+    const ink = { stroke: isForced ? paint : "var(--nt-color-bg)", strokeWidth: 1.5 };
     return [
       { kind: "rect", key, ...box, style },
       ...Hatch.linesIn(hatch, box).map(([[fromX, fromY], [endX, endY]], line): SceneNode => {
         return { kind: "rule", key: `${key}-${line}`, x1: fromX, y1: fromY, x2: endX, y2: endY, style: ink };
       }),
     ];
+  }
+
+  /** Where a value of each axis falls, in pixels from the left and from the top. */
+  private at(x: number, y: number): readonly [number, number] {
+    const along = this.look.x(x);
+    const { x: across, y: down } = this.scales;
+    return this.look.isHorizontal ? [across!.map(y), down!.map(along)] : [across!.map(along), down!.map(y)];
   }
 
   /** A pixel short of its neighbours, beside it and under it, while it is large enough to spare it. */
@@ -69,11 +76,11 @@ export class ShapePainter {
       width: Math.abs(other[0] - one[0]),
       height: Math.abs(other[1] - one[1]),
     };
-    const [along, up] = this.isHorizontal ? (["height", "width"] as const) : (["width", "height"] as const);
+    const [along, up] = this.look.isHorizontal ? (["height", "width"] as const) : (["width", "height"] as const);
     if (box[along] > 4) box[along] -= 1;
     if (from !== 0 && box[up] > 2) {
       box[up] -= 1;
-      if (this.isHorizontal) box.x += 1;
+      if (this.look.isHorizontal) box.x += 1;
     }
     return box;
   }
@@ -81,8 +88,8 @@ export class ShapePainter {
   /** @internal */
   point(key: string, shape: PointShape, { x, y }: PlotPoints["points"][number]): SceneNode {
     const centre = this.at(x, y);
-    const radius = this.lineWidth * 2;
-    const style = { fill: this.paint };
+    const radius = this.look.lineWidth * 2;
+    const style = { fill: this.look.paint };
     return shape === "circle"
       ? { kind: "dot", key, x: centre[0], y: centre[1], radius, style }
       : { kind: "area", key, points: Outline.of(shape, centre, radius), style };
@@ -101,10 +108,11 @@ export class ShapePainter {
    */
   private tile(key: string, { x1, x2, y1, y2 }: PlotTiles["tiles"][number], layer: PlotTiles): SceneNode[] {
     const box = this.tileBox(this.at(x1, y1), this.at(x2, y2), layer.minWidth ?? 0);
-    const texture = this.isForced ? layer.forcedTexture : layer.texture;
-    const isFilled = this.isForced ? texture === "solid" : layer.isHollow !== true;
-    const style = isFilled ? { fill: this.paint } : { fill: "none", stroke: this.paint, strokeWidth: 1 };
-    const stroke = isFilled ? "var(--nt-color-bg)" : this.paint;
+    const { isForced, paint } = this.look;
+    const texture = isForced ? layer.forcedTexture : layer.texture;
+    const isFilled = isForced ? texture === "solid" : layer.isHollow !== true;
+    const style = isFilled ? { fill: paint } : { fill: "none", stroke: paint, strokeWidth: 1 };
+    const stroke = isFilled ? "var(--nt-color-bg)" : paint;
     const ink = { stroke, strokeWidth: 1.5 };
     return [
       { kind: "rect", key, ...box, style },
@@ -140,16 +148,7 @@ export class ShapeMarks {
     return createMark(() => ({
       id,
       channels: {},
-      render: ({ scales }) => {
-        const at = (x: number, y: number): readonly [number, number] => {
-          const along = look.x(x);
-          return look.isHorizontal
-            ? [scales.x!.map(y), scales.y!.map(along)]
-            : [scales.x!.map(along), scales.y!.map(y)];
-        };
-        const painter = new ShapePainter(look.paint, look.isForced, look.lineWidth, look.isHorizontal, at);
-        return { nodes: painter.all(id, shape) };
-      },
+      render: ({ scales }) => ({ nodes: new ShapePainter(look, scales).all(id, shape) }),
     }));
   }
 }

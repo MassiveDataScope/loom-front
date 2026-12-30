@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { TabularSource } from "../data/index.js";
 import { BarDrawing } from "./bar-drawing.js";
-import { BarModels } from "./bar-models.js";
+import { BarSeries } from "./bar-series.js";
 import { BarStack, type BarLayout } from "./bar-stack.js";
 import { BarTableSource } from "./bar-table-source.js";
 import type { ChartProps } from "./chart-props.js";
@@ -119,10 +119,11 @@ export function BarChart({
     labels,
     onProblem,
   });
-  const model = data && !refused ? BarModels.of(data, styles, firstRow, layout, labels) : undefined;
+  const model = data && !refused ? new BarSeries(data, styles, firstRow).modelFor(layout, labels) : undefined;
   const content = useMemo(() => {
     if (!data || refused) return undefined;
-    return BarDrawing.of(data, styles, { firstRow, layout, orientation, references, formatNumber: formatAxis });
+    const bars = new BarSeries(data, styles, firstRow);
+    return new BarDrawing(bars, { layout, orientation, references, formatNumber: formatAxis });
   }, [data, refused, references, styles, firstRow, layout, orientation, formatAxis]);
 
   return (

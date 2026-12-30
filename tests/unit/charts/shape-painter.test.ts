@@ -3,7 +3,11 @@ import { ShapePainter } from "../../../src/charts/engine/shape-painter";
 
 const tiles = [{ x1: 10, x2: 10, y1: 0, y2: 20 }];
 const layer = { paint: "red", texture: "solid", forcedTexture: "diagonal", tiles } as const;
-const painter = (isForced: boolean) => new ShapePainter("red", isForced, 2, false, (x, y) => [x, y]);
+const painter = (isForced: boolean) => {
+  const look = { paint: "red", isForced, lineWidth: 2, isHorizontal: false, x: (value: number) => value };
+  const scale = { map: (value: number | Date) => Number(value) };
+  return new ShapePainter(look, { x: scale, y: scale });
+};
 
 describe("ShapePainter over tiles", () => {
   it("keeps a tile too short to see at its minimum width", () => {
