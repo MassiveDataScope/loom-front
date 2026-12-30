@@ -108,6 +108,7 @@
 /* As narrow as its padding, which the label covers. */
 .table .check {
   inline-size: 1%;
+  block-size: var(--nt-size-control); /* the least a row measures, so that no two boxes share a tap */
   padding: 0 calc(var(--nt-size-control) / 2);
 }
 
@@ -121,7 +122,6 @@
   inset: 0;
   display: grid;
   place-items: center;
-  min-block-size: var(--nt-size-control);
   cursor: pointer;
 }
 

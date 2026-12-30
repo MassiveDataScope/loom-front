@@ -10,6 +10,8 @@ export type TabularCloseReason = Extract<TabularCompleteness, "complete" | "inco
 
 export interface DataColumn {
   readonly name: string;
+  /** What to show instead of the name. Files and keys keep the name. */
+  readonly label?: string | undefined;
   /** The type as its format spells it: `int64` in JSON, `Int64` in Arrow. */
   readonly type: string;
   readonly isNullable: boolean;

@@ -51,3 +51,18 @@ export function Export({ account }: { readonly account: SessionAccount | undefin
   (`data`) is the same file.
 - `Can` takes one role or several, of which any one is enough, and a `fallback`. There is no role hierarchy; for the
   question alone, read `account.roles`.
+
+## Words
+
+What `labels` replaces, with its default. A key that is a function is shown with a sample call.
+
+`CsvButton`, `DEFAULT_CSV_BUTTON_LABELS`:
+
+<!-- DEFAULT_CSV_BUTTON_LABELS:start -->
+
+| Key        | Default                                          |
+| ---------- | ------------------------------------------------ |
+| `download` | `Download CSV`                                   |
+| `partial`  | `Partial data: the file is not the whole answer` |
+
+<!-- DEFAULT_CSV_BUTTON_LABELS:end -->

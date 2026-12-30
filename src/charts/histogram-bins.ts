@@ -1,3 +1,4 @@
+import { ColumnTitles } from "../data/column-titles.js";
 import type { TabularSource } from "../data/index.js";
 import { Edges } from "./edges.js";
 
@@ -12,7 +13,7 @@ export interface HistogramBin {
 /** The values of a column counted into intervals of equal width. */
 export class HistogramBins {
   private constructor(
-    readonly columnName: string,
+    readonly columnTitle: string,
     readonly bins: readonly HistogramBin[],
     /** Rows with no number to count: null, not a number or not finite. */
     readonly excluded: number,
@@ -38,16 +39,17 @@ export class HistogramBins {
     const { rowCount } = source.getSnapshot();
     const { values, lowest, highest } = HistogramBins.numbersOf(source, index);
     const excluded = rowCount - values.length;
-    if (values.length === 0) return new HistogramBins(column, [], excluded);
+    const title = new ColumnTitles(columns).titleAt(index);
+    if (values.length === 0) return new HistogramBins(title, [], excluded);
     if (lowest === highest) {
       const only = { from: lowest - 0.5, to: lowest + 0.5, includesTo: true, count: values.length };
-      return new HistogramBins(column, [only], excluded);
+      return new HistogramBins(title, [only], excluded);
     }
     const edges =
       binCount === undefined
         ? Edges.round(lowest, highest, Math.ceil(Math.log2(values.length)) + 1)
         : Edges.even(lowest, highest, binCount);
-    return new HistogramBins(column, HistogramBins.counted(edges, values), excluded);
+    return new HistogramBins(title, HistogramBins.counted(edges, values), excluded);
   }
 
   /** The numbers of a column, with the lowest and the highest of them. */

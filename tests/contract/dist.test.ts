@@ -40,7 +40,7 @@ const LISTING_PIECES = [
   "SORT_DIRECTIONS",
   "BulkActions",
   "DEFAULT_BULK_ACTIONS_LABELS",
-  "DEFAULT_TABLE_CHECKED_LABELS",
+  "DEFAULT_TABLE_CHECKS_LABELS",
 ];
 const QUERY_LAYER = ["QueryStore", "QueryStoreProvider", "useRead", "useCommand", "QueryView", "DEFAULT_QUERY_LABELS"];
 /** What the form kit adds to `ui`, beyond the pieces it composes (spec 014, delivery 4). */
@@ -72,12 +72,12 @@ const IMAGE_BUDGET_BYTES = 2 * 1024;
 /**
  * What the span adds to the charts that take it (spec 014, delivery 6c). It lives inside them, so it is measured against
  * what the three downloaded before it, at commit 966258f and compressed on Linux as in CI: a Mac's zlib gives 24 B less.
- * What was added to those three later and is not the span's: 53 B of fixes to every chart, and 34 B of `Button`, which
- * learnt to be busy.
+ * What was added to those three later and is not the span's: 53 B of fixes to every chart, 34 B of `Button`, which
+ * learnt to be busy, and 58 B of the labels a column may carry.
  */
 const SPAN_BUDGET_BYTES = 2.5 * 1024;
 const SPAN_CHARTS = ["LineChart", "AreaChart", "RangeChart"];
-const SPAN_CHARTS_BEFORE_BYTES = 22_191 + 53 + 34;
+const SPAN_CHARTS_BEFORE_BYTES = 22_191 + 53 + 34 + 58;
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
@@ -509,8 +509,8 @@ export const view: Pick<QueryViewProps<string>, "notFound" | "labels"> = { notFo
 export const pages: Pick<ui.PaginationProps, "labels"> = { labels: undefined };
 export const cursors: Pick<ui.CursorPaginationProps<string>, "labels"> = { labels: undefined };
 export const tags: Pick<ui.FilterTagsProps, "labels"> = { labels: undefined };
-export const table: Pick<ui.DataTableProps<string>, "checked"> = { checked: undefined };
-export const checked: Pick<ui.TableChecked<string>, "isDisabled" | "labels"> = {
+export const table: Pick<ui.DataTableProps<string>, "checks"> = { checks: undefined };
+export const checks: Pick<ui.TableChecks<string>, "isDisabled" | "labels"> = {
   isDisabled: undefined,
   labels: undefined,
 };
@@ -537,6 +537,21 @@ export const others: [
   { labels: undefined },
 ];
 `;
+
+/** A product that uses the whole package installs every peer of it. */
+const EVERY_PEER = [
+  ...PEERS_WITHOUT_ARROW,
+  "apache-arrow",
+  "@tanstack/charts",
+  "vitest",
+  "openapi-fetch",
+  "openapi-typescript-helpers",
+  "vite",
+];
+const EVERY_ENTRY_SOURCE = Object.entries(PACKAGE.exports)
+  .filter(([, target]) => typeof target !== "string")
+  .map(([key], index) => `export * as entry${index} from "${PACKAGE.name}/${key.slice("./".length)}";`)
+  .join("\n");
 
 const RESOLUTIONS = [
   ["NodeNext", { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext }],
@@ -572,6 +587,27 @@ describe("a consumer without apache-arrow", () => {
     const options = { ...BASE, ...resolution, exactOptionalPropertyTypes: true };
     expect(consumer.diagnosticsOf("forwarding.ts", FORWARDING_SOURCE, options)).toEqual([]);
   });
+});
+
+describe("a consumer of every entry", () => {
+  let consumer: IsolatedConsumer;
+  beforeAll(() => {
+    consumer = new IsolatedConsumer(ROOT, PACKAGE.name, EVERY_PEER);
+  });
+  afterAll(() => consumer.remove());
+
+  it.each(RESOLUTIONS)(
+    "compiles them all as %s under exactOptionalPropertyTypes, checking every declaration",
+    (name, resolution) => {
+      const options = { ...BASE, ...resolution, skipLibCheck: false, exactOptionalPropertyTypes: true };
+      // What a peer's own declarations say of this option is not the package's to fix.
+      const own = consumer
+        .diagnosticsOf(`${name}.ts`, EVERY_ENTRY_SOURCE, options)
+        .filter((diagnostic) => diagnostic.includes(PACKAGE.name) || diagnostic.startsWith(name));
+      expect(own).toEqual([]);
+    },
+    120_000,
+  );
 });
 
 describe("the documented examples", () => {

@@ -64,6 +64,18 @@ export class MarkdownPage {
     return marked.exec(this.text)?.[1];
   }
 
+  /** The first two cells of each row of the table between a list's markers, without backticks. */
+  listed(name: string): (readonly [string, string])[] | undefined {
+    const marked = new RegExp(`<!-- ${name}:start -->([\\s\\S]*?)<!-- ${name}:end -->`).exec(this.text)?.[1];
+    const [, , ...rows] = marked?.trim().split("\n") ?? [];
+    return marked === undefined
+      ? undefined
+      : rows.map((row) => {
+          const [, key = "", text = ""] = row.split("|").map((cell) => cell.trim().replace(/^`|`$/g, ""));
+          return [key, text] as const;
+        });
+  }
+
   /** The text without its fenced blocks, where a `#` or a bracket is only code. */
   private prose(): string {
     return this.text.replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1[ \t]*$/gm, "");

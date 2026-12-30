@@ -307,6 +307,38 @@ test.describe("checking rows", () => {
     expect(await scrolled()).toEqual(before);
   });
 
+  test("gives each box a place of its own to press, as tall as a finger needs on a phone", async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page);
+    const areas = await dataRows(lamps(page)).evaluateAll((rows) =>
+      rows.map((row) => {
+        const { top, bottom } = row.querySelector("label")!.getBoundingClientRect();
+        return { top, bottom };
+      }),
+    );
+    expect(Math.min(...areas.map(({ top, bottom }) => bottom - top))).toBeGreaterThanOrEqual(isMobile ? 43 : 24);
+    areas.slice(1).forEach(({ top }, index) => expect(top).toBeGreaterThanOrEqual(areas[index]!.bottom - 0.01));
+  });
+
+  test("centres each box in its row", async ({ page }) => {
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await open(page);
+      const offsets = await dataRows(lamps(page)).evaluateAll((rows) =>
+        rows.map((row) => {
+          const [line, box] = [row, row.querySelector("input")!].map((element) => element.getBoundingClientRect());
+          return Math.abs(box!.top + box!.height / 2 - (line!.top + line!.height / 2));
+        }),
+      );
+      expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
+    }
+  });
+
   test("checks by a click beside the box without selecting the row, and moves nothing", async ({ page }) => {
     for (const viewport of [
       { width: 1280, height: 900 },

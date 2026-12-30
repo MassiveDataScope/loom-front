@@ -125,3 +125,23 @@ This block is `tests/docs/readme-server-notices-example.tsx`, which its test run
   notification brings back the page that raised it, and never opens an address the server sent.
 - **Where it cannot.** `permission` is `unavailable` without HTTPS and in browsers that lack it. Chrome on Android
   refuses this kind of notification, so there the notice shows only inside the page.
+
+## Words
+
+What `labels` replaces, with its default. A key that is a function is shown with a sample call.
+
+`NoticeRegion`, `DEFAULT_NOTICE_LABELS`:
+
+<!-- DEFAULT_NOTICE_LABELS:start -->
+
+| Key                                   | Default               |
+| ------------------------------------- | --------------------- |
+| `region`                              | `Notifications`       |
+| `close`                               | `Close`               |
+| `tones.info`                          | `Info`                |
+| `tones.success`                       | `Success`             |
+| `tones.warning`                       | `Warning`             |
+| `tones.error`                         | `Error`               |
+| `announce("Info", "Saved", "3 rows")` | `Info: Saved. 3 rows` |
+
+<!-- DEFAULT_NOTICE_LABELS:end -->

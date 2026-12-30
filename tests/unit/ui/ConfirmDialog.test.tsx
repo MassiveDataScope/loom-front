@@ -140,6 +140,13 @@ describe("ConfirmDialog", () => {
     }
   });
 
+  it("puts the busy ring on the confirmation alone", () => {
+    render(<Fixture isBusy />);
+
+    expect(Asked.confirm.dataset.busy).toBe("true");
+    expect(Asked.cancel.dataset.busy).toBeUndefined();
+  });
+
   it("can be cancelled but not confirmed while confirming is disabled", () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();

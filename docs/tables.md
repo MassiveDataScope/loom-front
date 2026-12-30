@@ -71,7 +71,8 @@ export function Stock() {
 - A sortable header without an order shows `⇅`; the sorted one shows `↑` or `↓`.
 - The selected row is brought into view when the table arrives or the selection comes from outside. Give the frame a
   height with `className` and the header stays at its top, never over the row in use. `ref` gives `focusRow(key)`, to
-  give the focus back after closing a panel.
+  give the focus back after closing a panel. In a table with `checks` and no `selection` it focuses the row's checkbox,
+  and returns `false` for a disabled or absent row.
 - With `sorting` (`{ current, onSort }`) each column marked `isSortable` has a button in its header. A column's
   `className` goes on its header and cells, to hide it on a narrow screen. Keep `columns` and `rows` between draws and
   selecting redraws only two rows.
@@ -89,7 +90,7 @@ export function Stock() {
 
 ## Checking several rows
 
-`checked` (`{ keys, onChange, rowLabel, isDisabled?, labels? }`) adds a first column of checkboxes. It is apart from
+`checks` (`{ keys, onChange, rowLabel, isDisabled?, labels? }`) adds a first column of checkboxes. It is apart from
 `selection`, which stays the one current row: a table may have either or both. `BulkActions` is the bar above it, with
 the count, your actions and a button that unchecks everything.
 
@@ -104,7 +105,7 @@ const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
   columns={COLUMNS}
   rows={rows}
   rowKey={(part) => part.id}
-  checked={{ keys, onChange: setKeys, rowLabel: (part) => `Select ${part.name}` }}
+  checks={{ keys, onChange: setKeys, rowLabel: (part) => `Select ${part.name}` }}
 />
 ```
 
@@ -118,5 +119,239 @@ const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
   them when you change page if they should not last.
 - `BulkActions` stays with `count` 0, its actions hidden in place, so that checking the first row does not move the
   table; keep the sentences of `labels.count` about as long as each other, or a narrow bar may wrap differently. When the count reaches 0 and the focus was on one of them, it goes to the bar. It never moves a focus that
-  is elsewhere: after a `ConfirmDialog` whose button is gone, give it back with `focusRow(key)`.
+  is elsewhere: after a `ConfirmDialog` whose button is gone, give it back with `focusRow(key)`, or to something
+  that stays when that row may be gone or can no longer be checked.
 - A checked row has its own ground (`--nt-color-row-checked`); the selected one keeps the selection's.
+
+## A whole listing screen
+
+A read with its progress and errors, a filter, checked rows, an action on them that asks first, a notice and the focus
+given back. The `ApiError` of a refused reservation stays in the dialog, and `NoticeRegion` (once, at the root of the
+product) shows the notice.
+
+<!-- readme-listing-example:start -->
+
+```tsx
+import type { NoticeCenter } from "@massivedatascope/loom-front/core";
+import { QueryView, useCommand, useRead, type Read } from "@massivedatascope/loom-front/query";
+import {
+  BulkActions,
+  Button,
+  ConfirmDialog,
+  DataTable,
+  ErrorNotice,
+  FacetList,
+  FilterTags,
+  type DataTableColumn,
+  type FacetOption,
+} from "@massivedatascope/loom-front/ui";
+import { useEffect, useRef, useState, type RefObject } from "react";
+
+interface Part {
+  readonly id: string;
+  readonly name: string;
+  readonly stock: number;
+}
+
+export interface PartsPage {
+  readonly parts: readonly Part[];
+  readonly materials: readonly FacetOption[];
+}
+
+export interface PartsListingProps {
+  /** A read of the parts of one material, or of all of them. */
+  partsOf(material: string | null): Read<PartsPage>;
+  reserve(ids: readonly string[]): Promise<void>;
+  readonly notices: NoticeCenter;
+}
+
+const COLUMNS: readonly DataTableColumn<Part>[] = [
+  { key: "name", header: "Part", cell: (part) => part.name, isRowHeader: true },
+  { key: "stock", header: "Stock", cell: (part) => part.stock, alignment: "end" },
+];
+
+export function PartsListing({ partsOf, reserve, notices }: PartsListingProps) {
+  const [material, setMaterial] = useState<string | null>(null);
+  const query = useRead(partsOf(material), { keepsPrevious: true });
+  return (
+    <QueryView query={query}>
+      {({ parts, materials }) => (
+        <div className="listing">
+          <FacetList
+            label="Material"
+            all={{ label: "All materials" }}
+            options={materials}
+            selected={material}
+            onChoose={setMaterial}
+          />
+          <div>
+            <FilterTags
+              label="Filters in force"
+              tags={materials.filter(({ key }) => key === material).map(({ key, label }) => ({ key, name: label }))}
+              onChoose={() => setMaterial(null)}
+            />
+            <ReservableParts parts={parts} reserve={reserve} notices={notices} />
+          </div>
+        </div>
+      )}
+    </QueryView>
+  );
+}
+
+type ReservablePartsProps = Pick<PartsListingProps, "reserve" | "notices"> & Pick<PartsPage, "parts">;
+
+function ReservableParts({ parts, reserve, notices }: ReservablePartsProps) {
+  const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
+  const region = useRef<HTMLElement>(null);
+  const reservation = useReservation(region, reserve, notices, () => setKeys(new Set()));
+  return (
+    <section ref={region} tabIndex={-1} aria-label="Parts to reserve">
+      <BulkActions count={keys.size} onClear={() => setKeys(new Set())}>
+        <Button variant="primary" onClick={reservation.ask}>
+          Reserve
+        </Button>
+      </BulkActions>
+      <DataTable
+        label="Parts"
+        columns={COLUMNS}
+        rows={parts}
+        rowKey={(part) => part.id}
+        checks={{
+          keys,
+          onChange: setKeys,
+          rowLabel: (part) => `Select ${part.name}`,
+          isDisabled: (part) => part.stock === 0,
+        }}
+      />
+      <ConfirmDialog
+        isOpen={reservation.isAsked}
+        title={`Reserve ${keys.size} parts?`}
+        confirmLabel="Yes, reserve"
+        isBusy={reservation.isSending}
+        onConfirm={() => reservation.send([...keys])}
+        onCancel={reservation.cancel}
+      >
+        {reservation.failure ? <ErrorNotice error={reservation.failure} /> : null}
+      </ConfirmDialog>
+    </section>
+  );
+}
+
+/** Asks, sends, says how it went and gives the focus back to the listing. */
+function useReservation(
+  region: RefObject<HTMLElement | null>,
+  reserve: PartsListingProps["reserve"],
+  notices: NoticeCenter,
+  onDone: () => void,
+) {
+  const isFocusDue = useRef(false);
+  const [isAsked, setIsAsked] = useState(false);
+  const command = useCommand({
+    send: async (ids: readonly string[]) => {
+      await reserve(ids);
+      notices.notify({ tone: "success", title: "Parts reserved" });
+      isFocusDue.current = true;
+      onDone();
+      setIsAsked(false);
+    },
+    refreshes: [["parts"]],
+  });
+  // The button that opened the dialog is hidden once nothing is checked, and the rows are about to be read again: the
+  // focus goes to what stays.
+  useEffect(() => {
+    if (isAsked || !isFocusDue.current) return;
+    region.current?.focus();
+    isFocusDue.current = false;
+  }, [isAsked, region]);
+  return {
+    isAsked,
+    isSending: command.state.status === "sending",
+    failure: command.state.status === "failed" ? command.state.error : undefined,
+    send: command.send,
+    ask: () => {
+      command.reset();
+      setIsAsked(true);
+    },
+    cancel: () => setIsAsked(false),
+  };
+}
+```
+
+<!-- readme-listing-example:end -->
+
+`FacetList` is a column of choices: give it one beside the table, and stack them on a narrow screen.
+
+```css
+.listing {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: var(--nt-space-4);
+  align-items: start;
+}
+
+@media (max-width: 40rem) {
+  .listing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+```
+
+## Words
+
+What `labels` replaces, with its default. A key that is a function is shown with a sample call.
+
+The checkboxes of `DataTable`, `DEFAULT_TABLE_CHECKS_LABELS`:
+
+<!-- DEFAULT_TABLE_CHECKS_LABELS:start -->
+
+| Key   | Default                        |
+| ----- | ------------------------------ |
+| `all` | `Select all rows on this page` |
+
+<!-- DEFAULT_TABLE_CHECKS_LABELS:end -->
+
+`BulkActions`, `DEFAULT_BULK_ACTIONS_LABELS`:
+
+<!-- DEFAULT_BULK_ACTIONS_LABELS:start -->
+
+| Key        | Default           |
+| ---------- | ----------------- |
+| `group`    | `Selected rows`   |
+| `count(3)` | `3 selected`      |
+| `clear`    | `Clear selection` |
+
+<!-- DEFAULT_BULK_ACTIONS_LABELS:end -->
+
+`Pagination`, `DEFAULT_PAGINATION_LABELS`:
+
+<!-- DEFAULT_PAGINATION_LABELS:start -->
+
+| Key                 | Default       |
+| ------------------- | ------------- |
+| `previous`          | `Previous`    |
+| `next`              | `Next`        |
+| `range(1, 50, 120)` | `1–50 of 120` |
+
+<!-- DEFAULT_PAGINATION_LABELS:end -->
+
+`CursorPagination`, `DEFAULT_CURSOR_PAGINATION_LABELS`:
+
+<!-- DEFAULT_CURSOR_PAGINATION_LABELS:start -->
+
+| Key     | Default      |
+| ------- | ------------ |
+| `first` | `First page` |
+| `next`  | `Next`       |
+
+<!-- DEFAULT_CURSOR_PAGINATION_LABELS:end -->
+
+`FilterTags`, `DEFAULT_FILTER_TAGS_LABELS`:
+
+<!-- DEFAULT_FILTER_TAGS_LABELS:start -->
+
+| Key                  | Default           |
+| -------------------- | ----------------- |
+| `remove("list.csv")` | `Remove list.csv` |
+| `idle`               | `Not filtering`   |
+
+<!-- DEFAULT_FILTER_TAGS_LABELS:end -->

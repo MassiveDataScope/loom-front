@@ -5,6 +5,7 @@ import { recordBatchOf } from "../../support/test-vectors";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CellFormatter, ResultBuffer } from "../../../src/arrow";
 import { createRef } from "react";
+import { JsonTable } from "../../../src/data";
 import { ResultsGrid, type ResultsGridHandle } from "../../../src/grid";
 
 beforeAll(stubJsdomLayout);
@@ -43,6 +44,19 @@ describe("ResultsGrid", () => {
     const rows = within(grid).getAllByRole("row");
     expect(rows.length).toBeGreaterThan(2);
     expect(rows.length).toBeLessThan(60);
+  });
+
+  it("heads a column, and titles the detail of its cells, with its label where it has one", () => {
+    const source = new JsonTable({ columns: [{ name: "stock_qty", type: "int64", label: "In stock" }] });
+    source.open();
+    source.append([{ stock_qty: 4 }]);
+    render(<ResultsGrid buffer={source} status={{ kind: "complete" }} />);
+
+    expect(screen.getByRole("columnheader").textContent).toContain("In stock");
+    expect(screen.getByRole("columnheader").textContent).not.toContain("stock_qty");
+    fireEvent.doubleClick(screen.getByRole("gridcell"));
+    expect(screen.getByRole("dialog").textContent).toContain("In stock");
+    expect(screen.getByRole("dialog").textContent).not.toContain("stock_qty");
   });
 
   it("shows column names with their Arrow type and exact cell values", () => {

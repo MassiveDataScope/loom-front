@@ -15,6 +15,8 @@ export type JsonColumnType = (typeof JSON_COLUMN_TYPES)[number];
 export interface JsonColumn {
   /** The key of its value in each row. */
   readonly name: string;
+  /** What screens show instead of the name. Files and keys keep the name. */
+  readonly label?: string | undefined;
   readonly type: JsonColumnType;
   /** Whether a row may hold a null or leave the key out; true by default. */
   readonly isNullable?: boolean;

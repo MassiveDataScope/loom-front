@@ -1,8 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import * as charts from "../../src/charts";
+import * as grid from "../../src/grid";
+import * as query from "../../src/query";
 import * as ui from "../../src/ui";
 import { Documentation } from "../support/documentation";
+import { LabelList } from "../support/label-list";
 import { MarkdownPage } from "../support/markdown-page";
 import { ScratchRepositories } from "../support/scratch-repositories";
 
@@ -146,6 +150,22 @@ describe("the pieces of ui", () => {
 
     expect(pieces).toEqual(expect.arrayContaining(["Button", "ColumnType", "ThemePreference"]));
     expect(documentation.undocumented(pieces)).toEqual([]);
+  });
+});
+
+describe("the words the guides list", () => {
+  const exported = Object.entries({ ...ui, ...grid, ...charts, ...query }).filter(([name]) =>
+    /^DEFAULT_\w+_LABELS$/.test(name),
+  );
+
+  it("are read from the lists the package exports", () => {
+    expect(exported.map(([name]) => name)).toEqual(
+      expect.arrayContaining(["DEFAULT_CHART_LABELS", "DEFAULT_FORM_LABELS", "DEFAULT_QUERY_LABELS"]),
+    );
+  });
+
+  it.each(exported)("are each key and default of %s, in one guide", (name, labels) => {
+    expect(documentation.listed(name)).toEqual(new LabelList(labels as object).rows);
   });
 });
 

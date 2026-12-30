@@ -15,12 +15,15 @@ export interface QueryViewProps<Value> {
 
 const NOT_FOUND = 404;
 const NO_RESPONSE = 0;
+const FIRST_SERVER_ERROR = 500;
 
 /** Draws a read: progress, its content, or what failed, with a retry only where trying again may help. */
 export function QueryView<Value>({ query, children, notFound, labels: labelOverrides }: QueryViewProps<Value>) {
   const { state, retry } = query;
   const labels = { ...DEFAULT_QUERY_LABELS, ...labelOverrides };
-  const retryOf = (error: ApiError) => (error.isRetryable || error.status === NO_RESPONSE ? retry : undefined);
+  // Any server error too: this is a read a person asks to repeat, so repeating it does no harm.
+  const retryOf = (error: ApiError) =>
+    error.isRetryable || error.status === NO_RESPONSE || error.status >= FIRST_SERVER_ERROR ? retry : undefined;
 
   if (state.status === "loading") return <Progress label={labels.loading} />;
   if (state.status === "failed") {

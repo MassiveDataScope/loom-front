@@ -1,7 +1,13 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { DataTable, type DataTableColumn, type DataTableProps, type TableChecked } from "../../../src/ui";
+import { createRef, useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DataTable,
+  type DataTableColumn,
+  type DataTableHandle,
+  type DataTableProps,
+  type TableChecks,
+} from "../../../src/ui";
 
 interface Part {
   readonly id: string;
@@ -32,11 +38,11 @@ afterEach(() => {
   drawn.mockReset();
 });
 
-type CheckedPartsProps = Pick<DataTableProps<Part>, "selection" | "empty"> & {
+type CheckedPartsProps = Pick<DataTableProps<Part>, "selection" | "empty" | "ref"> & {
   readonly initial?: readonly string[];
   readonly rows?: readonly Part[];
   readonly disabled?: readonly string[];
-  readonly labels?: TableChecked<Part>["labels"];
+  readonly labels?: TableChecks<Part>["labels"];
   readonly onChange?: (keys: ReadonlySet<string>) => void;
 };
 
@@ -48,7 +54,7 @@ function CheckedParts({ initial = [], rows = PARTS, disabled = [], labels, onCha
       columns={COLUMNS}
       rows={rows}
       rowKey={(part) => part.id}
-      checked={{
+      checks={{
         keys,
         onChange: (next) => {
           setKeys(next);
@@ -131,7 +137,7 @@ describe("a table with checkboxes only", () => {
         columns={COLUMNS}
         groups={[{ key: "one", heading: "Shelf one", rows: PARTS }]}
         rowKey={(part) => part.id}
-        checked={{ keys: new Set(), onChange: () => undefined, rowLabel: (part) => part.name }}
+        checks={{ keys: new Set(), onChange: () => undefined, rowLabel: (part) => part.name }}
       />,
     );
     expect(screen.getByRole("rowheader", { name: "Shelf one" }).getAttribute("colspan")).toBe("2");
@@ -265,6 +271,43 @@ describe("checkboxes in a grid", () => {
   });
 });
 
+describe("focusRow on a table with checkboxes only", () => {
+  const reveal = vi.fn();
+  beforeEach(() => (Element.prototype.scrollIntoView = reveal));
+  afterEach(() => reveal.mockReset());
+
+  it("focuses the checkbox of the row and brings its cell into view", () => {
+    const handle = createRef<DataTableHandle>();
+    render(<CheckedParts ref={handle} />);
+
+    expect(handle.current?.focusRow("b")).toBe(true);
+
+    expect(document.activeElement).toBe(Checks.of("Bolt"));
+    expect(reveal.mock.contexts).toEqual([Checks.of("Bolt").closest("td")]);
+  });
+
+  it.each([
+    ["a disabled row", "b"],
+    ["a row that is not there", "z"],
+  ])("says no for %s and leaves the focus where it was", (_what, key) => {
+    const handle = createRef<DataTableHandle>();
+    render(<CheckedParts ref={handle} disabled={["b"]} />);
+
+    expect(handle.current?.focusRow(key)).toBe(false);
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("still focuses the row itself in a table that selects, disabled or not", () => {
+    const handle = createRef<DataTableHandle>();
+    render(<CheckedParts ref={handle} disabled={["b"]} selection={Checks.selecting()} />);
+
+    expect(handle.current?.focusRow("b")).toBe(true);
+
+    expect(document.activeElement).toBe(Checks.rowOf("Bolt"));
+  });
+});
+
 it("keeps the header mixed while the host has not taken the change", () => {
   render(
     <DataTable
@@ -272,7 +315,7 @@ it("keeps the header mixed while the host has not taken the change", () => {
       columns={COLUMNS}
       rows={PARTS}
       rowKey={(part) => part.id}
-      checked={{ keys: new Set(["a"]), onChange: vi.fn(), rowLabel: (part) => `Select ${part.name}` }}
+      checks={{ keys: new Set(["a"]), onChange: vi.fn(), rowLabel: (part) => `Select ${part.name}` }}
     />,
   );
 

@@ -68,6 +68,8 @@ export function BikeActions({ rename, retire }: BikeActionsProps) {
 - `TextField`, `TextAreaField`, `NumberField`, `FileField`, `SelectField`, `CheckboxField`, `RadioField` and `DateField` take a `name`, a `label`, and optionally a
   `hint`, an `error` of your own and `isLabelHidden`; the rest goes to the native control, except on `FileField`, which
   takes the props listed below.
+- `SelectField` takes `options`, a list of `{ value, label }`, both strings. Start with `{ value: "", label: "…" }` to
+  make the person choose.
 - A violation is shown beside the field on screen whose `name` is its `field`, so give each field of a form its own. The others are listed at the top of the
   form, so none is lost, also with fields that come and go.
 - When a new list of violations arrives, by identity, the focus goes to the first wrong field of the page, or else to
@@ -99,7 +101,7 @@ import { Button, ErrorNotice, FileField, Form, NumberField, TextAreaField } from
 import { useRef } from "react";
 
 interface PassengerUploadProps {
-  /** Posts the body as it is: `client.api.POST("/passengers", { body: body as never })`. */
+  /** `client.api.POST("/passengers", { body: { list: "" }, bodySerializer: () => body })` sends the form itself. */
   upload(body: FormData): Promise<void>;
 }
 
@@ -140,9 +142,57 @@ export function PassengerUpload({ upload }: PassengerUploadProps) {
 - The server must always check the type and the size again: this check is only a help to the person.
 - `required` is only said to the person: `Form` does not stop an incomplete send, and the server answers with a violation
   of the field. A file field left empty goes in the `FormData` as a file with no name and no bytes.
-- `LoomClient` sends a `FormData` as it is. The cast is needed because `openapi-typescript` types a multipart body as an
-  object of its fields.
+- `LoomClient` sends a `FormData` as it is. `openapi-typescript` types a multipart body as an object of its fields, so
+  give one that fits the type and send the form with `bodySerializer: () => form`: what `body` holds is never sent.
 - Put extensions in `accept` (`.csv`), not only types: the system decides the type of a file, and Windows calls many a
   `.csv` something else than `text/csv`.
 - `timeoutMs` of `LoomClient` also counts the time the upload takes, so a slow one ends as `unconfirmed` although the
   server may have taken it. Upload with a client that has a longer limit.
+
+## Words
+
+What `labels` replaces, with its default. A key that is a function is shown with a sample call.
+
+`Form`, `DEFAULT_FORM_LABELS`:
+
+<!-- DEFAULT_FORM_LABELS:start -->
+
+| Key        | Default                                     |
+| ---------- | ------------------------------------------- |
+| `unplaced` | `These could not be shown next to a field:` |
+
+<!-- DEFAULT_FORM_LABELS:end -->
+
+`ConfirmDialog`, `DEFAULT_CONFIRM_DIALOG_LABELS`:
+
+<!-- DEFAULT_CONFIRM_DIALOG_LABELS:start -->
+
+| Key        | Default                                     |
+| ---------- | ------------------------------------------- |
+| `unplaced` | `These could not be shown next to a field:` |
+| `cancel`   | `Cancel`                                    |
+
+<!-- DEFAULT_CONFIRM_DIALOG_LABELS:end -->
+
+`PeriodField`, `DEFAULT_PERIOD_LABELS`:
+
+<!-- DEFAULT_PERIOD_LABELS:start -->
+
+| Key        | Default                       |
+| ---------- | ----------------------------- |
+| `from`     | `From`                        |
+| `to`       | `To`                          |
+| `inverted` | `The start is after the end.` |
+
+<!-- DEFAULT_PERIOD_LABELS:end -->
+
+`FileField`, `DEFAULT_FILE_FIELD_LABELS`:
+
+<!-- DEFAULT_FILE_FIELD_LABELS:start -->
+
+| Key                             | Default                                          |
+| ------------------------------- | ------------------------------------------------ |
+| `tooLarge("list.csv", 5000000)` | `list.csv is over the limit of 5,000,000 bytes.` |
+| `wrongType("list.csv")`         | `list.csv is not an accepted type.`              |
+
+<!-- DEFAULT_FILE_FIELD_LABELS:end -->

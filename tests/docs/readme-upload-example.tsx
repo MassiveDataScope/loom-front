@@ -3,7 +3,7 @@ import { Button, ErrorNotice, FileField, Form, NumberField, TextAreaField } from
 import { useRef } from "react";
 
 interface PassengerUploadProps {
-  /** Posts the body as it is: `client.api.POST("/passengers", { body: body as never })`. */
+  /** `client.api.POST("/passengers", { body: { list: "" }, bodySerializer: () => body })` sends the form itself. */
   upload(body: FormData): Promise<void>;
 }
 

@@ -1,5 +1,6 @@
 import type { VirtualItem } from "@tanstack/react-virtual";
 import type { ReactNode } from "react";
+import { ColumnTitles } from "../data/column-titles.js";
 import type { DataColumn, TabularSource } from "../data/index.js";
 import { TypeBadge, type Column } from "../ui/index.js";
 import { HEADER_ROW } from "./grid-places.js";
@@ -70,7 +71,7 @@ export function HeaderRow({
             onFocus={() => onFocusColumn(item.index)}
           >
             <TypeBadge family={column.type.family} variant="plain" />
-            <span className={styles.columnName}>{column.name}</span>
+            <span className={styles.columnName}>{new ColumnTitles(fields).titleAt(item.index)}</span>
             {renderHeaderMenu ? (
               <span className={styles.headerMenu}>{renderHeaderMenu({ index: item.index, column })}</span>
             ) : null}

@@ -32,13 +32,12 @@ export class Documentation {
 
   /** The code of the example `name`, which must be in exactly one place of the README and `docs/`. */
   example(name: string): string {
-    const pages = ["README.md", ...this.docs()].map((path) => this.page(path));
-    const places = pages.reduce((total, page) => total + page.markers(name), 0);
-    const code = pages.find((page) => page.markers(name) > 0)?.block(name);
-    if (places !== 1 || code === undefined) {
-      throw new Error(`The example "${name}" is in ${places} places; it must be one fenced block in one of them`);
-    }
-    return code;
+    return this.marked(name, "one fenced block", (page) => page.block(name));
+  }
+
+  /** The rows of the table marked `name`, which must be in exactly one place of the README and `docs/`. */
+  listed(name: string): (readonly [string, string])[] {
+    return this.marked(name, "one table", (page) => page.listed(name));
   }
 
   /** `page -> link` for every link to a file or an anchor that does not exist. */
@@ -115,6 +114,17 @@ export class Documentation {
       .filter((name) => name.endsWith(".md"))
       .sort()
       .map((name) => `skills/${name}`);
+  }
+
+  private marked<Found>(name: string, shape: string, read: (page: MarkdownPage) => Found | undefined): Found {
+    const pages = ["README.md", ...this.docs()].map((path) => this.page(path));
+    const places = pages.reduce((total, page) => total + page.markers(name), 0);
+    const holder = pages.find((page) => page.markers(name) > 0);
+    const found = holder && read(holder);
+    if (places !== 1 || found === undefined) {
+      throw new Error(`The example "${name}" is in ${places} places; it must be ${shape} in one of them`);
+    }
+    return found;
   }
 
   private linksWhere(paths: readonly string[], isReported: (from: string, link: string) => boolean): string[] {

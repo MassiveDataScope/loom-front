@@ -17,8 +17,8 @@ export interface BulkActionsProps {
  * The bar above a table with checkboxes. It is there with nothing checked too: checking the first row then moves no
  * row under the pointer, and the region that announces the count already exists when it changes.
  */
-export function BulkActions({ count, labels, children, onClear }: BulkActionsProps) {
-  const text = { ...DEFAULT_BULK_ACTIONS_LABELS, ...labels };
+export function BulkActions({ count, labels: labelOverrides, children, onClear }: BulkActionsProps) {
+  const labels = { ...DEFAULT_BULK_ACTIONS_LABELS, ...labelOverrides };
   const groupRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -31,18 +31,18 @@ export function BulkActions({ count, labels, children, onClear }: BulkActionsPro
     <div
       ref={groupRef}
       role="group"
-      aria-label={text.group}
+      aria-label={labels.group}
       tabIndex={-1}
       data-active={count > 0 || undefined}
       className={styles.bar}
     >
       <span role="status" className={styles.count}>
-        {text.count(count)}
+        {labels.count(count)}
       </span>
       <div ref={actionsRef} inert={count === 0} className={styles.actions}>
         {children}
         <Button variant="quiet" onClick={onClear}>
-          {text.clear}
+          {labels.clear}
         </Button>
       </div>
     </div>

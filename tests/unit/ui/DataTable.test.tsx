@@ -653,7 +653,7 @@ describe("the table's handle", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("cannot focus a row of a table without selection", () => {
+  it("cannot focus a row of a table without selection or checkboxes", () => {
     const handle = createRef<DataTableHandle>();
     render(<PartsTable ref={handle} />);
     expect(handle.current?.focusRow("a")).toBe(false);

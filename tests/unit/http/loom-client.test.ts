@@ -89,6 +89,19 @@ describe("LoomClient", () => {
     expect(body).toContain("name\nAna\n");
   });
 
+  // As docs/forms.md says: no cast, and the typed body is never sent.
+  it("sends the FormData its bodySerializer gives in place of the typed body", async () => {
+    const { client, sent } = new RecordingClient({ tokenSource });
+    const form = new FormData();
+    form.append("passengers", new File(["name\nAna\n"], "list.csv", { type: "text/csv" }));
+
+    await client.api.POST("/uploads", { body: { passengers: "" }, bodySerializer: () => form });
+
+    const [request] = sent();
+    expect(request?.headers.get("content-type")).toMatch(/^multipart\/form-data; boundary=\S+$/);
+    expect(await request!.text()).toContain('name="passengers"; filename="list.csv"');
+  });
+
   it("sends the token of its TokenSource, asked on every request", async () => {
     const tokens = ["first", "renewed"];
     const tokenSource: TokenSource = { loadToken: vi.fn(async () => tokens.shift() ?? null) };

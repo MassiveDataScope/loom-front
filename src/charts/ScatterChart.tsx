@@ -40,7 +40,7 @@ export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: 
       glyph: { shape: POINT_SHAPES[SeriesPalette.variantOf(style)]! },
     })),
   );
-  const model = useMemo(() => read && new ScatterModel(read, styles, y, firstRow), [read, styles, y, firstRow]);
+  const model = useMemo(() => read && new ScatterModel(read, styles, read.yTitle, firstRow), [read, styles, firstRow]);
 
   const content = useMemo((): PlotContent | undefined => {
     if (!read || !model) return undefined;

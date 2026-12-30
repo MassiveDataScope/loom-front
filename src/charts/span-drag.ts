@@ -9,7 +9,7 @@ const MAIN_BUTTON = 1;
 /** The press a drag began with and where its pointer is now, in pixels and in the values of x. */
 class Press {
   /** Pixels between where it began and where its pointer is. */
-  private across = 0;
+  private distance = 0;
   private end: number;
   /** Whether it ever went far enough not to be a click. */
   isMarking = false;
@@ -25,13 +25,13 @@ class Press {
   }
 
   follow(pixel: number, value: number): void {
-    this.across = Math.abs(pixel - this.startPixel);
+    this.distance = Math.abs(pixel - this.startPixel);
     this.end = value;
-    this.isMarking ||= this.across >= CLICK_REACH;
+    this.isMarking ||= this.distance >= CLICK_REACH;
   }
 
   get isWide(): boolean {
-    return this.across >= CLICK_REACH && this.start !== this.end;
+    return this.distance >= CLICK_REACH && this.start !== this.end;
   }
 
   /** The span it marks now, if it marks one. */
