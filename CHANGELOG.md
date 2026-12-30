@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.0](https://github.com/MassiveDataScope/loom-front/compare/v0.5.1...v0.6.0) (2026-12-30)
+
+
+### Features
+
+* **docs:** ship the guides and an agent skill in the package ([#60](https://github.com/MassiveDataScope/loom-front/issues/60)) ([cd9199a](https://github.com/MassiveDataScope/loom-front/commit/cd9199a952c4be9c8637459eaf651b7d3a63d632))
+* **ui:** accept partial labels and publish types without arrow ([#58](https://github.com/MassiveDataScope/loom-front/issues/58)) ([b131793](https://github.com/MassiveDataScope/loom-front/commit/b1317937f7179ebb97f25e1dd08a775e0873b107))
+* **ui:** add text area, number and file fields and a busy button ([#61](https://github.com/MassiveDataScope/loom-front/issues/61)) ([b5b04ed](https://github.com/MassiveDataScope/loom-front/commit/b5b04ed25b7d37573b65d59d7572f792e995a29f))
+* **ui:** check table rows and act on them in bulk ([#62](https://github.com/MassiveDataScope/loom-front/issues/62)) ([bd2dbcf](https://github.com/MassiveDataScope/loom-front/commit/bd2dbcffdcddb2206827e2f9e3aee083d0c65999))
+* **ui:** give buttons and states a clear hierarchy ([#63](https://github.com/MassiveDataScope/loom-front/issues/63)) ([0e02c93](https://github.com/MassiveDataScope/loom-front/commit/0e02c93a40e2e6adc3420e66f9d150a73cc112ba))
+
+
+### Bug Fixes
+
+* **ui:** close menus left with Option+Tab, and test three engines ([#56](https://github.com/MassiveDataScope/loom-front/issues/56)) ([cd826ee](https://github.com/MassiveDataScope/loom-front/commit/cd826ee189c4fedf164347b5ebd19791c2c8b1bf))
+* **ui:** mend what a trial screen found before 0.6.0 ([#64](https://github.com/MassiveDataScope/loom-front/issues/64)) ([75e3159](https://github.com/MassiveDataScope/loom-front/commit/75e3159c7c70fa6c29ba2d897a8d5ec440ea9594))
+
 ## [0.5.1](https://github.com/MassiveDataScope/loom-front/compare/v0.5.0...v0.5.1) (2026-12-30)
 
 
