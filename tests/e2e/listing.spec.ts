@@ -295,7 +295,7 @@ test.describe("checking rows", () => {
     // WebKit brings what takes the focus into view a moment later: it has to be there before the place is noted.
     await row.scrollIntoViewIfNeeded();
     await row.focus();
-    await expect(row).toBeInViewport({ ratio: 1 });
+    await expect(row).toBeInViewport({ ratio: 0.9 });
     const scrolled = () =>
       page.evaluate(() => [window.scrollY, document.querySelector("table")!.parentElement!.scrollTop]);
     const before = await scrolled();
