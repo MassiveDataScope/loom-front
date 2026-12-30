@@ -6,11 +6,14 @@ import {
   CheckboxField,
   ConfirmDialog,
   DateField,
+  FileField,
   Form,
+  NumberField,
   Panel,
   PeriodField,
   RadioField,
   SelectField,
+  TextAreaField,
   TextField,
   type Period,
 } from "../src/ui";
@@ -78,9 +81,53 @@ function BookingForm() {
       />
       {wantsEmail ? <TextField name="email" label="Email" type="email" autoComplete="off" /> : null}
       <div className={styles.row}>
-        <Button type="submit" variant="primary" aria-disabled={state.status === "sending" || undefined}>
+        <Button type="submit" variant="primary" isBusy={state.status === "sending"}>
           Book
         </Button>
+      </div>
+    </Form>
+  );
+}
+
+function LuggageForm() {
+  const [weight, setWeight] = useState("");
+  const { state, send } = useCommand({
+    send: () =>
+      server.refuse([
+        new Violation("notes", "No links, please"),
+        new Violation("weight", "Over the limit"),
+        new Violation("passengers", "Ana is listed twice"),
+      ]),
+  });
+  return (
+    <Form
+      aria-label="Luggage"
+      violations={state.status === "failed" ? state.error.violations : undefined}
+      onSubmit={() => send(undefined)}
+    >
+      <TextAreaField name="notes" label="Notes" hint="What the crew should know" />
+      <div className={styles.row}>
+        <TextField name="tag" label="Tag" autoComplete="off" />
+        <NumberField
+          name="weight"
+          label="Weight"
+          unit="kg"
+          value={weight}
+          onChange={(event) => setWeight(event.target.value)}
+        />
+      </div>
+      <FileField
+        name="passengers"
+        label="Passenger list"
+        hint="A CSV of 1,000 bytes at most"
+        accept=".csv"
+        maxBytes={1000}
+      />
+      <div className={styles.row}>
+        <Button type="submit" variant="primary" isBusy={state.status === "sending"}>
+          Register luggage
+        </Button>
+        <Button type="reset">Clear</Button>
       </div>
     </Form>
   );
@@ -128,6 +175,7 @@ export function FormsDemo() {
       <QueryStoreProvider store={store}>
         <div className={styles.stack}>
           <BookingForm />
+          <LuggageForm />
           <CancelBooking />
         </div>
       </QueryStoreProvider>

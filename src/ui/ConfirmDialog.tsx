@@ -113,14 +113,15 @@ function ConfirmActions({
 }: Readonly<ConfirmActionsProps>) {
   return (
     <div className={shared.actions}>
-      <Button ref={isDangerous ? initialAction : undefined} aria-disabled={isBusy || undefined} onClick={onCancel}>
+      <Button ref={isDangerous ? initialAction : undefined} isBusy={isBusy} onClick={onCancel}>
         {cancelLabel}
       </Button>
       <Button
         ref={isDangerous ? undefined : initialAction}
         type="submit"
         variant={isDangerous ? "danger" : "primary"}
-        aria-disabled={isBusy || isConfirmDisabled || undefined}
+        isBusy={isBusy}
+        aria-disabled={isConfirmDisabled || undefined}
       >
         {confirmLabel}
       </Button>

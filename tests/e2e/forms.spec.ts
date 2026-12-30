@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { AxeFindings } from "../support/axe-findings";
 import { StrictSite } from "../support/strict-site";
@@ -20,6 +21,37 @@ class BookingPage {
 
   get confirm() {
     return this.dialog.getByRole("button", { name: "Cancel it" });
+  }
+
+  get passengers() {
+    return this.page.getByLabel("Passenger list");
+  }
+
+  get register() {
+    return this.page.getByRole("button", { name: "Register luggage" });
+  }
+
+  /** What a submission of the luggage form would carry in the file field: name and bytes of each file. */
+  async sentFiles(): Promise<string[]> {
+    return this.page.getByRole("form", { name: "Luggage" }).evaluate((form: HTMLFormElement) =>
+      new FormData(form)
+        .getAll("passengers")
+        .filter((each) => each instanceof File && each.name !== "")
+        .map((each) => `${(each as File).name}:${(each as File).size}`),
+    );
+  }
+
+  /**
+   * Gives the input files the way a drop does, past the chooser's `accept` filter. A page's script may not drop for
+   * real: this assigns the list and fires what the engine fires.
+   */
+  async hand(...names: string[]): Promise<void> {
+    await this.passengers.evaluate((input: HTMLInputElement, given) => {
+      const transfer = new DataTransfer();
+      for (const name of given) transfer.items.add(new File(["x"], name));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, names);
   }
 
   async askAllViolations(): Promise<void> {
@@ -73,6 +105,122 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
   });
 }
+
+test("sends a chosen file that does, and never one of the wrong type or too heavy", async ({ page }) => {
+  const booking = new BookingPage(page);
+  const chosen = (name: string, bytes: number) => ({ name, mimeType: "text/csv", buffer: Buffer.alloc(bytes, "x") });
+
+  await booking.passengers.setInputFiles(chosen("list.csv", 1000));
+  expect(await booking.sentFiles()).toEqual(["list.csv:1000"]);
+
+  await booking.passengers.setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from("png") });
+  await expect(booking.passengers).toHaveAccessibleDescription(/me\.png is not an accepted type\./);
+  expect(await booking.sentFiles()).toEqual([]);
+  await expect(booking.passengers).toHaveValue("");
+
+  await booking.passengers.setInputFiles(chosen("big.csv", 1001));
+  await expect(booking.passengers).toHaveAccessibleDescription(/big\.csv is over the limit of 1,000 bytes\./);
+  expect(await booking.sentFiles()).toEqual([]);
+  expect(await AxeFindings.on(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(booking.passengers).not.toHaveAttribute("aria-invalid", "true");
+  await expect(booking.passengers).toHaveAccessibleDescription("A CSV of 1,000 bytes at most");
+});
+
+test("refuses a file that reaches the input without passing the chooser, and takes one that does", async ({ page }) => {
+  const booking = new BookingPage(page);
+
+  await booking.hand("list.csv");
+  expect(await booking.sentFiles()).toEqual(["list.csv:1"]);
+
+  await booking.hand("me.png");
+  await expect(booking.passengers).toHaveAccessibleDescription(/me\.png is not an accepted type/);
+  expect(await booking.sentFiles()).toEqual([]);
+});
+
+test("takes and refuses files really dropped on the input", async ({ page, browserName, isMobile }, testInfo) => {
+  test.skip(
+    browserName !== "chromium" || isMobile,
+    "Only Chromium lets a test drop a file from outside the page, through its DevTools protocol, and a phone drags none",
+  );
+  const booking = new BookingPage(page);
+  const [list, photo] = [testInfo.outputPath("list.csv"), testInfo.outputPath("me.png")];
+  await writeFile(list, "name\nAna\n");
+  await writeFile(photo, "png");
+  const session = await page.context().newCDPSession(page);
+  const drop = async (file: string) => {
+    await booking.passengers.scrollIntoViewIfNeeded();
+    const box = (await booking.passengers.boundingBox())!;
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const data = { items: [], files: [file], dragOperationsMask: 1 };
+    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+      await session.send("Input.dispatchDragEvent", { type, ...at, data });
+    }
+  };
+
+  await drop(list);
+  await expect.poll(() => booking.sentFiles()).toEqual(["list.csv:9"]);
+
+  await drop(photo);
+  await expect(booking.passengers).toHaveAccessibleDescription(/me\.png is not an accepted type/);
+  expect(await booking.sentFiles()).toEqual([]);
+});
+
+test("moves the focus to the area, the number or the file the server refuses", async ({ page }) => {
+  for (const [field, label] of [
+    ["memo", "Memo"],
+    ["load", "Load"],
+    ["manifest", "Manifest"],
+  ] as const) {
+    await page.getByRole("button", { name: `Refuse ${field}` }).click();
+
+    const control = page.getByLabel(label, { exact: true });
+    await expect(control).toBeFocused();
+    await expect(control).toHaveAccessibleDescription(field === "load" ? "t Refused" : "Refused");
+  }
+});
+
+test("keeps a busy button focused, deaf to a press and to Enter in a field", async ({ page }) => {
+  const booking = new BookingPage(page);
+  const weight = page.getByRole("textbox", { name: "Weight" });
+  await booking.register.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    document.addEventListener("submit", () => (document.body.dataset.sent = `${document.body.dataset.sent ?? ""}+`), {
+      capture: true,
+    });
+  });
+  // Held open: the answer only comes when this test lets the page's clock run.
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+
+  await weight.focus();
+  await page.keyboard.press("Enter");
+  await expect(booking.register).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await booking.register.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  await booking.register.dispatchEvent("click");
+
+  await expect(booking.register).toBeFocused();
+  await expect(page.locator("body")).toHaveAttribute("data-sent", "+");
+  await page.clock.runFor(1000);
+  await expect(booking.register).not.toHaveAttribute("aria-disabled");
+});
+
+test("draws the new fields as tall and as aligned as the text field beside them", async ({ page, isMobile }) => {
+  const booking = new BookingPage(page);
+  const boxOf = async (field: Locator) => (await field.boundingBox())!;
+  const tag = await boxOf(page.getByRole("textbox", { name: "Tag" }));
+  const weight = await boxOf(page.getByRole("textbox", { name: "Weight" }));
+
+  expect(weight.height).toBeCloseTo(tag.height, 2);
+  // A phone is too narrow for the two side by side: the row wraps them.
+  if (!isMobile) expect(weight.y).toBeCloseTo(tag.y, 2);
+  expect((await boxOf(booking.passengers)).height).toBeCloseTo(tag.height, 2);
+  expect((await boxOf(page.getByRole("textbox", { name: "Notes" }))).height).toBeGreaterThanOrEqual(tag.height);
+});
 
 test.describe("on a phone", () => {
   test.skip(({ isMobile }) => !isMobile, "These check a phone's viewport and its touch screen.");
