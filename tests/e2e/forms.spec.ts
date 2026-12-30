@@ -114,12 +114,12 @@ test("sends a chosen file that does, and never one of the wrong type or too heav
   expect(await booking.sentFiles()).toEqual(["list.csv:1000"]);
 
   await booking.passengers.setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from("png") });
-  await expect(booking.passengers).toHaveAccessibleDescription(/me\.png is not a file of an accepted type\./);
+  await expect(booking.passengers).toHaveAccessibleDescription(/me\.png is not an accepted type\./);
   expect(await booking.sentFiles()).toEqual([]);
   await expect(booking.passengers).toHaveValue("");
 
   await booking.passengers.setInputFiles(chosen("big.csv", 1001));
-  await expect(booking.passengers).toHaveAccessibleDescription(/big\.csv is too large: at most 1,000 bytes\./);
+  await expect(booking.passengers).toHaveAccessibleDescription(/big\.csv is over the limit of 1,000 bytes\./);
   expect(await booking.sentFiles()).toEqual([]);
   expect(await AxeFindings.on(page)).toEqual([]);
 
@@ -135,7 +135,7 @@ test("refuses a file that reaches the input without passing the chooser, and tak
   expect(await booking.sentFiles()).toEqual(["list.csv:1"]);
 
   await booking.hand("me.png");
-  await expect(booking.passengers).toHaveAccessibleDescription(/me\.png is not a file/);
+  await expect(booking.passengers).toHaveAccessibleDescription(/me\.png is not an accepted type/);
   expect(await booking.sentFiles()).toEqual([]);
 });
 
@@ -163,7 +163,7 @@ test("takes and refuses files really dropped on the input", async ({ page, brows
   await expect.poll(() => booking.sentFiles()).toEqual(["list.csv:9"]);
 
   await drop(photo);
-  await expect(booking.passengers).toHaveAccessibleDescription(/me\.png is not a file/);
+  await expect(booking.passengers).toHaveAccessibleDescription(/me\.png is not an accepted type/);
   expect(await booking.sentFiles()).toEqual([]);
 });
 

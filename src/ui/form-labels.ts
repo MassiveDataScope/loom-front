@@ -29,8 +29,8 @@ export interface FileFieldLabels {
 }
 
 export const DEFAULT_FILE_FIELD_LABELS: FileFieldLabels = {
-  tooLarge: (name, maxBytes) => `${name} is too large: at most ${maxBytes.toLocaleString("en")} bytes.`,
-  wrongType: (name) => `${name} is not a file of an accepted type.`,
+  tooLarge: (name, maxBytes) => `${name} is over the limit of ${maxBytes.toLocaleString("en")} bytes.`,
+  wrongType: (name) => `${name} is not an accepted type.`,
 };
 
 export interface ConfirmDialogLabels extends FormLabels {

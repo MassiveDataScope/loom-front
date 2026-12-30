@@ -65,6 +65,10 @@ export function FileField({
         className={classNames(styles.control, styles.file)}
         onChange={choose}
       />
+      {/* Always there: a region that arrives with its text is not announced. */}
+      <span role="status" className="nt-sr-only">
+        {ownError}
+      </span>
     </FieldFrame>
   );
 }

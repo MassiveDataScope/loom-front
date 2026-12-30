@@ -77,8 +77,8 @@ describe("FileField", () => {
   });
 
   it.each([
-    ["of another type", { accept: ".csv" }, PHOTO, "me.png is not a file of an accepted type."],
-    ["over the limit", { maxBytes: 4 }, CSV, "list.csv is too large: at most 4 bytes."],
+    ["of another type", { accept: ".csv" }, PHOTO, "me.png is not an accepted type."],
+    ["over the limit", { maxBytes: 4 }, CSV, "list.csv is over the limit of 4 bytes."],
   ])("empties itself for a file %s, and says which and why", (_case, rule, file, message) => {
     const onChange = vi.fn();
     Field.render({ ...rule, onChange });
@@ -159,6 +159,19 @@ describe("FileField", () => {
 
     Field.choose(PHOTO);
 
-    expect(DescribedText.of(Field.input)).toBe("Send one listme.png is not a file of an accepted type.Ana is twice");
+    expect(DescribedText.of(Field.input)).toBe("Send one listme.png is not an accepted type.Ana is twice");
+  });
+
+  it("tells a screen reader of a refusal, in a region that was there before it", () => {
+    Field.render({ accept: ".csv" });
+    const region = screen.getByRole("status");
+    expect(region.textContent).toBe("");
+
+    Field.choose(PHOTO);
+    expect(screen.getByRole("status")).toBe(region);
+    expect(region.textContent).toBe("me.png is not an accepted type.");
+
+    Field.reset();
+    expect(region.textContent).toBe("");
   });
 });

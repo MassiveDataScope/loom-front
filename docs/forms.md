@@ -99,7 +99,7 @@ import { Button, ErrorNotice, FileField, Form, NumberField, TextAreaField } from
 import { useRef } from "react";
 
 interface PassengerUploadProps {
-  /** Posts the body as it is: `client.api.POST("/passengers", { body })`. */
+  /** Posts the body as it is: `client.api.POST("/passengers", { body: body as never })`. */
   upload(body: FormData): Promise<void>;
 }
 
@@ -138,6 +138,10 @@ export function PassengerUpload({ upload }: PassengerUploadProps) {
 - The message goes with the next choice or when the form is reset. There is no `value`: a page cannot put files into an
   input, and `form.reset()` empties it, without calling `onChange`.
 - The server must always check the type and the size again: this check is only a help to the person.
+- `required` is only said to the person: `Form` does not stop an incomplete send, and the server answers with a violation
+  of the field. A file field left empty goes in the `FormData` as a file with no name and no bytes.
+- `LoomClient` sends a `FormData` as it is. The cast is needed because `openapi-typescript` types a multipart body as an
+  object of its fields.
 - Put extensions in `accept` (`.csv`), not only types: the system decides the type of a file, and Windows calls many a
   `.csv` something else than `text/csv`.
 - `timeoutMs` of `LoomClient` also counts the time the upload takes, so a slow one ends as `unconfirmed` although the
