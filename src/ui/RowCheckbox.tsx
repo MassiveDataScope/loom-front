@@ -13,10 +13,9 @@ export interface RowCheckboxProps {
 /** A checkbox whose `<label>` fills its cell, so that a click beside it checks and never selects the row. */
 export function RowCheckbox({ label, isChecked, isMixed = false, isDisabled, tabIndex, onChange }: RowCheckboxProps) {
   const ref = useRef<HTMLInputElement>(null);
-  // Only a property of the element, and a click clears it: set it again after every draw.
   useLayoutEffect(() => {
     if (ref.current) ref.current.indeterminate = isMixed;
-  });
+  }, [isMixed]);
   return (
     <label className={styles.checkArea}>
       <input
@@ -26,7 +25,11 @@ export function RowCheckbox({ label, isChecked, isMixed = false, isDisabled, tab
         checked={isChecked}
         disabled={isDisabled}
         tabIndex={tabIndex}
-        onChange={onChange}
+        onChange={(event) => {
+          // The click cleared it, and a host that takes its time, or refuses, draws nothing to put it back.
+          event.currentTarget.indeterminate = isMixed;
+          onChange();
+        }}
       />
     </label>
   );

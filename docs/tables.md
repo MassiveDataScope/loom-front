@@ -117,6 +117,6 @@ const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
 - `onChange` always gives a new `Set`. Keys of rows that are not on the page, and of disabled rows, are kept: clear
   them when you change page if they should not last.
 - `BulkActions` stays with `count` 0, its actions hidden in place, so that checking the first row does not move the
-  table. When the count reaches 0 and the focus was on one of them, it goes to the bar. It never moves a focus that
+  table; keep the sentences of `labels.count` about as long as each other, or a narrow bar may wrap differently. When the count reaches 0 and the focus was on one of them, it goes to the bar. It never moves a focus that
   is elsewhere: after a `ConfirmDialog` whose button is gone, give it back with `focusRow(key)`.
 - A checked row has its own ground (`--nt-color-row-checked`); the selected one keeps the selection's.

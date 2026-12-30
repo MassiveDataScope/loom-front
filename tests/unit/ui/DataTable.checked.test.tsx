@@ -264,3 +264,20 @@ describe("checkboxes in a grid", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
+
+it("keeps the header mixed while the host has not taken the change", () => {
+  render(
+    <DataTable
+      label="Parts"
+      columns={COLUMNS}
+      rows={PARTS}
+      rowKey={(part) => part.id}
+      checked={{ keys: new Set(["a"]), onChange: vi.fn(), rowLabel: (part) => `Select ${part.name}` }}
+    />,
+  );
+
+  fireEvent.click(Checks.all);
+
+  expect(Checks.all.indeterminate).toBe(true);
+  expect(Checks.all.checked).toBe(false);
+});
