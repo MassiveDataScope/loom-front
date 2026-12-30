@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { tabKeys } from "../support/keyboard";
+import { Playground } from "../support/playground";
 
 const BRAND = "rgb(255, 68, 30)";
 /** Whatever its other channels: forced colours give a transparent ground those of the system's. */
@@ -35,7 +37,7 @@ class LoadedGrid {
   private constructor(private readonly page: Page) {}
 
   static async open(page: Page): Promise<LoadedGrid> {
-    await page.goto("/");
+    await Playground.open(page);
     await page.getByRole("button", { name: "Load 100k × 200" }).click();
     await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "100001");
     return new LoadedGrid(page);
@@ -52,7 +54,7 @@ class LoadedGrid {
 }
 
 test("marks the chosen tab alone with a dot, and choosing another moves no tab", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const tabs = page.getByRole("tab");
   const before = await Look.boxes(tabs);
   expect(await Look.mark(tabs.nth(0))).toBe(BRAND);
@@ -170,7 +172,7 @@ for (const { kind, column, row, whole } of [
   });
 }
 
-test("recolours every mark of place when a product changes its brand alone", async ({ page }) => {
+test("recolours every mark of place when a product changes its brand alone", async ({ page, browserName }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const grid = await LoadedGrid.open(page);
   const marks = async () => {
@@ -184,8 +186,12 @@ test("recolours every mark of place when a product changes its brand alone", asy
       .getByRole("progressbar")
       .locator("> *")
       .evaluate((node) => getComputedStyle(node).backgroundColor);
+    // Left and come back to with the keyboard: Firefox rings no focus that a script moves after a click.
+    const keys = tabKeys(browserName);
     await page.getByRole("tab", { selected: true }).focus();
-    await page.keyboard.press("Home");
+    await page.keyboard.press(keys.forward);
+    await page.keyboard.press(keys.back);
+    await expect(page.getByRole("tab", { selected: true })).toBeFocused();
     return { tab, row, cell, progress, focus: await Look.outline(page.getByRole("tab", { selected: true })) };
   };
   const inBrand = (colour: string) => ({
@@ -205,7 +211,7 @@ test("downloads a font only for the brand that asks for one", async ({ page }) =
   page.on("request", (request) => {
     if (request.resourceType() === "font") fonts.push(request.url());
   });
-  await page.goto("/");
+  await Playground.open(page);
   await page.evaluate(() => document.fonts.ready);
   expect(fonts).toEqual([]);
   await page.getByRole("button", { name: "MassiveData" }).click();

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { Playground } from "../support/playground";
 
 const REGION = { name: "Notifications (F8)" } as const;
 const EDGE_SPACE = 16;
@@ -15,7 +16,7 @@ for (const theme of ["light", "dark"] as const) {
     page,
   }) => {
     await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);
-    await page.goto("/");
+    await Playground.open(page);
     for (const tone of ["info", "success", "warning", "error"])
       await page.getByRole("button", { name: `Notify ${tone}`, exact: true }).tap();
     const notices = page.getByRole("region", REGION).getByRole("listitem");
@@ -37,7 +38,7 @@ for (const theme of ["light", "dark"] as const) {
 test("draws every notice whole inside the screen, the usual space away from its edges", async ({ page }) => {
   // A notice slides in: measured halfway, it is not yet where it ends up.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await Playground.open(page);
   for (const tone of ["info", "success", "warning", "error"])
     await page.getByRole("button", { name: `Notify ${tone}`, exact: true }).tap();
   const notices = page.getByRole("region", REGION).getByRole("listitem");
@@ -60,7 +61,7 @@ test("draws every notice whole inside the screen, the usual space away from its 
 });
 
 test("offers the close button and the action as touch targets of 44 px or more", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
   await page.getByRole("button", { name: "Notify with action" }).tap();
   const notice = page.getByRole("region", REGION).getByRole("listitem");
@@ -75,7 +76,7 @@ test("offers the close button and the action as touch targets of 44 px or more",
 });
 
 test("offers an action as a touch target of 44 px each way even when its label is one short word", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Notify with a short action" }).tap();
 
   const action = await page.getByRole("region", REGION).getByRole("button", { name: "OK" }).boundingBox();
@@ -85,7 +86,7 @@ test("offers an action as a touch target of 44 px each way even when its label i
 });
 
 test("closes a notice with a tap on its close button, and acts on one with a tap on its action", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Notify error", exact: true }).tap();
   await page.getByRole("button", { name: "Notify with action" }).tap();
   const notices = page.getByRole("region", REGION).getByRole("listitem");
@@ -107,7 +108,7 @@ test("moves the focus to the next notice, never to the page's start, when a clos
     browserName === "webkit",
     "Safari does not give a button the focus when it is tapped, so there is no focus in the notice to move.",
   );
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Notify error", exact: true }).tap();
   await page.getByRole("button", { name: "Notify warning", exact: true }).tap();
   const notices = page.getByRole("region", REGION).getByRole("listitem");

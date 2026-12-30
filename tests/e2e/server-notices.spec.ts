@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { Playground } from "../support/playground";
 
 interface NotificationLog {
   readonly asked: number;
@@ -43,7 +44,7 @@ class FakeNotifications {
 
 test("asks for no permission until the person does (FR-030)", async ({ page }) => {
   const notifications = await FakeNotifications.install(page);
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Finish a job", exact: true }).click();
   await expect(page.getByRole("region", { name: "Notifications (F8)" }).getByRole("listitem")).toHaveCount(1);
   expect(await notifications.read()).toEqual({ asked: 0, shown: [] });
@@ -55,7 +56,7 @@ test("asks for no permission until the person does (FR-030)", async ({ page }) =
 
 test("raises one notice, inside and outside the page, for an event repeated 10 times (SC-007)", async ({ page }) => {
   const notifications = await FakeNotifications.install(page);
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Allow desktop notifications" }).click();
   await expect(page.getByText("Desktop notifications: granted")).toBeVisible();
   await notifications.hidePage();
@@ -69,7 +70,7 @@ test("raises one notice, inside and outside the page, for an event repeated 10 t
 });
 
 test("survives an event the product cannot read, and says so (FR-029)", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   await page.getByRole("button", { name: "Send an event it cannot read" }).click();
   await expect(page.getByText("Events not understood: 1")).toBeVisible();
   await page.getByRole("button", { name: "Finish a job", exact: true }).click();

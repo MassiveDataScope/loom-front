@@ -68,7 +68,12 @@ test("is not given back to the browser by a manual popover, which no Escape clos
   }
 });
 
-test("lets a search field with text be emptied by Escape before it closes", async ({ page }) => {
+test("lets a search field with text be emptied by Escape before it closes", async ({ page, browserName }) => {
+  // Safari empties it on the key itself; Playwright's WebKit sends an Escape that WebKit's search field does not know.
+  test.skip(
+    browserName === "webkit",
+    "Playwright's WebKit does not empty a search field on Escape, in a dialog or out",
+  );
   await page.getByRole("button", { name: "Open search" }).click();
   const dialog = page.getByRole("dialog", { name: "Searching" });
   const find = dialog.getByRole("searchbox", { name: "Find" });

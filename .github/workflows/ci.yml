@@ -81,11 +81,21 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   e2e:
-    name: e2e
+    name: e2e (${{ matrix.engine }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            projects: --project=chromium --project=mobile-chromium
+          - engine: firefox
+            projects: --project=firefox
+          - engine: webkit
+            projects: --project=webkit --project=mobile-webkit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,13 +105,20 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx --no playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
+      - env:
+          ENGINE: ${{ matrix.engine }}
+        run: npx --no playwright install --with-deps "$ENGINE"
+      - env:
+          PROJECTS: ${{ matrix.projects }}
+        run: |
+          read -r -a projects <<< "$PROJECTS"
+          npm run test:e2e -- "${projects[@]}" --grep-invert @timed
+          npm run test:e2e -- "${projects[@]}" --grep @timed --workers=1
       - name: Store the Playwright report
         if: ${{ failure() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.engine }}
           path: |
             playwright-report
             test-results

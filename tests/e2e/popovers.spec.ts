@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { AxeFindings } from "../support/axe-findings";
 import { StrictSite } from "../support/strict-site";
+import { tabKeys } from "../support/keyboard";
 
 let site: StrictSite;
 
@@ -105,12 +106,10 @@ test("follows a destination with a click and with Space", async ({ page }) => {
 test("leaves the menu with Tab, on to what follows its button", async ({ page, browserName }) => {
   await button(page, "Page actions").press("Enter");
 
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKeys(browserName).forward);
 
   await expect(page.getByRole("menu")).toBeHidden();
-  // Safari's Tab skips buttons unless told otherwise.
-  if (browserName === "chromium") await expect(button(page, "Page filters")).toBeFocused();
-  else await expect(page.locator('[role="menu"] :focus')).toHaveCount(0);
+  await expect(button(page, "Page filters")).toBeFocused();
 });
 
 for (const name of ["Page actions", "Page filters"]) {
@@ -190,7 +189,7 @@ for (const { open, shown } of [
   { open: "Dialog filters", shown: "panel" },
   { open: "Dialog save", shown: "tip" },
 ] as const) {
-  test(`closes only its ${shown} with Escape inside a dialog`, async ({ page }) => {
+  test(`closes only its ${shown} with Escape inside a dialog`, async ({ page, browserName }) => {
     await button(page, "Open dialog").click();
     const dialog = page.getByRole("dialog", { name: "A dialog" });
     const opened = {
@@ -199,8 +198,11 @@ for (const { open, shown } of [
       tip: page.getByRole("tooltip"),
     }[shown];
     if (shown === "tip") {
-      await page.keyboard.press("Shift");
+      // Reached with the keyboard: Firefox shows no focus ring, so no tip, for a focus a script moves after a click.
+      const tab = tabKeys(browserName);
       await button(page, open).focus();
+      await page.keyboard.press(tab.back);
+      await page.keyboard.press(tab.forward);
     } else {
       await button(page, open).press("Enter");
     }

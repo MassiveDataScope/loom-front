@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { Playground } from "../support/playground";
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`says a part failed, passes axe in ${colorScheme} and recovers by keyboard`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    await page.goto("/");
+    await Playground.open(page);
     await page.getByRole("button", { name: "Break this panel" }).click();
     const failed = page.getByRole("alert").filter({ hasText: "Something went wrong" });
     await expect(failed).toContainText("b07c41-trace");

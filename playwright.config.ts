@@ -3,15 +3,19 @@ import { defineConfig, devices } from "@playwright/test";
 /** Phones run the notices, what the style promises a finger and what engines do differently; the rest, the desktop. */
 const PHONE_SPECS = /(notices.*|base-style\.mobile|charts\.mobile|session-read|listing|forms|popovers|csv)\.spec\.ts/;
 
+const DESKTOP = { width: 1280, height: 900 };
+
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: "http://localhost:5174", viewport: { width: 1280, height: 900 } },
+  use: { baseURL: "http://localhost:5174", viewport: DESKTOP },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: DESKTOP } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"], viewport: DESKTOP } },
+    { name: "webkit", use: { ...devices["Desktop Safari"], viewport: DESKTOP } },
     { name: "mobile-chromium", testMatch: PHONE_SPECS, use: { ...devices["Pixel 7"] } },
     { name: "mobile-webkit", testMatch: PHONE_SPECS, use: { ...devices["iPhone 14"] } },
   ],

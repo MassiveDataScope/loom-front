@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { StrictSite } from "../support/strict-site";
+import { Playground } from "../support/playground";
 
 const ANIMATION_MS = 3000;
 
@@ -49,7 +50,7 @@ test.describe("a screen change with a long view transition", () => {
 for (const colorScheme of ["light", "dark"] as const) {
   test(`passes axe in ${colorScheme}, and a command refreshes what it changed`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    await page.goto("/");
+    await Playground.open(page);
     await page.getByRole("button", { name: "Open Beta" }).click();
     await page.getByRole("button", { name: "Add a visit" }).click();
     await expect(page.getByText("Beta: 1 visits")).toBeVisible();

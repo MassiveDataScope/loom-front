@@ -180,6 +180,23 @@ describe("MenuButton", () => {
     expect(document.activeElement).toBe(trigger());
   });
 
+  it("closes with Option+Tab, which is how Safari moves between controls", () => {
+    open();
+
+    const isDefaultKept = fireEvent.keyDown(document.activeElement!, { key: "Tab", altKey: true });
+
+    expect(isDefaultKept).toBe(true);
+    expect(isOpen()).toBe(false);
+  });
+
+  it("stays open for a Tab that belongs to the browser's own tabs", () => {
+    open();
+
+    fireEvent.keyDown(document.activeElement!, { key: "Tab", ctrlKey: true });
+
+    expect(isOpen()).toBe(true);
+  });
+
   it("leaves the focus where it is when the browser closes it for a press elsewhere", () => {
     open();
     const elsewhere = screen.getByRole("button", { name: "Elsewhere" });

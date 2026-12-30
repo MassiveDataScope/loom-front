@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { Playground } from "../support/playground";
 
 const SECTIONS = [
   ["grid", "Results grid"],
@@ -22,7 +23,7 @@ const SECTIONS = [
 ] as const;
 
 test("the index leads to every section, in order", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const links = page.getByRole("navigation", { name: "Contents" }).getByRole("link");
   await expect(links).toHaveCount(SECTIONS.length);
 
@@ -43,7 +44,7 @@ test("an address with a section's anchor opens at it", async ({ page }) => {
 });
 
 test("the index has no WCAG A/AA violations", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   await expect(page.getByRole("navigation", { name: "Contents" })).toBeVisible();
 
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

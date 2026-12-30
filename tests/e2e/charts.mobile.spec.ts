@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { ChartPanel } from "../support/chart-panel";
+import { Playground } from "../support/playground";
 
 test.skip(({ isMobile }) => !isMobile, "These check a phone's viewport and its touch screen.");
 
 test("shows the point tapped and leaves the page free to scroll", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page);
   await chart.plot.scrollIntoViewIfNeeded();
 
@@ -15,7 +16,7 @@ test("shows the point tapped and leaves the page free to scroll", async ({ page 
 });
 
 test("fits a phone's width with long names, a point shown and the table open", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page);
   await chart.show("Long names");
   await chart.plot.tap();
@@ -50,7 +51,7 @@ const KINDS = {
 };
 
 test("never covers with the detail the element it describes", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   for (const [kind, name] of Object.entries(KINDS)) {
     await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: kind, exact: true }).click();
     const plot = page.getByRole("application", { name });
@@ -74,7 +75,7 @@ test("never covers with the detail the element it describes", async ({ page }) =
 
 test("keeps a heatmap and a timeline with long names inside 360 pixels", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page);
   await chart.show("Long names");
   const overflow = () =>

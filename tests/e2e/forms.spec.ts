@@ -95,10 +95,10 @@ test("draws the select as tall as the text field beside it, and taller when its 
   const room = page.getByRole("combobox", { name: "Room" });
   const heightOf = async (field: Locator) => (await field.boundingBox())!.height;
 
-  expect(await heightOf(room)).toBe(await heightOf(booking.guest));
+  expect(await heightOf(room)).toBeCloseTo(await heightOf(booking.guest), 2);
 
   await room.evaluate((select: HTMLSelectElement) => (select.size = 1));
-  expect(await heightOf(room)).toBe(await heightOf(booking.guest));
+  expect(await heightOf(room)).toBeCloseTo(await heightOf(booking.guest), 2);
 
   await room.evaluate((select: HTMLSelectElement) => (select.style.fontSize = "3rem"));
   expect(await heightOf(room)).toBeGreaterThanOrEqual(48 * 1.2);

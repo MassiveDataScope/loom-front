@@ -2,18 +2,21 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { ChartPanel } from "../support/chart-panel";
 import { StrictSite } from "../support/strict-site";
+import { tabKeys } from "../support/keyboard";
+import { Playground } from "../support/playground";
 
 /** The first series colour in the light theme. */
 const BLUE = "37,125,224";
 const RED = "255,0,0";
 
-test("is explored and selected with the keyboard alone", async ({ page }) => {
-  await page.goto("/");
+test("is explored and selected with the keyboard alone", async ({ page, browserName }) => {
+  const tab = tabKeys(browserName);
+  await Playground.open(page);
   const chart = new ChartPanel(page);
   await chart.show("Three series");
 
   await page.getByRole("group", { name: "Sample" }).getByRole("button", { name: "Long names" }).focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab.forward);
   await expect(chart.plot).toBeFocused();
 
   await page.keyboard.press("ArrowRight");
@@ -30,20 +33,20 @@ test("is explored and selected with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(chart.detail).toHaveCount(0);
 
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab.forward);
   await expect(page.getByRole("button", { name: "Show table" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("grid", { name: "Load over time" })).toHaveAttribute("aria-rowcount", "73");
 });
 
 test("draws no grid until the table is asked for", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   await expect(new ChartPanel(page).plot).toBeVisible();
   await expect(page.getByRole("grid")).toHaveCount(0);
 });
 
 test("shows the point under the pointer and picks it", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page);
   await chart.plot.scrollIntoViewIfNeeded();
   const box = (await chart.plot.boundingBox())!;
@@ -56,7 +59,7 @@ test("shows the point under the pointer and picks it", async ({ page }) => {
 });
 
 test("follows the tokens, however a product switches them", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page);
   await chart.show("Three series");
   await expect.poll(async () => (await chart.colours())[BLUE] ?? 0).toBeGreaterThan(0);
@@ -69,7 +72,7 @@ test("follows the tokens, however a product switches them", async ({ page }) => 
 });
 
 test("tells the series apart by their patterns in forced colours", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page);
   await chart.show("Three series");
   await expect.poll(async () => (await chart.colours())[BLUE] ?? 0).toBeGreaterThan(0);
@@ -96,7 +99,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);
     // A button half way through its colour transition reads as low contrast.
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await Playground.open(page);
     const chart = new ChartPanel(page);
     for (const sample of ["Failed", "Empty", "Reference line"]) {
       await chart.show(sample);
@@ -111,7 +114,7 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("lays bars across, piled and as a band, each explored and picked by keyboard", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page);
   const kinds = page.getByRole("group", { name: "Kind" });
   for (const [kind, name, picked] of [
@@ -132,7 +135,7 @@ test("lays bars across, piled and as a band, each explored and picked by keyboar
 });
 
 test("shows a figure that follows its live source, with no tab stop of its own", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page);
   await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Figure", exact: true }).click();
   await chart.show("Live");
@@ -146,7 +149,7 @@ test("shows a figure that follows its live source, with no tab stop of its own",
 for (const theme of ["light", "dark"] as const) {
   test(`gives the rings a ground of their own, the focused one on top, in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("loom.theme", value), theme);
-    await page.goto("/");
+    await Playground.open(page);
     await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Stacked", exact: true }).click();
     const plot = page.getByRole("application", { name: "Load piled by slot" });
     await plot.press("Home");
@@ -175,7 +178,7 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("walks a heatmap with the four arrows and keeps its steps apart in forced colours", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page, "Load by day and hour");
   await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Heatmap", exact: true }).click();
   const { plot } = chart;
@@ -196,7 +199,7 @@ test("walks a heatmap with the four arrows and keeps its steps apart in forced c
 });
 
 test("walks a state timeline along and across its lanes, its states told apart in forced colours", async ({ page }) => {
-  await page.goto("/");
+  await Playground.open(page);
   const chart = new ChartPanel(page, "Job runs");
   await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Timeline", exact: true }).click();
 

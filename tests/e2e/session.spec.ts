@@ -68,8 +68,10 @@ const server = new SessionServer();
 let site: StrictSite;
 
 test.describe.configure({ mode: "serial" });
+test.use({ ignoreHTTPSErrors: true });
 test.beforeAll(async () => {
-  site = await StrictSite.start("tests/e2e/strict-session", server.handle);
+  // Over HTTPS: cookie mode keeps its CSRF value in a `Secure` cookie.
+  site = await StrictSite.start("tests/e2e/strict-session", server.handle, { isSecure: true });
 });
 test.afterAll(() => site.stop());
 test.beforeEach(() => server.reset());

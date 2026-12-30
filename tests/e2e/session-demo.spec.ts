@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { Playground } from "../support/playground";
 
 const REJECTED = "We could not sign you in. Check your details and try again.";
 const PASSWORD = "open-sesame";
@@ -18,10 +19,8 @@ class SessionSection {
   }
 
   static async open(page: Page): Promise<SessionSection> {
-    await page.goto("/");
-    const section = new SessionSection(page);
-    await expect(section.product.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-    return section;
+    await Playground.open(page);
+    return new SessionSection(page);
   }
 
   async useToken(): Promise<void> {

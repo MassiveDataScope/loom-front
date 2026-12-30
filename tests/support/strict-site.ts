@@ -1,7 +1,10 @@
+import { execFile } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http";
+import { createServer as createSecureServer } from "node:https";
 import { tmpdir } from "node:os";
 import { extname, join, relative, resolve, sep } from "node:path";
+import { promisify } from "node:util";
 import react from "@vitejs/plugin-react";
 import { build } from "vite";
 
@@ -33,8 +36,10 @@ export class StrictSite {
   /**
    * @param root - The folder holding the page's `index.html`.
    * @param api - With it, the page may also connect to its own origin, where this answers.
+   * @param options - `isSecure` serves it over HTTPS, for a page that keeps a `Secure` cookie: WebKit stores none
+   * over plain HTTP, not even from this machine. The certificate is self-signed, so the test has to ignore that.
    */
-  static async start(root: string, api?: ApiHandler): Promise<StrictSite> {
+  static async start(root: string, api?: ApiHandler, { isSecure = false } = {}): Promise<StrictSite> {
     const policy = api ? `${POLICY}; connect-src 'self'` : POLICY;
     const directory = await mkdtemp(join(tmpdir(), "strict-site-"));
     await build({
@@ -45,7 +50,7 @@ export class StrictSite {
       build: { outDir: directory, emptyOutDir: true },
     });
     const files = await StrictSite.filesIn(directory);
-    const server = createServer((request, response) => {
+    const answer: RequestListener = (request, response) => {
       if (api?.(request, response)) return;
       const path = request.url === "/" ? "/index.html" : (request.url ?? "");
       const body = files.get(path);
@@ -58,11 +63,27 @@ export class StrictSite {
         "content-security-policy": policy,
       });
       response.end(body);
-    });
+    };
+    const server = isSecure
+      ? createSecureServer(await StrictSite.throwawayCertificate(), answer)
+      : createServer(answer);
     await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
     const address = server.address();
     const port = typeof address === "object" && address ? address.port : 0;
-    return new StrictSite(directory, server, `http://127.0.0.1:${port}/`);
+    return new StrictSite(directory, server, `${isSecure ? "https" : "http"}://127.0.0.1:${port}/`);
+  }
+
+  /** A key and a self-signed certificate for this run alone, made by openssl so that none is kept in the repository. */
+  private static async throwawayCertificate(): Promise<{ readonly key: Buffer; readonly cert: Buffer }> {
+    const directory = await mkdtemp(join(tmpdir(), "certificate-"));
+    const [key, cert] = [join(directory, "key.pem"), join(directory, "cert.pem")];
+    try {
+      const request = ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1"];
+      await promisify(execFile)("openssl", [...request, "-keyout", key, "-out", cert]);
+      return { key: await readFile(key), cert: await readFile(cert) };
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   }
 
   /** Every file by its URL path, read beforehand so that no request ever names a path on disk. */
