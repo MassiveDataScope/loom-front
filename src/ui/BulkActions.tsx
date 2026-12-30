@@ -28,11 +28,22 @@ export function BulkActions({ count, labels, children, onClear }: BulkActionsPro
   }, [count]);
 
   return (
-    <div ref={groupRef} role="group" aria-label={text.group} tabIndex={-1} className={styles.bar}>
-      <span role="status">{text.count(count)}</span>
+    <div
+      ref={groupRef}
+      role="group"
+      aria-label={text.group}
+      tabIndex={-1}
+      data-active={count > 0 || undefined}
+      className={styles.bar}
+    >
+      <span role="status" className={styles.count}>
+        {text.count(count)}
+      </span>
       <div ref={actionsRef} inert={count === 0} className={styles.actions}>
         {children}
-        <Button onClick={onClear}>{text.clear}</Button>
+        <Button variant="quiet" onClick={onClear}>
+          {text.clear}
+        </Button>
       </div>
     </div>
   );

@@ -23,6 +23,7 @@
   font-family: var(--nt-font-family-heading);
   font-size: var(--nt-font-size-lg);
   font-weight: var(--nt-font-weight-strong);
+  line-height: var(--nt-font-line-height-tight);
   overflow-wrap: anywhere;
   text-wrap: balance;
 }

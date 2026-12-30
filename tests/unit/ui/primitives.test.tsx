@@ -30,7 +30,35 @@ describe("Button", () => {
   });
 });
 
+describe("a quiet button", () => {
+  it("is a variant of the button and of the link alike", () => {
+    render(
+      <>
+        <Button variant="quiet">Discard</Button>
+        <ButtonLink href="/x" variant="quiet">
+          Back
+        </ButtonLink>
+      </>,
+    );
+
+    expect(screen.getByRole("button", { name: "Discard" }).dataset.variant).toBe("quiet");
+    expect(screen.getByRole("link", { name: "Back" }).dataset.variant).toBe("quiet");
+  });
+});
+
 describe("a busy Button", () => {
+  it("marks itself busy for its ring, which the host's own aria-disabled does not", () => {
+    render(
+      <>
+        <Button isBusy>Send</Button>
+        <Button aria-disabled>Sign out</Button>
+      </>,
+    );
+
+    expect(screen.getByRole("button", { name: "Send" }).dataset.busy).toBe("true");
+    expect(screen.getByRole("button", { name: "Sign out" }).dataset.busy).toBeUndefined();
+  });
+
   it("keeps the focus, says it cannot be used and ignores the press", () => {
     const onClick = vi.fn();
     render(

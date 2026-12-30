@@ -68,7 +68,7 @@ describe("the surfaces' shared corner", () => {
     ["src/ui/Panel.module.css", ".panel"],
     ["src/ui/Dialog.module.css", ".dialog"],
     ["src/ui/NoticeRegion.module.css", ".item"],
-    ["src/ui/ErrorNotice.module.css", ".notice"],
+    ["src/ui/ErrorMessage.module.css", ".message"],
     ["src/grid/ResultsGrid.module.css", ".scroll"],
     ["src/grid/ResultsGrid.module.css", ".notice"],
     ["src/grid/ResultsGrid.module.css", ".detail"],

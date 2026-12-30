@@ -15,9 +15,9 @@
   --nt-color-surface: light-dark(#f6f8f7, #1d2223);
   --nt-color-surface-raised: light-dark(#ffffff, #262c2d);
   --nt-color-surface-sunken: light-dark(#eff2f1, #121617);
-  --nt-color-surface-hover: light-dark(#eff2f1, #282f30);
+  --nt-color-surface-hover: light-dark(#eff2f1, #2d3536);
   --nt-color-selection: light-dark(#ffffff, #1d2223);
-  --nt-color-accent-surface: light-dark(#eff2f1, #282f30);
+  --nt-color-accent-surface: light-dark(#eff2f1, #2d3536);
 
   --nt-color-text: light-dark(#141819, #e6ebea);
   --nt-color-text-muted: light-dark(#4d5655, #a8b1b0);

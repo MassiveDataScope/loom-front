@@ -292,7 +292,10 @@ test.describe("checking rows", () => {
     await open(page);
     const row = dataRows(lamps(page)).filter({ has: boxOf(page, "Jade 3") });
     await expect(boxOf(page, "Jade 3")).toBeDisabled();
+    // WebKit brings what takes the focus into view a moment later: it has to be there before the place is noted.
+    await row.scrollIntoViewIfNeeded();
     await row.focus();
+    await expect(row).toBeInViewport({ ratio: 0.9 });
     const scrolled = () =>
       page.evaluate(() => [window.scrollY, document.querySelector("table")!.parentElement!.scrollTop]);
     const before = await scrolled();

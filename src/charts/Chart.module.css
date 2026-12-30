@@ -116,8 +116,8 @@
   padding: var(--nt-space-2);
   overflow-wrap: anywhere;
   border: var(--nt-border-width) solid var(--nt-color-border);
-  border-radius: var(--nt-radius-sm);
-  background: var(--nt-color-bg);
+  border-radius: var(--nt-radius-md);
+  background: var(--nt-color-surface-raised);
   box-shadow: var(--nt-shadow-overlay);
   pointer-events: none;
   transform: translateX(var(--nt-space-3));

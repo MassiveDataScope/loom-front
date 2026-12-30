@@ -1,16 +1,8 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--nt-space-3);
+  gap: var(--nt-space-4);
   min-inline-size: 0;
-}
-
-.unplaced {
-  padding: var(--nt-space-3);
-  border: var(--nt-border-width) solid transparent; /* drawn only by forced colours, which drop the ground */
-  border-radius: var(--nt-radius-md);
-  background: var(--nt-color-danger-surface);
-  overflow-wrap: anywhere;
 }
 
 .unplaced:focus-visible {

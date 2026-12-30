@@ -38,6 +38,7 @@ export function MenuButton({
     <>
       <Button
         {...triggerProps}
+        variant={isIconOnly ? "quiet" : "secondary"}
         aria-label={isIconOnly ? label : undefined}
         aria-describedby={describedBy}
         className={classNames(isIconOnly && styles.iconOnly, className)}

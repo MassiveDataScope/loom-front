@@ -2,12 +2,27 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--nt-space-2) var(--nt-space-4);
+  gap: var(--nt-space-2);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  padding: var(--nt-space-1) var(--nt-space-1) var(--nt-space-1) var(--nt-space-3);
+  border-radius: var(--nt-radius-md);
+}
+
+/* The ground of the rows it acts on; the room for it is there with none checked too. */
+.bar[data-active] {
+  background: var(--nt-color-row-checked);
 }
 
 .bar:focus-visible {
   outline: var(--nt-focus-width) solid var(--nt-color-focus);
   outline-offset: var(--nt-focus-offset);
+}
+
+/* Room for three figures: a count that grows must not send the actions to a second line and move the table. */
+.count {
+  min-inline-size: 5.75rem;
 }
 
 .actions {

@@ -43,6 +43,32 @@ an outlined danger button, text one pixel larger or more, and no box around a st
 }
 ```
 
+**Coming from 0.5.1.** No variable was removed or changed its meaning, but the look changed:
+
+- Three colours: hovered and accent grounds are lighter in dark (`#333333`, was `#2b2b2b`, which did not show on a
+  menu), and the sunken ground is lighter in light (`#f4f4f4`, was the same grey as a hovered row).
+- A `Button` moves down 1 px while pressed, one with `aria-pressed="true"` takes a 2 px ink line, and one with
+  `isBusy` shows a turning ring. If you already draw your own mark for any of these, you now have two.
+- A `MenuButton` with `isIconOnly` has no outline, and neither has the "Clear selection" of `BulkActions`.
+- `BulkActions` is 8 px taller, as wide as its content, and takes the ground of checked rows while some are checked.
+- A field takes an ink line under the pointer, and a 2 px line when it is wrong.
+- `ErrorNotice` and the errors of a `Form` that no field takes are led by the error icon, and the message of
+  `SignInError` has 2 px more above and below.
+- A `Form` leaves 16 px between fields instead of 12, a panel's title has tighter lines, the detail of a chart sits on
+  the raised ground with the corner of the other floating panels, and the account button is an outlined capsule.
+
+To keep the colours of 0.5.1:
+
+```css
+:root {
+  --nt-color-surface-hover: light-dark(#f0f0f0, #2b2b2b);
+  --nt-color-accent-surface: light-dark(#f0f0f0, #2b2b2b);
+  --nt-color-surface-sunken: light-dark(#f0f0f0, #141414);
+}
+```
+
+The rest is not set by variables: to undo it, stay on 0.5.1.
+
 `ThemePreference` stores the theme (light, dark or the system's) behind the `PreferenceStore` port:
 
 ```ts
