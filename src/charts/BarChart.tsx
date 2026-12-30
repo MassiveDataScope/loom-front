@@ -56,17 +56,17 @@ function useBarRows(rows: ChartSource, { source, category, series, layout, label
       return read?.hasValues ? read : undefined;
     }, [source, category, series]),
   );
-  const refused = useMemo(
+  const refusal = useMemo(
     () => (data && layout !== "grouped" ? new BarStack(data, series.length).firstRefused() : undefined),
     [data, series, layout],
   );
   const problem = useProblemReport(
-    data && refused
+    data && refusal
       ? {
-          kind: refused.kind,
-          row: data.rowAt(refused.position),
-          column: series[refused.series]!.column,
-          write: refused.kind === "negative_in_stack" ? labels.negativeInStack : labels.totalTooLarge,
+          kind: refusal.kind,
+          row: data.rowAt(refusal.position),
+          column: series[refusal.series]!.column,
+          write: refusal.kind === "negative_in_stack" ? labels.negativeInStack : labels.totalTooLarge,
         }
       : undefined,
     rows.firstRow,
@@ -85,7 +85,7 @@ function useBarRows(rows: ChartSource, { source, category, series, layout, label
     [source, series, layout, totalName, shareColumn, formatNumber, formatShare],
   );
 
-  return { data, refused, problem, tableSource };
+  return { data, refusal, problem, tableSource };
 }
 
 /** Bars per row from zero, one per series. */
@@ -111,7 +111,7 @@ export function BarChart({
   const styles = useByValue(
     lineStyles.map((style) => ({ ...style, glyph: { hatch: SeriesPalette.variantOf(style) } })),
   );
-  const { data, refused, problem, tableSource } = useBarRows(rows, {
+  const { data, refusal, problem, tableSource } = useBarRows(rows, {
     source: props.source,
     category,
     series,
@@ -119,12 +119,12 @@ export function BarChart({
     labels,
     onProblem,
   });
-  const model = data && !refused ? new BarSeries(data, styles, firstRow).modelFor(layout, labels) : undefined;
+  const model = data && !refusal ? new BarSeries(data, styles, firstRow).modelFor(layout, labels) : undefined;
   const content = useMemo(() => {
-    if (!data || refused) return undefined;
+    if (!data || refusal) return undefined;
     const bars = new BarSeries(data, styles, firstRow);
     return new BarDrawing(bars, { layout, orientation, references, formatNumber: formatAxis });
-  }, [data, refused, references, styles, firstRow, layout, orientation, formatAxis]);
+  }, [data, refusal, references, styles, firstRow, layout, orientation, formatAxis]);
 
   return (
     <ChartView
@@ -136,7 +136,7 @@ export function BarChart({
       legend={styles}
       references={references}
       {...(problem && { refusal: problem.message })}
-      {...(tableSource && !refused && { tableSource })}
+      {...(tableSource && !refusal && { tableSource })}
     />
   );
 }

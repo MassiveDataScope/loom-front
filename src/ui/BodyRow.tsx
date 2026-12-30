@@ -13,13 +13,13 @@ export interface BodyRowProps<Row> {
   /** `undefined` in a table without checkboxes. */
   readonly isChecked?: boolean;
   readonly isCheckDisabled?: boolean;
-  readonly checkName?: string;
+  readonly checkLabel?: string;
   /** The same function between draws. */
   readonly onToggle: (key: string) => void;
 }
 
 function Cells<Row>(props: BodyRowProps<Row>) {
-  const { row, rowKey, columns, isSelected, tabIndex, isChecked, isCheckDisabled = false, checkName = "" } = props;
+  const { row, rowKey, columns, isSelected, tabIndex, isChecked, isCheckDisabled = false, checkLabel = "" } = props;
   return (
     <tr
       data-key={rowKey}
@@ -31,7 +31,7 @@ function Cells<Row>(props: BodyRowProps<Row>) {
       {isChecked === undefined ? null : (
         <td className={styles.check}>
           <RowCheckbox
-            label={checkName}
+            label={checkLabel}
             isChecked={isChecked}
             isDisabled={isCheckDisabled}
             // In a grid the row is the tab stop.

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DataTable, type DataTableColumn, type DataTableProps, type TableChecked } from "../../../src/ui";
+import { DataTable, type DataTableColumn, type DataTableProps, type TableChecks } from "../../../src/ui";
 
 interface Part {
   readonly id: string;
@@ -36,7 +36,7 @@ type CheckedPartsProps = Pick<DataTableProps<Part>, "selection" | "empty"> & {
   readonly initial?: readonly string[];
   readonly rows?: readonly Part[];
   readonly disabled?: readonly string[];
-  readonly labels?: TableChecked<Part>["labels"];
+  readonly labels?: TableChecks<Part>["labels"];
   readonly onChange?: (keys: ReadonlySet<string>) => void;
 };
 
@@ -48,7 +48,7 @@ function CheckedParts({ initial = [], rows = PARTS, disabled = [], labels, onCha
       columns={COLUMNS}
       rows={rows}
       rowKey={(part) => part.id}
-      checked={{
+      checks={{
         keys,
         onChange: (next) => {
           setKeys(next);
@@ -131,7 +131,7 @@ describe("a table with checkboxes only", () => {
         columns={COLUMNS}
         groups={[{ key: "one", heading: "Shelf one", rows: PARTS }]}
         rowKey={(part) => part.id}
-        checked={{ keys: new Set(), onChange: () => undefined, rowLabel: (part) => part.name }}
+        checks={{ keys: new Set(), onChange: () => undefined, rowLabel: (part) => part.name }}
       />,
     );
     expect(screen.getByRole("rowheader", { name: "Shelf one" }).getAttribute("colspan")).toBe("2");
@@ -272,7 +272,7 @@ it("keeps the header mixed while the host has not taken the change", () => {
       columns={COLUMNS}
       rows={PARTS}
       rowKey={(part) => part.id}
-      checked={{ keys: new Set(["a"]), onChange: vi.fn(), rowLabel: (part) => `Select ${part.name}` }}
+      checks={{ keys: new Set(["a"]), onChange: vi.fn(), rowLabel: (part) => `Select ${part.name}` }}
     />,
   );
 

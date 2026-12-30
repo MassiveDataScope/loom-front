@@ -1,40 +1,40 @@
 import type { RowSet } from "./row-set.js";
-import { DEFAULT_TABLE_CHECKED_LABELS, type TableCheckedLabels } from "./table-checked-labels.js";
-import type { TableChecked } from "./table-types.js";
+import { DEFAULT_TABLE_CHECKS_LABELS, type TableChecksLabels } from "./table-checks-labels.js";
+import type { TableChecks } from "./table-types.js";
 
 /** Which of the rows a table shows are checked, and what checking them hands to the host. */
 export class RowChecks<Row> {
-  private readonly checkable: readonly string[];
+  private readonly checkableKeys: readonly string[];
 
   constructor(
-    private readonly checked: TableChecked<Row>,
+    private readonly checks: TableChecks<Row>,
     private readonly rows: RowSet<Row>,
   ) {
-    this.checkable = rows.keysWhere((row) => !this.isDisabled(row));
+    this.checkableKeys = rows.keysWhere((row) => !this.isDisabled(row));
   }
 
-  get labels(): TableCheckedLabels {
-    return { ...DEFAULT_TABLE_CHECKED_LABELS, ...this.checked.labels };
+  get labels(): TableChecksLabels {
+    return { ...DEFAULT_TABLE_CHECKS_LABELS, ...this.checks.labels };
   }
 
   get hasCheckable(): boolean {
-    return this.checkable.length > 0;
+    return this.checkableKeys.length > 0;
   }
 
   get isAllChecked(): boolean {
-    return this.hasCheckable && this.checkable.every((key) => this.checked.keys.has(key));
+    return this.hasCheckable && this.checkableKeys.every((key) => this.checks.keys.has(key));
   }
 
   get isPartlyChecked(): boolean {
-    return !this.isAllChecked && this.checkable.some((key) => this.checked.keys.has(key));
+    return !this.isAllChecked && this.checkableKeys.some((key) => this.checks.keys.has(key));
   }
 
   /** What one row draws of its checkbox: primitives only, so that an unchanged row is not redrawn. */
   stateOf(row: Row, key: string) {
     return {
-      isChecked: this.checked.keys.has(key),
+      isChecked: this.checks.keys.has(key),
       isCheckDisabled: this.isDisabled(row),
-      checkName: this.checked.rowLabel(row),
+      checkLabel: this.checks.rowLabel(row),
     };
   }
 
@@ -42,23 +42,23 @@ export class RowChecks<Row> {
   toggle(key: string): void {
     const row = this.rows.find(key);
     if (row === undefined || this.isDisabled(row)) return;
-    const keys = new Set(this.checked.keys);
+    const keys = new Set(this.checks.keys);
     if (!keys.delete(key)) keys.add(key);
-    this.checked.onChange(keys);
+    this.checks.onChange(keys);
   }
 
   /** Checks every row of the page that can be, or unchecks them when they all were. */
   toggleAll(): void {
-    const keys = new Set(this.checked.keys);
-    const wasAll = this.isAllChecked;
-    for (const key of this.checkable) {
-      if (wasAll) keys.delete(key);
+    const keys = new Set(this.checks.keys);
+    const isUnchecking = this.isAllChecked;
+    for (const key of this.checkableKeys) {
+      if (isUnchecking) keys.delete(key);
       else keys.add(key);
     }
-    this.checked.onChange(keys);
+    this.checks.onChange(keys);
   }
 
   private isDisabled(row: Row): boolean {
-    return this.checked.isDisabled?.(row) ?? false;
+    return this.checks.isDisabled?.(row) ?? false;
   }
 }

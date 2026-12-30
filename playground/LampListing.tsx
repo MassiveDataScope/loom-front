@@ -74,15 +74,15 @@ interface LampTableProps {
 function LampTable({ found, sort, onSort }: LampTableProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
-  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const [checkedKeys, setCheckedKeys] = useState<ReadonlySet<string>>(new Set());
   const [reserved, setReserved] = useState(0);
-  const uncheckAll = () => setChecked(new Set());
+  const uncheckAll = () => setCheckedKeys(new Set());
   return (
     <>
-      <BulkActions count={checked.size} onClear={uncheckAll}>
+      <BulkActions count={checkedKeys.size} onClear={uncheckAll}>
         <Button
           onClick={() => {
-            setReserved(checked.size);
+            setReserved(checkedKeys.size);
             uncheckAll();
           }}
         >
@@ -99,9 +99,9 @@ function LampTable({ found, sort, onSort }: LampTableProps) {
           onSelect: (lamp) => setPicked(lamp.id),
           onOpen: (lamp) => setOpened(lamp.name),
         }}
-        checked={{
-          keys: checked,
-          onChange: setChecked,
+        checks={{
+          keys: checkedKeys,
+          onChange: setCheckedKeys,
           rowLabel: (lamp) => `Select ${lamp.name}`,
           isDisabled: (lamp) => lamp.stock < 3,
         }}

@@ -24,14 +24,14 @@ export class FileRule {
   /** The first file that does not do, and why; `undefined` when all of them do. */
   refusalOf(files: readonly File[]): FileRefusal | undefined {
     for (const file of files) {
-      if (!this.takesTypeOf(file)) return { reason: "wrongType", file };
+      if (!this.hasAcceptedType(file)) return { reason: "wrongType", file };
       const { maxBytes } = this;
       if (maxBytes !== undefined && file.size > maxBytes) return { reason: "tooLarge", file, maxBytes };
     }
     return undefined;
   }
 
-  private takesTypeOf(file: File): boolean {
+  private hasAcceptedType(file: File): boolean {
     if (this.types.length === 0) return true;
     const name = file.name.toLowerCase();
     const mime = file.type.toLowerCase();

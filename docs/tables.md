@@ -89,7 +89,7 @@ export function Stock() {
 
 ## Checking several rows
 
-`checked` (`{ keys, onChange, rowLabel, isDisabled?, labels? }`) adds a first column of checkboxes. It is apart from
+`checks` (`{ keys, onChange, rowLabel, isDisabled?, labels? }`) adds a first column of checkboxes. It is apart from
 `selection`, which stays the one current row: a table may have either or both. `BulkActions` is the bar above it, with
 the count, your actions and a button that unchecks everything.
 
@@ -104,7 +104,7 @@ const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
   columns={COLUMNS}
   rows={rows}
   rowKey={(part) => part.id}
-  checked={{ keys, onChange: setKeys, rowLabel: (part) => `Select ${part.name}` }}
+  checks={{ keys, onChange: setKeys, rowLabel: (part) => `Select ${part.name}` }}
 />
 ```
 
