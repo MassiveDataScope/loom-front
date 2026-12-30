@@ -40,6 +40,11 @@
   font: inherit;
 }
 
+/* WebKit keeps a dropdown at its own height whatever its minimum says: it takes a height, which grows with its text. */
+.control:where(select:not([multiple], [size]:not([size="1"]))) {
+  block-size: max(var(--nt-size-control), 2em);
+}
+
 .control:focus-visible,
 .choice:focus-visible {
   outline: var(--nt-focus-width) solid var(--nt-color-focus);

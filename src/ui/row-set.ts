@@ -9,6 +9,10 @@ export class RowSet<Row> {
     this.keys = [...this.rows.keys()];
   }
 
+  get isEmpty(): boolean {
+    return this.keys.length === 0;
+  }
+
   find(key: string): Row | undefined {
     return this.rows.get(key);
   }

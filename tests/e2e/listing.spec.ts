@@ -212,6 +212,40 @@ test("shows the selected row and the focus in forced colours", async ({ page }) 
   );
 });
 
+test.describe("with no rows", () => {
+  const { viewport, hasTouch } = devices["Pixel 7"];
+  test.use({ viewport, hasTouch });
+
+  for (const [role, name] of [
+    ["table", "No parts"],
+    ["grid", "No parts to choose"],
+  ] as const) {
+    test(`keeps what a ${role} says instead in sight, however far its columns are scrolled`, async ({ page }) => {
+      await open(page);
+      const table = page.getByRole(role, { name, exact: true });
+      const frame = table.locator("..");
+      const message = table.getByText("No parts found");
+      const isWithinFrame = async () => {
+        const [outer, inner] = await Promise.all([frame.boundingBox(), message.boundingBox()]);
+        return inner!.x >= outer!.x && inner!.x + inner!.width <= outer!.x + outer!.width;
+      };
+      await table.evaluate((element) => (element.style.minInlineSize = "120rem"));
+      await frame.scrollIntoViewIfNeeded();
+      expect(await frame.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+      expect(await isWithinFrame()).toBe(true);
+
+      await frame.evaluate((element) => (element.scrollLeft = element.scrollWidth));
+      expect(await isWithinFrame()).toBe(true);
+    });
+  }
+});
+
+test("says inside the playground's table that a page past the last has no lamp", async ({ page }) => {
+  await page.goto("/#page-9");
+  await page.getByRole("button", { name: "Listing screen" }).click();
+  await expect(lamps(page).getByRole("gridcell")).toHaveText("No lamps");
+});
+
 test("opens in the playground from its button", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Listing screen" }).click();
