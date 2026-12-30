@@ -87,8 +87,9 @@ export function AboutOrder({ id }: { id: string }) {
 
 - `open`, `titleId` (the id of the element that names it) and `onClose` are required. Its children are drawn only while
   it is open.
-- Escape, a press outside it and Android's back gesture call `onClose`. Only the host closes it: keep `open` true and
-  it stays.
+- Escape, a press outside it and Android's back gesture call `onClose`. They never close it by
+  themselves: keep `open` true and it stays. A `<form method="dialog">` inside would close it without a word to the
+  host, so close it with `onClose` instead.
 - Escape is left to what is inside when that calls `preventDefault`, is composing text, is a search field with text to
   empty, or is an open popover that Escape closes.
 - `anchor` is `center` (the default), `corner` (bottom left) or `corner-end` (bottom right). `size`
