@@ -24,9 +24,10 @@ export function useMenuButton(items: readonly MenuItem[]) {
   };
   const handleMenuKey = (event: KeyboardEvent) => {
     closeOnEscape(event);
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    // Not prevented: the browser then moves on from the button.
+    if (event.ctrlKey || event.metaKey) return;
+    // Not prevented: the browser then moves on from the button. Safari moves between controls with Option+Tab.
     if (event.key === "Tab") close();
+    if (event.altKey) return;
     // A link has no action for Space, which every menu item does.
     if (event.key === " " && event.target instanceof HTMLAnchorElement) {
       event.preventDefault();
