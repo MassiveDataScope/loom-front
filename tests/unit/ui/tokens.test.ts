@@ -69,6 +69,16 @@ describe("design tokens", () => {
     },
   );
 
+  it("keeps what a checked row says readable (>= 4.5:1)", () => {
+    for (const foreground of ["--nt-color-text", "--nt-color-text-subtle", "--nt-color-accent"]) {
+      expectContrast(foreground, ["--nt-color-row-checked"], 4.5);
+    }
+  });
+
+  it("keeps the idle sort arrow readable (>= 4.5:1) on the header", () => {
+    expectContrast("--nt-color-text-subtle", ["--nt-color-surface"], 4.5);
+  });
+
   it("tells the page from what lies on it, in both themes", () => {
     const [canvas, bg] = [colours.colour("--nt-color-canvas"), colours.colour("--nt-color-bg")];
     for (const theme of THEMES) expect(canvas[theme], theme).not.toBe(bg[theme]);

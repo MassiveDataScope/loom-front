@@ -26,7 +26,7 @@ const WARNING_BUDGET_BYTES = 2.5 * 1024;
 /** The query layer's own code: not TanStack Query, React, `ui` or `core` (spec 014, delivery 2). */
 const QUERY_BUDGET_BYTES = 3.5 * 1024;
 /** What tables and listings add to `ui` (spec 014, delivery 3). */
-const LISTING_BUDGET_BYTES = 3.25 * 1024;
+const LISTING_BUDGET_BYTES = 4 * 1024;
 const LISTING_PIECES = [
   "DataTable",
   "Pagination",
@@ -38,6 +38,9 @@ const LISTING_PIECES = [
   "DEFAULT_FILTER_TAGS_LABELS",
   "SELECTION_SOURCES",
   "SORT_DIRECTIONS",
+  "BulkActions",
+  "DEFAULT_BULK_ACTIONS_LABELS",
+  "DEFAULT_TABLE_CHECKED_LABELS",
 ];
 const QUERY_LAYER = ["QueryStore", "QueryStoreProvider", "useRead", "useCommand", "QueryView", "DEFAULT_QUERY_LABELS"];
 /** What the form kit adds to `ui`, beyond the pieces it composes (spec 014, delivery 4). */
@@ -263,7 +266,7 @@ describe("the built package", () => {
     expect(withWarning - session).toBeLessThanOrEqual(WARNING_BUDGET_BYTES);
   });
 
-  it("adds at most 3.25 kB to ui for tables and listings", async () => {
+  it("adds at most 4 kB to ui for tables and listings", async () => {
     const isPackage = (id: string) => /^[@a-z]/.test(id);
     const all = built.exportedNamesOf("ui.js");
     const before = all.filter((name) => !LISTING_PIECES.includes(name));
@@ -506,6 +509,12 @@ export const view: Pick<QueryViewProps<string>, "notFound" | "labels"> = { notFo
 export const pages: Pick<ui.PaginationProps, "labels"> = { labels: undefined };
 export const cursors: Pick<ui.CursorPaginationProps<string>, "labels"> = { labels: undefined };
 export const tags: Pick<ui.FilterTagsProps, "labels"> = { labels: undefined };
+export const table: Pick<ui.DataTableProps<string>, "checked"> = { checked: undefined };
+export const checked: Pick<ui.TableChecked<string>, "isDisabled" | "labels"> = {
+  isDisabled: undefined,
+  labels: undefined,
+};
+export const bulk: Pick<ui.BulkActionsProps, "labels"> = { labels: undefined };
 export const others: [
   Pick<ui.AccessDeniedProps, "labels">,
   Pick<ui.AccountMenuProps, "labels">,

@@ -41,14 +41,15 @@ tested.
 A spec is skipped on an engine only when the engine, or the way Playwright drives it, lacks what the test needs, and the
 reason is written in the `test.skip`:
 
-| Skipped on      | Test                                                       | Why                                                                    |
-| --------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Firefox, WebKit | `charts.limits`: stays responsive with 5,000 points        | only Chromium reports long tasks                                       |
-| Firefox, WebKit | `charts.span`: leaves a finger to move the page            | only Chromium lets a test drag a finger, through its DevTools protocol |
-| WebKit          | `forms` and `session-pieces`: forced colours               | WebKit has no forced colours mode                                      |
-| Firefox, WebKit | `forms`: files really dropped on a file field              | only Chromium lets a test drop a file, through its DevTools protocol   |
-| WebKit          | `dialog`: a search field is emptied by Escape              | Playwright's WebKit sends an Escape that a search field does not take  |
-| mobile-webkit   | `notices.mobile`: a tapped close button moves the focus on | Safari does not focus a tapped button, so there is no focus to move    |
+| Skipped on      | Test                                                       | Why                                                                                 |
+| --------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Firefox, WebKit | `charts.limits`: stays responsive with 5,000 points        | only Chromium reports long tasks                                                    |
+| Firefox, WebKit | `charts.span`: leaves a finger to move the page            | only Chromium lets a test drag a finger, through its DevTools protocol              |
+| WebKit          | `forms` and `session-pieces`: forced colours               | WebKit has no forced colours mode                                                   |
+| Firefox, WebKit | `forms`: files really dropped on a file field              | only Chromium lets a test drop a file, through its DevTools protocol                |
+| WebKit          | `dialog`: a search field is emptied by Escape              | Playwright's WebKit sends an Escape that a search field does not take               |
+| Firefox         | `listing`: axe in forced colours                           | Playwright's Firefox paints the system's highlight below 4.5:1 under a selected row |
+| mobile-webkit   | `notices.mobile`: a tapped close button moves the focus on | Safari does not focus a tapped button, so there is no focus to move                 |
 
 Skips by device (a phone has no keyboard, no mouse; a desktop has no coarse pointer) are in each spec.
 

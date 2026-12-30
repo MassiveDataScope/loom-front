@@ -142,6 +142,9 @@
   --nt-color-type-nested: light-dark(#4d5863, #a6b0ba); /* slate   glyph "{}"  (binary, struct, list, map) */
   --nt-color-type-nested-surface: light-dark(#eaedef, #22282e);
 
+  /* ── Tables ───────────────────────────────────────────────────────────── */
+  --nt-color-row-checked: light-dark(#eef1f8, #222838); /* a checked row, apart from the selected one */
+
   /* ── Component sizes ──────────────────────────────────────────────────── */
   --nt-size-type-badge: 1.125rem; /* 18 */
   --nt-size-progress: 4px;

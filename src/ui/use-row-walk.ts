@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import type { RowChecks } from "./row-checks.js";
 import type { RowSet } from "./row-set.js";
 import { TableRows } from "./table-rows.js";
 import type { TableSelection } from "./table-types.js";
@@ -17,6 +18,7 @@ class RowGestures<Row> {
     private readonly rows: RowSet<Row>,
     private readonly selection: TableSelection<Row>,
     private readonly onPoint: (key: string) => void,
+    private readonly checks: RowChecks<Row> | undefined,
   ) {}
 
   /** The listeners of the table. */
@@ -40,8 +42,15 @@ class RowGestures<Row> {
     const hit = this.hit(event.currentTarget, event.target);
     if (!hit || hit.element !== event.target) return;
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-    const isHandled = this.activate(hit, event.key) || this.walk(hit, event.key);
+    const isHandled = this.check(hit, event) || this.activate(hit, event.key) || this.walk(hit, event.key);
     if (isHandled) event.preventDefault();
+  }
+
+  /** Space checks in a table with checkboxes; held down it does not flicker, and it never scrolls the page. */
+  private check({ key }: RowHit<Row>, { key: press, repeat }: KeyboardEvent): boolean {
+    if (press !== " " || !this.checks) return false;
+    if (!repeat) this.checks.toggle(key);
+    return true;
   }
 
   /** Enter opens, or selects when nothing opens; Space selects. */
@@ -78,7 +87,8 @@ export function useRowWalk<Row>(
   tableRef: RefObject<HTMLTableElement | null>,
   rows: RowSet<Row>,
   selection: TableSelection<Row> | undefined,
+  checks: RowChecks<Row> | undefined,
 ) {
   const onPoint = useRevealedSelection(tableRef, selection?.selectedKey ?? null);
-  return selection ? new RowGestures(rows, selection, onPoint).handlers : {};
+  return selection ? new RowGestures(rows, selection, onPoint, checks).handlers : {};
 }

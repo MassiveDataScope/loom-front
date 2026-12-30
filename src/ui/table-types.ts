@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ColumnAlignment } from "./column.js";
+import type { TableCheckedLabels } from "./table-checked-labels.js";
 
 export interface DataTableColumn<Row> {
   readonly key: string;
@@ -44,4 +45,16 @@ export interface TableSelection<Row> {
   onSelect(row: Row, by: SelectionSource): void;
   /** Enter and a double click on a row. */
   onOpen?(row: Row): void;
+}
+
+/** The rows the host has checked, to act on several at once: apart from the selection, which is one row. */
+export interface TableChecked<Row> {
+  /** Keys of rows that are not on this page, or cannot be checked, are kept as they are. */
+  readonly keys: ReadonlySet<string>;
+  /** Always a new set. */
+  onChange(keys: ReadonlySet<string>): void;
+  /** The accessible name of a row's checkbox. */
+  readonly rowLabel: (row: Row) => string;
+  readonly isDisabled?: ((row: Row) => boolean) | undefined;
+  readonly labels?: Partial<TableCheckedLabels> | undefined;
 }

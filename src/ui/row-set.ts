@@ -17,6 +17,11 @@ export class RowSet<Row> {
     return this.rows.get(key);
   }
 
+  /** The keys of the rows that pass, in the order shown. */
+  keysWhere(isWanted: (row: Row) => boolean): readonly string[] {
+    return [...this.rows].filter(([, row]) => isWanted(row)).map(([key]) => key);
+  }
+
   /** The one row the Tab key stops at: the first of the preferred keys that is here, or the first row. */
   tabStop(...preferred: readonly (string | null)[]): string | undefined {
     return preferred.find((key): key is string => key !== null && this.rows.has(key)) ?? this.keys[0];
