@@ -1,4 +1,4 @@
-import type { DataColumn, TabularSource } from "../data/index.js";
+import type { CellValue, DataColumn, TabularSource } from "../data/index.js";
 
 /** More than this freezes the page, and a cell would be under a pixel. */
 const MAX_CELLS = 40_000;
@@ -9,22 +9,26 @@ export interface GridProblem {
   readonly row: number;
 }
 
-/** The names of one side of the grid, in the order of their first row. */
+/** The categories of one side of a grid, in the order of their first row. */
 export class Categories {
   private readonly places = new Map<string, number>();
+  /** The exact text of each, which tells it apart. */
+  readonly keys: string[] = [];
+  /** What a person reads of each; two may read alike. */
   readonly names: string[] = [];
 
-  add(name: string): number {
-    const held = this.places.get(name);
+  add(cell: CellValue): number {
+    const key = cell.fullText();
+    const held = this.places.get(key);
     if (held !== undefined) return held;
-    this.places.set(name, this.names.length);
-    this.names.push(name);
-    return this.names.length - 1;
+    this.places.set(key, this.keys.length);
+    this.names.push(cell.text);
+    return this.keys.push(key) - 1;
   }
 
-  /** @returns -1 for a name it does not hold. */
-  placeOf(name: string): number {
-    return this.places.get(name) ?? -1;
+  /** @returns -1 for a key it does not hold. */
+  placeOf(key: string): number {
+    return this.places.get(key) ?? -1;
   }
 }
 
@@ -75,7 +79,7 @@ export class HeatGrid {
       this.excluded += 1;
       return;
     }
-    const at = [this.columns.add(x.fullText()), this.rows.add(y.fullText())] as const;
+    const at = [this.columns.add(x), this.rows.add(y)] as const;
     const key = at.join();
     if (this.cells.has(key)) this.problem = { kind: "repeated_cell", row };
     else if (this.columns.names.length * this.rows.names.length > MAX_CELLS) {
@@ -105,12 +109,12 @@ export class HeatGrid {
     return held === undefined ? null : this.source.numberAt(held, this.indexes[2]);
   }
 
-  /** The exact text of a cell's value; `undefined` for a cell with no row or a null. */
+  /** A cell's value as the source shows it; `undefined` for a cell with no row or a null. */
   textAt(column: number, row: number): string | undefined {
     const held = this.rowAt(column, row);
     if (held === undefined) return undefined;
     const cell = this.source.cell(held, this.indexes[2]);
-    return cell.kind === "null" ? undefined : cell.fullText();
+    return cell.kind === "null" ? undefined : cell.text;
   }
 
   /** The lowest and the highest value of any cell; `undefined` when none has a number. */

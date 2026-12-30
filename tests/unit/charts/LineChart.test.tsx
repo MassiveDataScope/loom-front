@@ -172,6 +172,13 @@ describe("LineChart detail and legend", () => {
     expect(detail()).not.toBeNull();
   });
 
+  it("samples a reference line in the text colour it is drawn with", () => {
+    render(<LineChart source={tableOf()} label="Readings" x="step" series={TWO} references={GOAL} />);
+
+    const item = within(screen.getByRole("list", { name: "Legend" })).getByText(/Goal/);
+    expect(item.querySelector("svg")!.style.getPropertyValue("--nt-chart-paint")).toBe("var(--nt-color-text)");
+  });
+
   it("has a legend only for two series or more, or a reference line", () => {
     const table = tableOf();
     const { rerender } = render(<LineChart source={table} label="Readings" x="step" series={[TWO[0]!]} />);

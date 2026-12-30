@@ -21,7 +21,7 @@ function Unbroken({ text }: Readonly<{ text: string }>) {
   ));
 }
 
-/** The exact values of an element. Seen only: the announcement and the table say the same to assistive technology. */
+/** The values of an element. Seen only: the announcement and the table say the same to assistive technology. */
 export function ChartDetail({ anchor, content, references, labels }: Readonly<ChartDetailProps>) {
   return (
     <div

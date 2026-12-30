@@ -24,7 +24,7 @@ const rowsOf = (rows: readonly JsonRow[], group?: string) => {
   return ScatterRows.read(table, "x", "y", group)!;
 };
 const modelOf = (rows: ScatterRows) => {
-  const styles = new SeriesPalette().styles(rows.names.map((name) => ({ column: name, label: name })));
+  const styles = new SeriesPalette().styles(rows.series);
   return new ScatterModel(rows.data, rows.groups, styles, "y", 0);
 };
 const ROWS: readonly JsonRow[] = [
@@ -39,7 +39,7 @@ describe("ScatterRows", () => {
   it("splits points by group, in the order of the rows, each along x, leaving out a missing y", () => {
     const rows = rowsOf(ROWS, "kind");
 
-    expect(rows.names).toEqual(["b", "a"]);
+    expect(rows.series.map(({ label }) => label)).toEqual(["b", "a"]);
     expect(rows.groups.map((members) => members.map((position) => rows.data.rowAt(position)))).toEqual([
       [4, 0],
       [1, 3],
@@ -47,7 +47,7 @@ describe("ScatterRows", () => {
   });
 
   it("is one group named after y without a group column", () => {
-    expect(rowsOf(ROWS).names).toEqual(["y"]);
+    expect(rowsOf(ROWS).series).toEqual([{ column: "y", label: "y" }]);
   });
 
   it("refuses a group column the source does not have", () => {

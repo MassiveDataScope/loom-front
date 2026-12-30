@@ -29,15 +29,15 @@ export class HeatModel implements ChartModel<RowSelection> {
   }
 
   idOf({ position, series }: ChartPlace): number {
-    return this.marks.idOf(this.grid.columns.names[position]!, this.grid.rows.names[series]!);
+    return this.marks.idOf(this.grid.columns.keys[position]!, this.grid.rows.keys[series]!);
   }
 
   positionOf(id: number): number {
-    return Math.max(0, this.grid.columns.placeOf(this.marks.namesOf(id)![0]));
+    return Math.max(0, this.grid.columns.placeOf(this.marks.keysOf(id)![0]));
   }
 
   seriesOf(id: number): number {
-    return Math.max(0, this.grid.rows.placeOf(this.marks.namesOf(id)![1]));
+    return Math.max(0, this.grid.rows.placeOf(this.marks.keysOf(id)![1]));
   }
 
   read({ position, series }: ChartPlace): ChartReading {

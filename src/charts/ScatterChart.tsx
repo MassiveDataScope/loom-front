@@ -33,7 +33,7 @@ export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: 
     rows,
     useCallback(() => ScatterRows.read(props.source, x, y, group), [props.source, x, y, group]),
   );
-  const series = useByValue((read?.names ?? []).map((name) => ({ column: name, label: name })));
+  const series = useByValue(read?.series ?? []);
   const styles = useByValue(
     useSeriesStyles(series).map((style) => ({
       ...style,

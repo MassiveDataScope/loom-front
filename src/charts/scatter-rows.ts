@@ -1,12 +1,14 @@
 import type { TabularSource } from "../data/index.js";
+import { Categories } from "./heat-grid.js";
 import { SeriesData } from "./series-data.js";
+import type { ChartSeries } from "./series.js";
 
 /** The rows of a source as the points of a scatter chart, split into their groups. */
 export class ScatterRows {
   private constructor(
     readonly data: SeriesData,
-    /** Group names, in the order of their first row. */
-    readonly names: readonly string[],
+    /** One series per group, in the order of their first row: its column is the group's exact text. */
+    readonly series: readonly ChartSeries[],
     /** The positions of `data` in each group, in order of x. */
     readonly groups: readonly (readonly number[])[],
   ) {}
@@ -22,19 +24,24 @@ export class ScatterRows {
     if (!data?.hasValues) return undefined;
     const groupColumn = group === undefined ? undefined : source.columns.findIndex(({ name }) => name === group);
     if (groupColumn === -1) throw new RangeError(`the source has no column "${group}"`);
-    const nameOf = (row: number) => (groupColumn === undefined ? y : source.cell(row, groupColumn).fullText());
-    const members = new Map<string, number[]>();
-    // Named by the source's order of rows, so that a group keeps its colour however x sorts them.
+    const groups = new Categories();
+    const groupOf = (row: number) => (groupColumn === undefined ? 0 : groups.add(source.cell(row, groupColumn)));
+    // Placed in the source's order of rows, so that a group keeps its colour however x sorts them.
     const { rowCount } = source.getSnapshot();
-    for (let row = 0; row < rowCount; row += 1) members.set(nameOf(row), []);
+    for (let row = 0; row < rowCount; row += 1) groupOf(row);
+    const members = Array.from({ length: Math.max(1, groups.keys.length) }, () => [] as number[]);
     for (let position = 0; position < data.count; position += 1) {
-      if (data.valueAt(0, position) !== null) members.get(nameOf(data.rowAt(position)))!.push(position);
+      if (data.valueAt(0, position) !== null) members[groupOf(data.rowAt(position))]!.push(position);
     }
-    const held = [...members].filter(([, positions]) => positions.length > 0);
+    const held = members.flatMap((positions, group) =>
+      positions.length === 0
+        ? []
+        : [{ series: { column: groups.keys[group] ?? y, label: groups.names[group] ?? y }, positions }],
+    );
     return new ScatterRows(
       data,
-      held.map(([name]) => name),
-      held.map(([, positions]) => positions),
+      held.map(({ series }) => series),
+      held.map(({ positions }) => positions),
     );
   }
 }

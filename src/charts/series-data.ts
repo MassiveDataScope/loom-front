@@ -152,14 +152,14 @@ export class SeriesData {
     return this.values[series]?.[position] ?? null;
   }
 
-  /** The exact text of the x of a position. */
+  /** The x of a position as the source shows it. */
   xText(position: number): string {
-    return this.source.cell(this.rowAt(position), this.xIndex).fullText();
+    return this.source.cell(this.rowAt(position), this.xIndex).text;
   }
 
-  /** The exact text of a series' value at a position. */
+  /** A series' value at a position, as the source shows it. */
   valueText(series: number, position: number): string {
-    return this.source.cell(this.rowAt(position), this.seriesIndexes[series]!).fullText();
+    return this.source.cell(this.rowAt(position), this.seriesIndexes[series]!).text;
   }
 
   /** The numbers of a series, by position. */

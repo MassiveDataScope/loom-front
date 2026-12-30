@@ -48,7 +48,7 @@ export interface ChartDetailValue extends SeriesStyle {
   readonly isActive: boolean;
 }
 
-/** The exact values shown for a place. */
+/** The values shown for a place. */
 export interface ChartDetailContent {
   readonly name: string;
   readonly at: string;

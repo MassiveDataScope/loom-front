@@ -33,8 +33,11 @@ checks.
   never shifts to another day. A timestamp whose type carries a time zone is an instant and is shown in `timeZone`,
   or in UTC when there is no `timeZone`. A timestamp without a zone and a date in milliseconds are shown as stored.
   The output never depends on the machine's time zone.
-- **Copy and detail are exact.** `fullText()` always returns the locale-independent text (`1234.5`, ISO 8601 in
-  UTC), whether or not the cell is truncated.
+- **Copy, CSV and the grid's detail are exact.** `fullText()` always returns the locale-independent text (`1234.5`,
+  ISO 8601 in UTC), whether or not the cell is truncated.
+- **Charts.** What a chart says of a row is written as its source writes the cell. The numbers and instants of its
+  axes are written by the chart's `formatNumber` and `formatTime` labels: give both the same zone (see
+  [Charts](charts.md)).
 - **Errors.** An invalid `locale` or `timeZone` throws a `RangeError` on construction, and the message names
   which one.
 - **Cost.** The `Intl` formatters are built once (decimals, once per scale), not per cell.
