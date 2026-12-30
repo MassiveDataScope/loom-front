@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/MassiveDataScope/loom-front/compare/v0.5.0...v0.5.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **charts:** read values as the source writes them and show the grid ([#53](https://github.com/MassiveDataScope/loom-front/issues/53)) ([6ee469a](https://github.com/MassiveDataScope/loom-front/commit/6ee469ae9419de0689ebe7a966db0a94e4bdd9f5))
+* **ui:** size selects in WebKit and say when a table is empty ([#52](https://github.com/MassiveDataScope/loom-front/issues/52)) ([753a197](https://github.com/MassiveDataScope/loom-front/commit/753a1977da0fcb7b5a66ae547f7b5d779553df0a))
+
 ## [0.5.0](https://github.com/MassiveDataScope/loom-front/compare/v0.4.0...v0.5.0) (2026-12-29)
 
 
