@@ -31,6 +31,7 @@
 .control {
   box-sizing: border-box;
   inline-size: 100%;
+  min-inline-size: 0; /* a file input is otherwise never narrower than its button and text */
   min-block-size: var(--nt-size-control);
   padding: 0 var(--nt-space-2-5);
   border: var(--nt-border-width) solid var(--nt-color-border-strong);
@@ -38,6 +39,44 @@
   background: var(--nt-color-bg);
   color: var(--nt-color-text);
   font: inherit;
+}
+
+.area {
+  padding-block: var(--nt-space-1-5);
+  resize: vertical; /* sideways it would leave the form */
+}
+
+.measure {
+  display: flex;
+  align-items: center;
+  gap: var(--nt-space-2);
+}
+
+.measure > .control {
+  flex: 1;
+}
+
+.unit {
+  color: var(--nt-color-text-muted);
+}
+
+.file {
+  padding: var(--nt-space-0-5) var(--nt-space-1);
+}
+
+.file::file-selector-button {
+  margin-inline-end: var(--nt-space-2);
+  padding: 0 var(--nt-space-2);
+  border: var(--nt-border-width) solid var(--nt-color-border-strong);
+  border-radius: var(--nt-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.file:disabled::file-selector-button {
+  cursor: not-allowed;
 }
 
 /* WebKit keeps a dropdown at its own height whatever its minimum says: it takes a height, which grows with its text. */

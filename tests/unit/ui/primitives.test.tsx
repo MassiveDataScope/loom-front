@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { SubmitEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button, ButtonLink, EmptyState, Icon, Panel, Progress, StatusBar, TypeBadge } from "../../../src/ui";
 
@@ -26,6 +27,67 @@ describe("Button", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe("a busy Button", () => {
+  it("keeps the focus, says it cannot be used and ignores the press", () => {
+    const onClick = vi.fn();
+    render(
+      <Button isBusy onClick={onClick}>
+        Send
+      </Button>,
+    );
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+    button.focus();
+
+    fireEvent.click(button);
+
+    expect(onClick).not.toHaveBeenCalled();
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("does not submit its form, neither pressed nor by Enter's click on the default button", () => {
+    const onSubmit = vi.fn((event: SubmitEvent<HTMLFormElement>) => event.preventDefault());
+    render(
+      <form aria-label="Order" onSubmit={onSubmit}>
+        <Button type="submit" isBusy>
+          Send
+        </Button>
+      </form>,
+    );
+
+    const wasNotCancelled = fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(wasNotCancelled).toBe(false);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("stays disabled when it is also disabled", () => {
+    render(
+      <Button disabled isBusy>
+        Send
+      </Button>,
+    );
+
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled).toBe(true);
+  });
+
+  it("leaves the press and the host's own aria-disabled alone while it is not busy", () => {
+    const onClick = vi.fn();
+    render(
+      <Button isBusy={false} aria-disabled onClick={onClick}>
+        Send
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Send" });
+
+    fireEvent.click(button);
+
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(button.getAttribute("aria-disabled")).toBe("true");
   });
 });
 

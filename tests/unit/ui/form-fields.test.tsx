@@ -4,6 +4,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CheckboxField } from "../../../src/ui/CheckboxField";
 import { DateField } from "../../../src/ui/DateField";
+import { Form } from "../../../src/ui/Form";
+import { NumberField } from "../../../src/ui/NumberField";
+import { TextAreaField } from "../../../src/ui/TextAreaField";
+import { Violation } from "../../../src/core/violation";
 import { RadioField } from "../../../src/ui/RadioField";
 import { SelectField } from "../../../src/ui/SelectField";
 import { TextField } from "../../../src/ui/TextField";
@@ -194,5 +198,91 @@ describe("DateField", () => {
     expect(input.value).toBe("2026-03-29");
     fireEvent.change(input, { target: { value: "2026-10-25" } });
     expect(onChange).toHaveBeenCalledExactlyOnceWith("2026-10-25");
+  });
+});
+
+describe("TextAreaField", () => {
+  it("is a native textarea named by its label, with its hint and error, ref and attributes", () => {
+    const ref = createRef<HTMLTextAreaElement>();
+    render(<TextAreaField ref={ref} name="notes" label="Notes" hint="Anything else" error="Too long" rows={4} />);
+
+    const area = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Notes" });
+    expect(area).toBe(ref.current);
+    expect(area.tagName).toBe("TEXTAREA");
+    expect(area.rows).toBe(4);
+    expect(area.getAttribute("aria-invalid")).toBe("true");
+    expect(DescribedText.of(area)).toBe("Anything else Too long");
+  });
+
+  it("shows the violations of its name, takes the focus for them and sends its text", () => {
+    const violations = [new Violation("notes", "No links")];
+    render(
+      <Form aria-label="Order" violations={violations} onSubmit={() => undefined}>
+        <TextAreaField name="notes" label="Notes" defaultValue={"one\ntwo"} />
+      </Form>,
+    );
+
+    const area = screen.getByRole("textbox", { name: "Notes" });
+    expect(DescribedText.of(area)).toBe("No links");
+    expect(document.activeElement).toBe(area);
+    expect(new FormData(screen.getByRole<HTMLFormElement>("form")).get("notes")).toBe("one\ntwo");
+  });
+});
+
+describe("NumberField", () => {
+  it("is a text input that asks for the decimal keyboard and hands over the text as typed", () => {
+    const onChange = vi.fn<(value: string) => void>();
+    render(<NumberField name="weight" label="Weight" onChange={(event) => onChange(event.target.value)} />);
+
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Weight" });
+    fireEvent.change(input, { target: { value: "1,5" } });
+
+    expect(input.type).toBe("text");
+    expect(input.inputMode).toBe("decimal");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("1,5");
+  });
+
+  it("takes another keyboard from the host, for a number with a sign", () => {
+    render(<NumberField name="offset" label="Offset" inputMode="text" />);
+
+    expect(screen.getByRole<HTMLInputElement>("textbox").inputMode).toBe("text");
+  });
+
+  it("reads its unit with the control, before its hint, errors and the host's own description", () => {
+    render(
+      <>
+        <p id="outside">Outside help</p>
+        <NumberField
+          name="weight"
+          label="Weight"
+          unit="kg"
+          hint="Without the bag"
+          error="Too heavy"
+          aria-describedby="outside"
+        />
+      </>,
+    );
+
+    const input = screen.getByRole("textbox", { name: "Weight" });
+    expect(DescribedText.of(input)).toBe("kg Outside help Without the bag Too heavy");
+    expect(screen.getByText("kg")).toBeTruthy();
+  });
+
+  it("is described by nothing when it has no unit, hint or error", () => {
+    render(<NumberField name="weight" label="Weight" />);
+
+    expect(screen.getByRole("textbox").hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("shows the violations of its name and takes the focus for them", () => {
+    render(
+      <Form violations={[new Violation("weight", "Over the limit")]} onSubmit={() => undefined}>
+        <NumberField name="weight" label="Weight" unit="kg" />
+      </Form>,
+    );
+
+    const input = screen.getByRole("textbox", { name: "Weight" });
+    expect(DescribedText.of(input)).toBe("kg Over the limit");
+    expect(document.activeElement).toBe(input);
   });
 });

@@ -78,11 +78,16 @@ export { PeriodField, type Period, type PeriodFieldProps } from "./PeriodField.j
 export { RadioField, type RadioFieldProps } from "./RadioField.js";
 export { SelectField, type SelectFieldProps, type SelectOption } from "./SelectField.js";
 export { TextField, type TextFieldProps } from "./TextField.js";
+export { TextAreaField, type TextAreaFieldProps } from "./TextAreaField.js";
+export { NumberField, type NumberFieldProps } from "./NumberField.js";
+export { FileField, type FileFieldProps } from "./FileField.js";
 export {
   DEFAULT_CONFIRM_DIALOG_LABELS,
+  DEFAULT_FILE_FIELD_LABELS,
   DEFAULT_FORM_LABELS,
   DEFAULT_PERIOD_LABELS,
   type ConfirmDialogLabels,
+  type FileFieldLabels,
   type FormLabels,
   type PeriodLabels,
 } from "./form-labels.js";

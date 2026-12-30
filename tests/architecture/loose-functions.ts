@@ -1295,6 +1295,18 @@ export const ALLOWED_LOOSE_FUNCTIONS: readonly AllowedLooseFunction[] = [
     why: "the expiry dialog of a page",
   },
   {
+    file: "src/ui/form-labels.ts",
+    name: "DEFAULT_FILE_FIELD_LABELS.tooLarge",
+    motive: "pure",
+    why: "default English text the consumer replaces: why a heavy file is refused",
+  },
+  {
+    file: "src/ui/form-labels.ts",
+    name: "DEFAULT_FILE_FIELD_LABELS.wrongType",
+    motive: "pure",
+    why: "default English text the consumer replaces: why a file of another type is refused",
+  },
+  {
     file: "src/ui/filter-tags-labels.ts",
     name: "DEFAULT_FILTER_TAGS_LABELS.remove",
     motive: "pure",
