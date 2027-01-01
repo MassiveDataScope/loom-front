@@ -33,7 +33,7 @@ export type BarChartProps = ChartProps<RowSelection> & {
   readonly onProblem?: (problem: ChartProblem) => void;
 };
 
-interface BarRowsOptions {
+interface BarModelOptions {
   readonly source: TabularSource;
   readonly category: string;
   readonly series: readonly ChartSeries[];
@@ -44,7 +44,7 @@ interface BarRowsOptions {
 }
 
 /** The model of a bar chart, what its layout refuses of the rows, told to the product, and what its table lists. */
-function useBarRows(rows: ChartSource, options: BarRowsOptions) {
+function useBarModel(rows: ChartSource, options: BarModelOptions) {
   const { source, category, series, layout, labels, styles, onProblem } = options;
   const { total: totalName, shareColumn, formatNumber, formatShare, withShare } = labels;
   const data = useSourceRead(
@@ -82,7 +82,6 @@ function useBarRows(rows: ChartSource, options: BarRowsOptions) {
           }),
     [source, series, layout, totalName, shareColumn, formatNumber, formatShare],
   );
-
   const model = useMemo(() => {
     if (!data || refusal) return undefined;
     if (layout === "grouped") return new GroupedBarModel(data, styles, rows.firstRow);
@@ -111,7 +110,7 @@ export function BarChart({
   const rows = useChartSource(props.source);
   const lineStyles = useSeriesStyles(series, true);
   const styles = useByValue(lineStyles.map((style) => ({ ...style, glyph: { hatch: style.variant ?? 0 } })));
-  const { model, problem, tableSource } = useBarRows(rows, {
+  const { model, problem, tableSource } = useBarModel(rows, {
     source: props.source,
     category,
     series,
