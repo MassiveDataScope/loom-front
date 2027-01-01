@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MemoryEventStream } from "../../src/testing";
 import { Documentation } from "../support/documentation";
+import { JsdomPopover } from "../support/jsdom-popover";
 import { App } from "./readme-session-example";
 
+beforeAll(() => JsdomPopover.install());
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

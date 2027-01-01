@@ -1,12 +1,11 @@
 import { Button } from "./Button.js";
 import { classNames } from "./class-names.js";
 import floating from "./Floating.module.css";
-import { Icon } from "./Icon.js";
+import { CHEVRON_ICON, Icon } from "./Icon.js";
 import styles from "./MenuButton.module.css";
 import { MenuItems, type MenuItem } from "./MenuItems.js";
 import { useMenuButton } from "./use-menu-button.js";
 
-const CHEVRON_ICON = "M4 6.5 8 10.5l4-4";
 const MORE_ICON =
   "M3 8a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0M7.5 8a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0M12 8a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0";
 
