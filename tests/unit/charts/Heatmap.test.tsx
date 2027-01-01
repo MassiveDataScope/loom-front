@@ -74,6 +74,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Heatmap drawing", () => {
+  it("is not made again when only the identity of the labels changes", () => {
+    const table = tableOf();
+    const { rerender } = render(chart({ labels: { noData: "Nothing" } }, table));
+
+    rerender(chart({ labels: { noData: "Nothing" } }, table));
+
+    expect(drawn.contents).toHaveLength(1);
+  });
+
   it("lays out columns and rows in the order of their first row", () => {
     render(chart());
 

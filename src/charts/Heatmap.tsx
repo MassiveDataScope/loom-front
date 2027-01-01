@@ -6,7 +6,7 @@ import { HeatDrawing } from "./heat-drawing.js";
 import { HeatGrid } from "./heat-grid.js";
 import { HeatModel } from "./heat-model.js";
 import { HeatScale } from "./heat-scale.js";
-import { DEFAULT_CHART_LABELS } from "./labels.js";
+import { useChartLabels } from "./labels.js";
 import type { ChartProblem, RowSelection } from "./series.js";
 import { TileKey } from "./TileKey.js";
 import { useProblemReport } from "./use-problem-report.js";
@@ -25,7 +25,7 @@ export type HeatmapProps = ChartProps<RowSelection> & {
 
 /** How much there is in each cell of two categories, in one hue from less to more. */
 export function Heatmap({ labels: labelOverrides, x, y, value, onProblem, ...props }: Readonly<HeatmapProps>) {
-  const labels = useMemo(() => ({ ...DEFAULT_CHART_LABELS, ...labelOverrides }), [labelOverrides]);
+  const labels = useChartLabels(labelOverrides);
   const rows = useChartSource(props.source);
   const grid = useSourceRead(
     rows,
@@ -45,9 +45,10 @@ export function Heatmap({ labels: labelOverrides, x, y, value, onProblem, ...pro
   const scale = useMemo(() => drawable && new HeatScale(drawable.span), [drawable]);
   const [marks] = useState(() => new CellMarks());
   const model = drawable && scale ? new HeatModel(drawable, scale, marks, labels) : undefined;
+  const { formatNumber } = labels;
   const content = useMemo(
-    () => (drawable && scale ? new HeatDrawing(drawable, scale, labels) : undefined),
-    [drawable, scale, labels],
+    () => (drawable && scale ? new HeatDrawing(drawable, scale, formatNumber) : undefined),
+    [drawable, scale, formatNumber],
   );
 
   return (

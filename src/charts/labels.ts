@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { GridLabels } from "../grid/labels.js";
 import { durationTextOf } from "./duration.js";
 
@@ -169,3 +170,8 @@ export const DEFAULT_CHART_LABELS: ChartLabels = {
   announceSpan: (from, to) => `From ${from} to ${to}`,
   formatNumber: (value) => NUMBERS.format(value),
 };
+
+/** The texts of a chart: the default ones, under those the product replaces. */
+export function useChartLabels(overrides: Partial<ChartLabels> | undefined): ChartLabels {
+  return useMemo(() => ({ ...DEFAULT_CHART_LABELS, ...overrides }), [overrides]);
+}

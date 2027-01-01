@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
-import { DEFAULT_CHART_LABELS } from "./labels.js";
+import { useChartLabels } from "./labels.js";
 import type { ChartProblem, ChartState, RowSelection } from "./series.js";
 import { StateLooks } from "./state-looks.js";
 import { TileKey } from "./TileKey.js";
@@ -44,7 +44,7 @@ export function StateTimeline({
   onProblem,
   ...props
 }: Readonly<StateTimelineProps>) {
-  const labels = useMemo(() => ({ ...DEFAULT_CHART_LABELS, ...labelOverrides }), [labelOverrides]);
+  const labels = useChartLabels(labelOverrides);
   const source = useChartSource(props.source);
   const { firstRow } = source;
   const rows = useSourceRead(
@@ -68,7 +68,8 @@ export function StateTimeline({
   );
 
   const states = useByValue(statesProp);
-  const looks = useMemo(() => new StateLooks(states, labels), [states, labels]);
+  const { noData, formatNumber, formatTime } = labels;
+  const looks = useMemo(() => new StateLooks(states, noData), [states, noData]);
   const instant = now === undefined ? undefined : Number(now);
   const layout = useMemo(
     () => (rows && rows.spans.length > 0 ? TimelineLayout.of(rows, instant) : undefined),
@@ -79,8 +80,8 @@ export function StateTimeline({
     return rows && layout ? new TimelineModel({ rows, layout, looks, labels, firstRow, hasNow }) : undefined;
   }, [rows, layout, looks, labels, firstRow, instant]);
   const content = useMemo(
-    () => (rows && layout ? new TimelineDrawing(rows, layout, looks, labels) : undefined),
-    [rows, layout, looks, labels],
+    () => (rows && layout ? new TimelineDrawing(rows, layout, looks, { formatNumber, formatTime }) : undefined),
+    [rows, layout, looks, formatNumber, formatTime],
   );
   const present = rows && layout ? rows.spans.map((span) => span.state) : undefined;
   const notes = [

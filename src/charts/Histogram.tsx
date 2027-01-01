@@ -5,7 +5,7 @@ import type { PlotContent } from "./engine/canvas-plot.js";
 import { HistogramBins } from "./histogram-bins.js";
 import { HistogramModel } from "./histogram-model.js";
 import { HistogramTable } from "./HistogramTable.js";
-import { DEFAULT_CHART_LABELS } from "./labels.js";
+import { useChartLabels } from "./labels.js";
 import type { IntervalSelection } from "./series.js";
 import { useByValue } from "./use-by-value.js";
 import { useChartSource, useSeriesStyles, useSourceRead } from "./use-chart-source.js";
@@ -22,7 +22,7 @@ export type HistogramProps = ChartProps<IntervalSelection> & {
 
 /** How the values of a column spread: how many fall in each of a series of equal intervals. */
 export function Histogram({ labels: labelOverrides, value, binCount, ...props }: Readonly<HistogramProps>) {
-  const labels = useMemo(() => ({ ...DEFAULT_CHART_LABELS, ...labelOverrides }), [labelOverrides]);
+  const labels = useChartLabels(labelOverrides);
   const { formatNumber } = labels;
   const rows = useChartSource(props.source);
   const [lineStyle] = useSeriesStyles([{ column: value, label: value }], true);

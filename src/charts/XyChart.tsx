@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import type { ChartProps } from "./chart-props.js";
 import { useSpanWindow, type SpanProps } from "./chart-span.js";
 import { SpanChartView } from "./SpanChartView.js";
-import { DEFAULT_CHART_LABELS } from "./labels.js";
+import { useChartLabels } from "./labels.js";
 import { LineDrawing } from "./line-drawing.js";
 import { LineModel } from "./line-model.js";
 import type { ChartSeries, ReferenceLine, RowSelection } from "./series.js";
@@ -28,7 +28,7 @@ export function XyChart({
   isFilled,
   ...props
 }: Readonly<ChartProps<RowSelection> & XyChartProps & { readonly isFilled: boolean }>) {
-  const labels = { ...DEFAULT_CHART_LABELS, ...labelOverrides };
+  const labels = useChartLabels(labelOverrides);
   const { formatNumber, formatTime } = labels;
   const series = useByValue(seriesProp);
   const references = useByValue(referencesProp);

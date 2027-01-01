@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
 import type { PlotContent } from "./engine/canvas-plot.js";
-import { DEFAULT_CHART_LABELS } from "./labels.js";
+import { useChartLabels } from "./labels.js";
 import { POINT_SHAPES } from "./marks.js";
 import { ScatterModel } from "./scatter-model.js";
 import { ScatterRows } from "./scatter-rows.js";
@@ -25,7 +25,7 @@ const CELL = 3;
 
 /** One point per row, by two measures. A row with no x or no y has none. */
 export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: Readonly<ScatterChartProps>) {
-  const labels = { ...DEFAULT_CHART_LABELS, ...labelOverrides };
+  const labels = useChartLabels(labelOverrides);
   const { formatNumber, formatTime } = labels;
   const rows = useChartSource(props.source);
   const { firstRow } = rows;

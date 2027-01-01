@@ -3,7 +3,7 @@ import type { TabularSource } from "../data/index.js";
 import type { ChartProps } from "./chart-props.js";
 import { useSpanWindow, type SpanProps } from "./chart-span.js";
 import { SpanChartView } from "./SpanChartView.js";
-import { DEFAULT_CHART_LABELS, type ChartLabels } from "./labels.js";
+import { useChartLabels, type ChartLabels } from "./labels.js";
 import { RangeBand } from "./range-band.js";
 import { RangeDrawing } from "./range-drawing.js";
 import { RangeModel } from "./range-model.js";
@@ -80,7 +80,7 @@ export function RangeChart({
   onProblem,
   ...props
 }: Readonly<RangeChartProps>) {
-  const labels = useMemo(() => ({ ...DEFAULT_CHART_LABELS, ...labelOverrides }), [labelOverrides]);
+  const labels = useChartLabels(labelOverrides);
   const { formatNumber, formatTime } = labels;
   const references = useByValue(referencesProp);
   const rows = useChartSource(props.source);

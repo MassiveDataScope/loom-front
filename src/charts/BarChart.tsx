@@ -6,7 +6,7 @@ import { BarStack, type BarLayout } from "./bar-stack.js";
 import { BarTableSource } from "./bar-table-source.js";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
-import { DEFAULT_CHART_LABELS, type ChartLabels } from "./labels.js";
+import { useChartLabels, type ChartLabels } from "./labels.js";
 import type { ChartProblem, ChartSeries, ReferenceLine, RowSelection } from "./series.js";
 import { SeriesPalette } from "./series-palette.js";
 import { SeriesData } from "./series-data.js";
@@ -106,7 +106,7 @@ export function BarChart({
   onProblem,
   ...props
 }: Readonly<BarChartProps>) {
-  const labels = { ...DEFAULT_CHART_LABELS, ...labelOverrides };
+  const labels = useChartLabels(labelOverrides);
   const { formatNumber, formatShare } = labels;
   // The axis and the references of shares are written as shares.
   const formatAxis = layout === "percent" ? formatShare : formatNumber;

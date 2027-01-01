@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Icon } from "../ui/index.js";
-import { DEFAULT_CHART_LABELS, type ChartLabels } from "./labels.js";
+import { useChartLabels, type ChartLabels } from "./labels.js";
 import { TREND_BOX, TrendPath } from "./trend-path.js";
 import styles from "./Figure.module.css";
 
@@ -28,6 +28,7 @@ const TONE_LABELS = { good: "better", bad: "worse" } as const;
 export function Figure({ label, value, change, comparedTo, tone, trend, labels }: Readonly<FigureProps>) {
   const path = trend && TrendPath.of(trend);
   const nameId = useId();
+  const texts = useChartLabels(labels);
   return (
     <figure className={styles.figure} aria-labelledby={nameId}>
       <figcaption id={nameId} className={styles.label}>
@@ -41,7 +42,7 @@ export function Figure({ label, value, change, comparedTo, tone, trend, labels }
               {tone === undefined ? null : (
                 <>
                   <Icon path={TONE_ICONS[tone]} />
-                  <span className="nt-sr-only">{`${{ ...DEFAULT_CHART_LABELS, ...labels }[TONE_LABELS[tone]]}: `}</span>
+                  <span className="nt-sr-only">{`${texts[TONE_LABELS[tone]]}: `}</span>
                 </>
               )}
               {change}
