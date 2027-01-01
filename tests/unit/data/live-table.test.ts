@@ -286,6 +286,26 @@ describe("LiveTable listeners that act while being told", () => {
   });
 });
 
+describe("LiveTable with a listener that throws", () => {
+  it("reports it and still tells the others", () => {
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    const table = new LiveTable({ columns: COLUMNS, schedule: () => () => {} });
+    const broken = new Error("broken");
+    const later = vi.fn();
+    table.subscribe(() => {
+      throw broken;
+    });
+    table.subscribe(later);
+
+    table.open();
+
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledExactlyOnceWith(broken);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("LiveTable bad batches", () => {
   it("refuses a batch whole and keeps the table open with its rows", () => {
     const { table, frames } = LiveTables.opened();

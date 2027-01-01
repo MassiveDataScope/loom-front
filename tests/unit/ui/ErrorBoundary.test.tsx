@@ -50,6 +50,18 @@ describe("ErrorBoundary", () => {
     expect(view.container.querySelector("code")).toBeNull();
   });
 
+  it("leads with the error icon, which assistive technology does not read", () => {
+    failing.with = secret;
+
+    render(
+      <ErrorBoundary>
+        <Child />
+      </ErrorBoundary>,
+    );
+
+    expect(alert().firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("shows and reports the trace id of an ApiError, not its message", () => {
     failing.with = new ApiError({ status: 500, code: "http_500", message: "internal detail", traceId: "4f1c-9a" });
     const onError = vi.fn();

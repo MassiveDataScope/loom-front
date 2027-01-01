@@ -49,6 +49,34 @@ describe("LoomClient", () => {
     await expect(aborted.api.GET("/tables")).rejects.toMatchObject({ name: "AbortError" });
   });
 
+  it.each([
+    ["a timeout's", new DOMException("The operation timed out", "TimeoutError")],
+    ["an error of the caller's", new Error("left the screen")],
+  ])("rethrows the caller's abort untouched when its reason is %s", async (_case, reason) => {
+    const caller = new AbortController();
+    const { client } = new RecordingClient({}, () => {
+      caller.abort(reason);
+      return Promise.reject(reason);
+    });
+
+    const call = client.api.GET("/tables", { signal: caller.signal });
+
+    await expect(call).rejects.toBe(reason);
+  });
+
+  it("rethrows the caller's reason when fetch fails an aborted request with an error of its own", async () => {
+    const caller = new AbortController();
+    const reason = new Error("left the screen");
+    const { client } = new RecordingClient({}, () => {
+      caller.abort(reason);
+      return Promise.reject(new TypeError("engine"));
+    });
+
+    const call = client.api.GET("/tables", { signal: caller.signal });
+
+    await expect(call).rejects.toBe(reason);
+  });
+
   it("hands back the untouched response for streamed bodies", async () => {
     const client = new LoomClient<Paths>({
       baseUrl: "http://api.test",

@@ -123,6 +123,6 @@ export class JsonTable implements TabularSource {
   private publish(completeness: TabularCompleteness, error?: ApiError): void {
     const revision = this.snapshot.revision + 1;
     this.snapshot = { revision, rowCount: this.rows.length, completeness, ...(error && { error }) };
-    this.listeners.notify();
+    this.listeners.tell();
   }
 }

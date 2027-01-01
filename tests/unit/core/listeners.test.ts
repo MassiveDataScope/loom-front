@@ -68,6 +68,25 @@ describe("Listeners", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it("writes a failure it is told of in the console where the platform cannot report it, as in Node", () => {
+    vi.stubGlobal("reportError", undefined);
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const listeners = new Listeners();
+    const broken = new Error("broken");
+    const later = vi.fn();
+    listeners.add(() => {
+      throw broken;
+    });
+    listeners.add(later);
+
+    listeners.tell();
+
+    expect(written).toHaveBeenCalledExactlyOnceWith(broken);
+    expect(later).toHaveBeenCalledTimes(1);
+    written.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it("forgets everyone on clear", () => {
     const listeners = new Listeners();
     const listener = vi.fn();

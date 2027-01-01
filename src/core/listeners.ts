@@ -26,7 +26,8 @@ export class Listeners<Listener extends () => void = () => void> {
       try {
         listener();
       } catch (error) {
-        globalThis.reportError?.(error);
+        // Node has no `reportError`.
+        (globalThis.reportError ?? console.error)(error);
       }
     });
   }

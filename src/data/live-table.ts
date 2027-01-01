@@ -206,6 +206,6 @@ export class LiveTable implements TabularSource {
       completeness,
       ...(error && { error }),
     };
-    this.listeners.notify();
+    this.listeners.tell();
   }
 }

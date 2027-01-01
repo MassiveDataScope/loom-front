@@ -62,6 +62,32 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("RangeChart with a typical column named as the range entry", () => {
+  it("lists both in the legend and in the detail without duplicate keys", () => {
+    const complaints = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const table = new JsonTable({
+      columns: [
+        { name: "hour", type: "int64" },
+        { name: "range", type: "float64" },
+        { name: "low", type: "float64" },
+        { name: "high", type: "float64" },
+      ],
+    });
+    table.open();
+    table.append([{ hour: 0, range: 5, low: 4, high: 6 }]);
+    table.close("complete");
+    render(chart({ typical: "range" }, table));
+
+    press("ArrowRight");
+
+    const legend = within(screen.getByRole("list", { name: "Legend" })).getAllByRole("listitem");
+    expect(legend).toHaveLength(2);
+    expect(within(detail()!).getAllByRole("listitem", { hidden: true })).toHaveLength(2);
+    expect(complaints).not.toHaveBeenCalled();
+    complaints.mockRestore();
+  });
+});
+
 describe("RangeChart drawing", () => {
   it("draws the typical line and the band, each with its own gaps", () => {
     render(chart({ references: GOAL }));

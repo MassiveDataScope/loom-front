@@ -39,8 +39,8 @@ export function ChartDetail({ anchor, content, references, labels }: Readonly<Ch
         </strong>
       </p>
       <ul>
-        {content.values.map(({ column, label, value, paint, dash, glyph, isActive }) => (
-          <li key={column} data-active={isActive}>
+        {content.values.map(({ label, value, paint, dash, glyph, isActive }, index) => (
+          <li key={index} data-active={isActive}>
             <Swatch paint={paint} dash={dash} glyph={glyph} />
             <span className={styles.detailName}>{label}</span>
             <strong className={styles.detailValue}>{value}</strong>

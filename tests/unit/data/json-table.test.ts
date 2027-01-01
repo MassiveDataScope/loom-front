@@ -129,6 +129,26 @@ describe("JsonTable rejects a value that does not fit its column", () => {
   });
 });
 
+describe("JsonTable with a listener that throws", () => {
+  it("reports it and still tells the others", () => {
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    const table = tableOf("int64");
+    const broken = new Error("broken");
+    const later = vi.fn();
+    table.subscribe(() => {
+      throw broken;
+    });
+    table.subscribe(later);
+
+    table.open();
+
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledExactlyOnceWith(broken);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("JsonTable as a result", () => {
   it("takes a batch whole or not at all, keeps what it had and shows the failure", () => {
     const table = tableOf("int64");

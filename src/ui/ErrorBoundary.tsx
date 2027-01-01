@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "./Button.js";
+import { ErrorMessage } from "./ErrorMessage.js";
 import { DEFAULT_ERROR_BOUNDARY_LABELS, type ErrorBoundaryLabels } from "./error-boundary-labels.js";
 import styles from "./ErrorNotice.module.css";
 
@@ -80,7 +81,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
     const labels = { ...DEFAULT_ERROR_BOUNDARY_LABELS, ...this.props.labels };
     const traceId = ErrorBoundary.traceIdOf(error);
     return (
-      <div role="alert" className={styles.notice}>
+      <ErrorMessage role="alert">
         <p className={styles.title}>{labels.title}</p>
         <p className={styles.message}>{labels.message}</p>
         {traceId ? (
@@ -91,7 +92,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
           </p>
         ) : null}
         <Button onClick={this.retry}>{labels.retry}</Button>
-      </div>
+      </ErrorMessage>
     );
   }
 }
