@@ -2,10 +2,9 @@ import { defaultRangeExtractor, useVirtualizer, type Range, type VirtualItem } f
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useColumnWidths } from "./column-widths.js";
 import type { Position } from "./grid-places.js";
-import { GUTTER_WIDTH, HEADER_HEIGHT } from "./GridRows.js";
+import { GUTTER_WIDTH, HEADER_HEIGHT, ROW_HEIGHT } from "./GridRows.js";
 import type { GridResult } from "./use-grid-result.js";
 
-export const ROW_HEIGHT = 28;
 /** Column 0 is frozen right after the gutter: always keep it mounted regardless of horizontal scroll. */
 const FROZEN_COLUMN = 0;
 

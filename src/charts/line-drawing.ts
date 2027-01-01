@@ -1,9 +1,8 @@
-import type { DrawingOptions } from "./drawing-options.js";
 import type { PlotLine } from "./engine/line-marks.js";
 import { PointReduction } from "./point-reduction.js";
 import type { SeriesData, Span } from "./series-data.js";
 import type { SeriesStyle } from "./series-palette.js";
-import { XDrawing } from "./x-drawing.js";
+import { XDrawing, type DrawingOptions } from "./x-drawing.js";
 
 export interface LineDrawingOptions extends DrawingOptions {
   /** Whether each line is filled down to zero, as in an area chart. */

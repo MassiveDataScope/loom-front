@@ -1,4 +1,3 @@
-import type { ChartLabels } from "./labels.js";
 import type { ChartState } from "./series.js";
 import type { TileLook } from "./textures.js";
 
@@ -14,7 +13,8 @@ export class StateLooks {
 
   constructor(
     states: readonly ChartState[],
-    private readonly labels: ChartLabels,
+    /** What a span with a null state is called. */
+    private readonly noData: string,
   ) {
     this.described = new Map(
       states.map(({ value, label, tone, texture }) => {
@@ -26,7 +26,7 @@ export class StateLooks {
 
   of(state: string | undefined): StateLook {
     const look = state === undefined ? undefined : this.described.get(state);
-    const text = state ?? this.labels.noData;
+    const text = state ?? this.noData;
     return look ?? { text, paint: NEUTRAL, texture: "outline", forcedTexture: "outline", isHollow: true };
   }
 

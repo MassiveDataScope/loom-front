@@ -49,18 +49,19 @@ export {
 } from "./session-labels.js";
 export { DataTable, type DataTableProps } from "./DataTable.js";
 export {
+  DEFAULT_TABLE_CHECKS_LABELS,
   SELECTION_SOURCES,
   SORT_DIRECTIONS,
   type DataTableColumn,
   type DataTableGroup,
   type SelectionSource,
   type TableChecks,
+  type TableChecksLabels,
   type TableSelection,
   type TableSort,
   type TableSorting,
 } from "./table-types.js";
 export type { DataTableHandle } from "./use-table-handle.js";
-export { DEFAULT_TABLE_CHECKS_LABELS, type TableChecksLabels } from "./table-checks-labels.js";
 export { BulkActions, type BulkActionsProps } from "./BulkActions.js";
 export { DEFAULT_BULK_ACTIONS_LABELS, type BulkActionsLabels } from "./bulk-actions-labels.js";
 export { CursorPagination, Pagination, type CursorPaginationProps, type PaginationProps } from "./Pagination.js";

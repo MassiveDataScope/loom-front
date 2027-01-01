@@ -131,23 +131,14 @@ CI checks the commit messages of every pull request again, so `--no-verify` only
 
 ### Every piece of logic has one owner
 
-Logic lives in the object that holds the data. A module-level function is accepted only for one of these reasons,
-and an architecture test (`tests/architecture/loose-functions.test.ts`) enforces it:
+Logic lives in the object that holds the data. `tests/architecture/ownership.test.ts` checks both sides of it in `src/`:
 
-- **pure**: it works on primitive or third-party data;
-- **framework**: a component (`UpperCamelCase`) or a hook (`use…`) in `react/`, `ui/`, `grid/`, `charts/` or `query/`, or a callback a
-  library requires;
-- **composition**: it assembles several objects and belongs to none of them.
+- A function that is given an instance of a class of the project is a method of that class, or of a collaborator.
+- A class with no instance member is not an object: its static methods are exported as functions.
 
-A new module-level function is registered in `ALLOWED_LOOSE_FUNCTIONS` (`tests/architecture/loose-functions.ts`)
-with its file, its reason and one line that justifies it.
-
-`tests/architecture/owner-rules.test.ts` adds two rules for `src/`:
-
-- A function registered as **pure** takes no type of the project, neither imported from a relative path nor a class,
-  interface or object alias of its own file. One that does belongs to that type, or to a collaborator of it.
-- A class with one public static method, no instance member and no constructor that gives it state is registered in
-  `ALLOWED_ONE_STATIC_CLASSES` with its motive; an entry with no such class fails.
+A function over primitives, plain data or another library's types is fine on its own, next to what uses it. So is a
+helper in a test. What no test can tell is yours to check: an object made and dropped in the same expression
+(`new Total(rows).value`) is a function too, unless several methods share its data.
 
 ## Commits and releases
 

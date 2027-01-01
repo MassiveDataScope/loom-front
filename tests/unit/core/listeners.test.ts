@@ -10,7 +10,7 @@ describe("Listeners", () => {
     listeners.add(() => calls.push("second"));
     listeners.add(first);
 
-    listeners.notify();
+    listeners.tell();
 
     expect(calls).toEqual(["first", "second"]);
   });
@@ -22,7 +22,7 @@ describe("Listeners", () => {
 
     remove();
     remove();
-    listeners.notify();
+    listeners.tell();
 
     expect(listener).not.toHaveBeenCalled();
   });
@@ -38,34 +38,36 @@ describe("Listeners", () => {
     });
     remove = listeners.add(removed);
 
-    listeners.notify();
+    listeners.tell();
 
     expect(removed).toHaveBeenCalledTimes(1);
     expect(added).not.toHaveBeenCalled();
   });
 
-  it("lets a listener's error through, leaving the later ones untold", () => {
-    const listeners = new Listeners();
+  it("hands each listener what it is told", () => {
+    const listeners = new Listeners<[string, number]>();
+    const listener = vi.fn();
+    listeners.add(listener);
+
+    listeners.tell("rows", 2);
+
+    expect(listener).toHaveBeenCalledExactlyOnceWith("rows", 2);
+  });
+
+  it("hands what a listener throws to the reporter it is given, and goes on", () => {
+    const reported: unknown[] = [];
+    const listeners = new Listeners((error) => reported.push(error));
+    const broken = new Error("broken");
     const later = vi.fn();
     listeners.add(() => {
-      throw new Error("broken");
+      throw broken;
     });
     listeners.add(later);
 
-    expect(() => listeners.notify()).toThrow("broken");
-    expect(later).not.toHaveBeenCalled();
-  });
+    listeners.tell();
 
-  it("hands each listener to the delivery it is given", () => {
-    const listeners = new Listeners();
-    const listener = vi.fn();
-    const delivered: unknown[] = [];
-    listeners.add(listener);
-
-    listeners.notify((each) => delivered.push(each));
-
-    expect(delivered).toEqual([listener]);
-    expect(listener).not.toHaveBeenCalled();
+    expect(reported).toEqual([broken]);
+    expect(later).toHaveBeenCalledTimes(1);
   });
 
   it("writes a failure it is told of in the console where the platform cannot report it, as in Node", () => {
@@ -93,7 +95,7 @@ describe("Listeners", () => {
     listeners.add(listener);
 
     listeners.clear();
-    listeners.notify();
+    listeners.tell();
 
     expect(listener).not.toHaveBeenCalled();
   });

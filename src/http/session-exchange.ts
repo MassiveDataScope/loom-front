@@ -1,5 +1,5 @@
 import { ApiError, type SessionGuard } from "../core/index.js";
-import { AbortRace } from "../core/abort-race.js";
+import { raceAbort } from "../core/abort-race.js";
 import { SAFE_METHODS } from "./safe-methods.js";
 
 /** An answer that arrived once the browser's credential had stopped being the session's. */
@@ -110,7 +110,7 @@ export class SessionExchange {
 
   private async renew(refusedEpoch: number, session: AbortSignal, caller: AbortSignal): Promise<void> {
     if (session.aborted) throw ApiError.fromSessionEnd();
-    const isAlive = await new AbortRace(caller).against(this.guard.renew(refusedEpoch));
+    const isAlive = await raceAbort(caller, this.guard.renew(refusedEpoch));
     // The session may have ended and another begun while this one was being renewed.
     if (!isAlive || session.aborted) throw ApiError.fromSessionEnd();
   }

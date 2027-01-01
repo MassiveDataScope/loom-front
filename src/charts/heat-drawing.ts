@@ -2,7 +2,6 @@ import type { PlotContent } from "./engine/canvas-plot.js";
 import type { PlotTiles } from "./engine/shape-painter.js";
 import type { HeatGrid } from "./heat-grid.js";
 import type { HeatScale } from "./heat-scale.js";
-import type { ChartLabels } from "./labels.js";
 import type { Span } from "./series-data.js";
 import type { TileLook } from "./textures.js";
 
@@ -17,7 +16,7 @@ export class HeatDrawing implements PlotContent {
   readonly rows: NonNullable<PlotContent["rows"]>;
   private readonly layers: readonly PlotTiles[];
 
-  constructor(grid: HeatGrid, scale: HeatScale, { formatNumber }: ChartLabels) {
+  constructor(grid: HeatGrid, scale: HeatScale, formatNumber: (value: number) => string) {
     const columns = grid.columns.names;
     const rows = grid.rows.names;
     // Read now, so that a drawing kept while the next rows load does not ask a source that has moved on.

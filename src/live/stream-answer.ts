@@ -1,5 +1,5 @@
 import { ApiError } from "../core/index.js";
-import { RetryAfterHeader } from "../core/retry-after.js";
+import { retryAfterSeconds } from "../core/retry-after.js";
 
 export const EVENT_STREAM_TYPE = "text/event-stream";
 const NO_CONTENT = 204;
@@ -41,7 +41,7 @@ export class StreamAnswer {
       status,
       code: `http_${status}`,
       message: `Request failed with status ${status}`,
-      retryAfterSeconds: new RetryAfterHeader(headers.get("retry-after")).secondsAfter(now),
+      retryAfterSeconds: retryAfterSeconds(headers.get("retry-after"), now),
     });
     return { kind: "failure", error };
   }

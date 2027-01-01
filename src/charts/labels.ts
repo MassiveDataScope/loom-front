@@ -1,5 +1,6 @@
+import { useMemo } from "react";
 import type { GridLabels } from "../grid/labels.js";
-import { Duration } from "./duration.js";
+import { durationTextOf } from "./duration.js";
 
 /** Every text of a chart's own. A product replaces any of them. */
 export interface ChartLabels {
@@ -157,7 +158,7 @@ export const DEFAULT_CHART_LABELS: ChartLabels = {
   endsAt: "End",
   duration: "Duration",
   stillRunning: "Still running",
-  formatDuration: (milliseconds) => Duration.text(milliseconds),
+  formatDuration: (milliseconds) => durationTextOf(milliseconds),
   spanOf: (start, end, duration) => `${start} to ${end}${duration === undefined ? "" : `, ${duration}`}`,
   endsBeforeStart: (row, column) => `Row ${row}, column "${column}" ends before it starts`,
   endBeforeStartRows: (rows) => `Rows that end before they start, not drawn: ${NUMBERS.format(rows)}`,
@@ -169,3 +170,8 @@ export const DEFAULT_CHART_LABELS: ChartLabels = {
   announceSpan: (from, to) => `From ${from} to ${to}`,
   formatNumber: (value) => NUMBERS.format(value),
 };
+
+/** The texts of a chart: the default ones, under those the product replaces. */
+export function useChartLabels(overrides: Partial<ChartLabels> | undefined): ChartLabels {
+  return useMemo(() => ({ ...DEFAULT_CHART_LABELS, ...overrides }), [overrides]);
+}

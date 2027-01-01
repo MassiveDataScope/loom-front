@@ -1,6 +1,7 @@
-import { ColumnTitles } from "../data/column-titles.js";
 import type { TabularSource } from "../data/index.js";
-import { Edges } from "./edges.js";
+import { titleOf } from "../data/tabular-source.js";
+import { columnIndexOf } from "./columns.js";
+import { evenEdges, intervalOf, roundEdges } from "./edges.js";
 
 export interface HistogramBin {
   readonly from: number;
@@ -31,15 +32,14 @@ export class HistogramBins {
   static read(source: TabularSource, column: string, binCount?: number): HistogramBins | undefined {
     const { columns } = source;
     if (columns.length === 0) return undefined;
-    const index = columns.findIndex(({ name }) => name === column);
-    if (index < 0) throw new RangeError(`the source has no column "${column}"`);
+    const index = columnIndexOf(columns, column);
     if (binCount !== undefined && !(Number.isInteger(binCount) && binCount > 0)) {
       throw new RangeError("binCount must be a positive whole number");
     }
     const { rowCount } = source.getSnapshot();
     const { values, lowest, highest } = HistogramBins.numbersOf(source, index);
     const excluded = rowCount - values.length;
-    const title = new ColumnTitles(columns).titleAt(index);
+    const title = titleOf(columns[index]);
     if (values.length === 0) return new HistogramBins(title, [], excluded);
     if (lowest === highest) {
       const only = { from: lowest - 0.5, to: lowest + 0.5, includesTo: true, count: values.length };
@@ -47,8 +47,8 @@ export class HistogramBins {
     }
     const edges =
       binCount === undefined
-        ? Edges.round(lowest, highest, Math.ceil(Math.log2(values.length)) + 1)
-        : Edges.even(lowest, highest, binCount);
+        ? roundEdges(lowest, highest, Math.ceil(Math.log2(values.length)) + 1)
+        : evenEdges(lowest, highest, binCount);
     return new HistogramBins(title, HistogramBins.counted(edges, values), excluded);
   }
 
@@ -71,7 +71,7 @@ export class HistogramBins {
   private static counted(edges: readonly number[], values: readonly number[]): HistogramBin[] {
     const size = edges.length - 1;
     const counts = new Array<number>(size).fill(0);
-    for (const value of values) counts[Edges.intervalOf(edges, value)]! += 1;
+    for (const value of values) counts[intervalOf(edges, value)]! += 1;
     return counts.map((count, bin) => ({
       from: edges[bin]!,
       to: edges[bin + 1]!,

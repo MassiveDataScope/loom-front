@@ -42,8 +42,6 @@ class PixelColumn {
  * the series, never averages, so each still leads to its row.
  */
 export class PointReduction {
-  static readonly MAX_POINTS_PER_PIXEL = 9;
-
   /** @param pixelOf - Where a value of x falls across the drawing, in pixels. */
   constructor(private readonly pixelOf: (x: number) => number) {}
 

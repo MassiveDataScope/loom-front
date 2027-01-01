@@ -14,36 +14,34 @@ export interface PlotLine {
   readonly isFilled?: boolean;
 }
 
-export class LineMarks {
-  /**
-   * A line, the ground under it when it is filled, and a dot for each value with no neighbour to make a segment with.
-   * Forced colours have one tone: no ground then.
-   *
-   * @internal The engine's types stay out of the published ones.
-   */
-  static of({ points, dash, isFilled }: PlotLine, index: number, look: Look) {
-    const drawn = points.map((point) => ({ x: look.x(point.x), y: point.y }));
-    // A value with a gap on both sides has no segment: a dot keeps it in sight.
-    const alone = drawn.filter(
-      (point, at) => point.y !== null && (drawn[at - 1]?.y ?? null) === null && (drawn[at + 1]?.y ?? null) === null,
-    );
-    // Forced colours have one tone: areas would hide each other.
-    const area =
-      isFilled && !look.isForced
-        ? [areaY(drawn, { id: `area-${index}`, x: "x", y: "y", fill: look.paint, fillOpacity: AREA_OPACITY })]
-        : [];
-    return [
-      ...area,
-      lineY(drawn, {
-        id: `line-${index}`,
-        x: "x",
-        y: "y",
-        stroke: look.paint,
-        strokeWidth: look.lineWidth,
-        ...(dash && { strokeDasharray: dash }),
-        lineCap: "butt",
-      }),
-      dot(alone, { id: `alone-${index}`, x: "x", y: "y", r: look.lineWidth * 1.5, fill: look.paint }),
-    ];
-  }
+/**
+ * A line, the ground under it when it is filled, and a dot for each value with no neighbour to make a segment with.
+ * Forced colours have one tone: no ground then.
+ *
+ * @internal The engine's types stay out of the published ones.
+ */
+export function lineMarksOf({ points, dash, isFilled }: PlotLine, index: number, look: Look) {
+  const drawn = points.map((point) => ({ x: look.x(point.x), y: point.y }));
+  // A value with a gap on both sides has no segment: a dot keeps it in sight.
+  const alone = drawn.filter(
+    (point, at) => point.y !== null && (drawn[at - 1]?.y ?? null) === null && (drawn[at + 1]?.y ?? null) === null,
+  );
+  // Forced colours have one tone: areas would hide each other.
+  const area =
+    isFilled && !look.isForced
+      ? [areaY(drawn, { id: `area-${index}`, x: "x", y: "y", fill: look.paint, fillOpacity: AREA_OPACITY })]
+      : [];
+  return [
+    ...area,
+    lineY(drawn, {
+      id: `line-${index}`,
+      x: "x",
+      y: "y",
+      stroke: look.paint,
+      strokeWidth: look.lineWidth,
+      ...(dash && { strokeDasharray: dash }),
+      lineCap: "butt",
+    }),
+    dot(alone, { id: `alone-${index}`, x: "x", y: "y", r: look.lineWidth * 1.5, fill: look.paint }),
+  ];
 }

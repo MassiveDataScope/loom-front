@@ -1,19 +1,19 @@
 /** Those to be told of a change: each one once, in the order they came. */
-export class Listeners<Listener extends () => void = () => void> {
-  private readonly members = new Set<Listener>();
+export class Listeners<Args extends unknown[] = []> {
+  private readonly members = new Set<(...args: Args) => void>();
+
+  /** @param report - Told what a listener threw: `reportError`, or the console, unless given. */
+  constructor(
+    // Node has no `reportError`.
+    private readonly report: (error: unknown) => void = (error) => (globalThis.reportError ?? console.error)(error),
+  ) {}
 
   /** @returns The function that stops the calls. */
-  add(listener: Listener): () => void {
+  add(listener: (...args: Args) => void): () => void {
     this.members.add(listener);
     return () => {
       this.members.delete(listener);
     };
-  }
-
-  /** @param deliver - How each one is called: a plain call unless given. */
-  notify(deliver: (listener: Listener) => void = (listener) => listener()): void {
-    // A copy: a listener may add or remove others while it is told.
-    for (const listener of [...this.members]) deliver(listener);
   }
 
   get size(): number {
@@ -21,15 +21,15 @@ export class Listeners<Listener extends () => void = () => void> {
   }
 
   /** Calls each one; one that throws is reported and does not stop the others. */
-  tell(this: Listeners): void {
-    this.notify((listener) => {
+  tell(...args: Args): void {
+    // A copy: a listener may add or remove others while it is told.
+    for (const listener of [...this.members]) {
       try {
-        listener();
+        listener(...args);
       } catch (error) {
-        // Node has no `reportError`.
-        (globalThis.reportError ?? console.error)(error);
+        this.report(error);
       }
-    });
+    }
   }
 
   clear(): void {

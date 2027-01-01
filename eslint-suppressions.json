@@ -122,10 +122,5 @@
     "max-lines-per-function": {
       "count": 1
     }
-  },
-  "src/ui/SessionExpiryDialog.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
   }
 }

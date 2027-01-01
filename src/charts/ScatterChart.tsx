@@ -2,12 +2,11 @@ import { useCallback, useMemo } from "react";
 import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
 import type { PlotContent } from "./engine/canvas-plot.js";
-import { DEFAULT_CHART_LABELS } from "./labels.js";
+import { useChartLabels } from "./labels.js";
 import { POINT_SHAPES } from "./marks.js";
 import { ScatterModel } from "./scatter-model.js";
 import { ScatterRows } from "./scatter-rows.js";
 import type { RowSelection } from "./series.js";
-import { SeriesPalette } from "./series-palette.js";
 import { TimeAxisFormat } from "./time-axis-format.js";
 import { useByValue } from "./use-by-value.js";
 import { useChartSource, useSeriesStyles, useSourceRead } from "./use-chart-source.js";
@@ -25,7 +24,7 @@ const CELL = 3;
 
 /** One point per row, by two measures. A row with no x or no y has none. */
 export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: Readonly<ScatterChartProps>) {
-  const labels = { ...DEFAULT_CHART_LABELS, ...labelOverrides };
+  const labels = useChartLabels(labelOverrides);
   const { formatNumber, formatTime } = labels;
   const rows = useChartSource(props.source);
   const { firstRow } = rows;
@@ -37,7 +36,7 @@ export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: 
   const styles = useByValue(
     useSeriesStyles(series).map((style) => ({
       ...style,
-      glyph: { shape: POINT_SHAPES[SeriesPalette.variantOf(style)]! },
+      glyph: { shape: POINT_SHAPES[style.variant ?? 0]! },
     })),
   );
   const model = useMemo(() => read && new ScatterModel(read, styles, read.yTitle, firstRow), [read, styles, firstRow]);
@@ -65,7 +64,5 @@ export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: 
     };
   }, [read, model, styles, formatNumber, formatTime]);
 
-  return (
-    <ChartView {...props} labels={labels} rows={rows} model={model} content={content} legend={styles} references={[]} />
-  );
+  return <ChartView {...props} labels={labels} rows={rows} model={model} content={content} legend={styles} />;
 }
