@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { BarLayout } from "../../../src/charts/bar-stack";
-import { BarSeries } from "../../../src/charts/bar-series";
-import { GroupedBarModel } from "../../../src/charts/grouped-bar-model";
+import { GroupedBarModel, StackedBarModel } from "../../../src/charts/bar-model";
 import { DEFAULT_CHART_LABELS } from "../../../src/charts/labels";
-import { PercentBarModel } from "../../../src/charts/percent-bar-model";
 import { SeriesData } from "../../../src/charts/series-data";
-import { StackedBarModel } from "../../../src/charts/stacked-bar-model";
 import { JsonTable } from "../../../src/data";
 
 const STYLES = [
-  { column: "a", label: "A", paint: "red", dash: "" },
-  { column: "b", label: "B", paint: "blue", dash: "6 4" },
+  { column: "a", label: "A", paint: "red", dash: "", glyph: { hatch: 0 } },
+  { column: "b", label: "B", paint: "blue", dash: "6 4", glyph: { hatch: 1 } },
 ];
 describe("bar models", () => {
   /** Values of y are pixels from the top of a plot 100 high; x is a value as it is. */
@@ -36,16 +33,18 @@ describe("bar models", () => {
     ]);
     table.close("complete");
     const data = SeriesData.readRows(table, "place", ["a", "b"])!;
-    return new BarSeries(data, STYLES, 0).modelFor(layout, DEFAULT_CHART_LABELS);
+    return layout === "grouped"
+      ? new GroupedBarModel(data, STYLES, 0)
+      : new StackedBarModel(data, STYLES, 0, layout, DEFAULT_CHART_LABELS);
   };
 
-  describe("BarSeries", () => {
+  describe("layouts", () => {
     it.each([
-      ["grouped", GroupedBarModel],
-      ["stacked", StackedBarModel],
-      ["percent", PercentBarModel],
-    ] as const)("answers the model of a %s layout", (layout, model) => {
-      expect(modelOf(layout).constructor).toBe(model);
+      ["grouped", { x1: expect.closeTo(0), x2: expect.closeTo(0.4), y: 10 }],
+      ["stacked", { x1: -0.4, x2: 0.4, from: 30, y: 40 }],
+      ["percent", { x1: -0.4, x2: 0.4, from: 75, y: 100 }],
+    ] as const)("places the second bar of a row as a %s layout does", (layout, bar) => {
+      expect(modelOf(layout).boxesOf(1)[0]).toEqual(bar);
     });
   });
 
@@ -85,7 +84,7 @@ describe("bar models", () => {
     });
   });
 
-  describe("PercentBarModel", () => {
+  describe("StackedBarModel in percent", () => {
     it("piles shares out of 100 and reads each value with its own", () => {
       const model = modelOf("percent");
 

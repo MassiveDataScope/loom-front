@@ -1,9 +1,15 @@
 import type { ChartPlace } from "./chart-keys.js";
-import type { ChartPointer, ChartSpot } from "./chart-model.js";
-import type { Segment } from "./bar-stack.js";
+import type { ChartDetailContent, ChartPointer, ChartReading, ChartSpot } from "./chart-model.js";
+import { BarStack, type BarLayout, type Segment } from "./bar-stack.js";
 import type { PlotScales } from "./engine/canvas-plot.js";
-import type { Span } from "./series-data.js";
+import type { ChartLabels } from "./labels.js";
+import type { Glyph } from "./marks.js";
+import type { SeriesData, Span } from "./series-data.js";
 import { SeriesModel } from "./series-model.js";
+import type { SeriesStyle } from "./series-palette.js";
+
+/** The style of a series of bars, told apart without colour by the texture of its boxes. */
+export type BarStyle = SeriesStyle & { readonly glyph: Extract<Glyph, { readonly hatch: unknown }> };
 
 export interface Bar {
   readonly x1: number;
@@ -17,6 +23,19 @@ export interface Bar {
 export abstract class BarModel extends SeriesModel {
   /** The part of a category's slot its bars fill, leaving a gap to the next one. */
   protected static readonly FILLED = 0.8;
+
+  constructor(
+    data: SeriesData,
+    override readonly styles: readonly BarStyle[],
+    firstRow: number,
+  ) {
+    super(data, styles, firstRow);
+  }
+
+  /** The name of each category, as the source shows it now. */
+  categoryNames(): string[] {
+    return Array.from({ length: this.data.count }, (_, position) => this.data.xText(position));
+  }
 
   /** What the value axis has to hold: zero, the bars and the given values. */
   abstract valueSpan(included: readonly number[]): Span;
@@ -64,4 +83,111 @@ export abstract class BarModel extends SeriesModel {
    * @param across - The pointer on the other axis, in pixels.
    */
   protected abstract seriesAt(position: number, along: number, across: number, scales: PlotScales): number;
+}
+
+/** The series of a row side by side, each bar from zero. */
+export class GroupedBarModel extends BarModel {
+  valueSpan(included: readonly number[]): Span {
+    return this.data.valueSpan([0, ...included]);
+  }
+
+  protected xOf(position: number, series: number): number {
+    return position - BarModel.FILLED / 2 + (series + 0.5) * this.barWidth;
+  }
+
+  protected get barWidth(): number {
+    return BarModel.FILLED / this.seriesCount;
+  }
+
+  protected segmentOf(series: number, position: number): Segment | null {
+    const value = this.data.valueAt(series, position);
+    return value === null ? null : [0, value];
+  }
+
+  protected seriesAt(position: number, along: number): number {
+    const series = Math.floor((along - position + BarModel.FILLED / 2) / this.barWidth);
+    return Math.min(this.seriesCount - 1, Math.max(0, series));
+  }
+}
+
+/** The labels piles are read with. */
+export type StackedBarLabels = Pick<ChartLabels, "formatNumber" | "formatShare" | "withShare">;
+
+/**
+ * The series of a row piled one on another, read with the total of their pile. In percent each pile fills a hundred:
+ * a segment is the share of its row's total, and each value is read with it.
+ */
+export class StackedBarModel extends BarModel {
+  private readonly stack: BarStack;
+
+  constructor(
+    data: SeriesData,
+    styles: readonly BarStyle[],
+    firstRow: number,
+    private readonly layout: Exclude<BarLayout, "grouped">,
+    private readonly labels: StackedBarLabels,
+  ) {
+    super(data, styles, firstRow);
+    this.stack = new BarStack(data, styles.length);
+  }
+
+  valueSpan(included: readonly number[]): Span {
+    const lowest = Math.min(0, ...included);
+    const highest = Math.max(this.layout === "percent" ? 100 : this.stack.highest, ...included);
+    return [lowest, highest === lowest ? lowest + 1 : highest];
+  }
+
+  override read(place: ChartPlace): ChartReading {
+    const reading = super.read(place);
+    const total = this.stack.totalOf(place.position);
+    const share = this.layout === "percent" ? this.stack.shareOf(place.series, place.position) : undefined;
+    return {
+      ...reading,
+      ...(share !== undefined && { value: this.labels.withShare(reading.value, this.labels.formatShare(share)) }),
+      ...(total !== undefined && { total: this.labels.formatNumber(total) }),
+    };
+  }
+
+  override detail(place: ChartPlace): ChartDetailContent {
+    const content = super.detail(place);
+    const { value, total } = this.read(place);
+    return {
+      ...content,
+      values: content.values.map((entry) => ({ ...entry, value })),
+      ...(total !== undefined && { total }),
+    };
+  }
+
+  /** A segment is marked in its middle, as its ends are its neighbours' too. */
+  override spot(place: ChartPlace): ChartSpot {
+    const segment = this.segmentOf(place.series, place.position);
+    return { ...super.spot(place), y: segment && (segment[0] + segment[1]) / 2 };
+  }
+
+  protected override boxOf(x1: number, segment: Segment): Bar {
+    return { ...super.boxOf(x1, segment), from: segment[0] };
+  }
+
+  protected xOf(position: number): number {
+    return position;
+  }
+
+  protected get barWidth(): number {
+    return BarModel.FILLED;
+  }
+
+  protected segmentOf(series: number, position: number): Segment | null {
+    return this.stack.segmentOf(series, position, this.layout);
+  }
+
+  /** The series whose segment is nearest to the pointer. */
+  protected seriesAt(position: number, _along: number, across: number, scales: PlotScales): number {
+    const distances = this.styles.map((_, series) => {
+      const segment = this.segmentOf(series, position);
+      if (!segment) return Number.POSITIVE_INFINITY;
+      const [one, other] = [scales.y(segment[0]), scales.y(segment[1])];
+      return Math.max(0, Math.min(one, other) - across, across - Math.max(one, other));
+    });
+    return Math.max(0, distances.indexOf(Math.min(...distances)));
+  }
 }

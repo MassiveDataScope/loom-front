@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { TabularSource } from "../data/index.js";
 import { BarDrawing } from "./bar-drawing.js";
-import { BarSeries } from "./bar-series.js";
+import { GroupedBarModel, StackedBarModel, type BarStyle } from "./bar-model.js";
 import { BarStack, type BarLayout } from "./bar-stack.js";
 import { BarTableSource } from "./bar-table-source.js";
 import type { ChartProps } from "./chart-props.js";
@@ -42,12 +42,14 @@ interface BarRowsOptions {
   readonly series: readonly ChartSeries[];
   readonly layout: BarLayout;
   readonly labels: ChartLabels;
+  readonly styles: readonly BarStyle[];
   readonly onProblem: ((problem: ChartProblem) => void) | undefined;
 }
 
-/** The rows of a bar chart, what its layout refuses of them, told to the product, and what its table lists. */
-function useBarRows(rows: ChartSource, { source, category, series, layout, labels, onProblem }: BarRowsOptions) {
-  const { total: totalName, shareColumn, formatNumber, formatShare } = labels;
+/** The model of a bar chart, what its layout refuses of the rows, told to the product, and what its table lists. */
+function useBarRows(rows: ChartSource, options: BarRowsOptions) {
+  const { source, category, series, layout, labels, styles, onProblem } = options;
+  const { total: totalName, shareColumn, formatNumber, formatShare, withShare } = labels;
   const data = useSourceRead(
     rows,
     useCallback(() => {
@@ -85,7 +87,12 @@ function useBarRows(rows: ChartSource, { source, category, series, layout, label
     [source, series, layout, totalName, shareColumn, formatNumber, formatShare],
   );
 
-  return { data, refusal, problem, tableSource };
+  const model = useMemo(() => {
+    if (!data || refusal) return undefined;
+    if (layout === "grouped") return new GroupedBarModel(data, styles, rows.firstRow);
+    return new StackedBarModel(data, styles, rows.firstRow, layout, { formatNumber, formatShare, withShare });
+  }, [data, refusal, styles, rows.firstRow, layout, formatNumber, formatShare, withShare]);
+  return { model, problem, tableSource: refusal ? undefined : tableSource };
 }
 
 /** Bars per row from zero, one per series. */
@@ -106,25 +113,23 @@ export function BarChart({
   const series = useByValue(seriesProp);
   const references = useByValue(referencesProp);
   const rows = useChartSource(props.source);
-  const { firstRow } = rows;
   const lineStyles = useSeriesStyles(series, true);
   const styles = useByValue(
     lineStyles.map((style) => ({ ...style, glyph: { hatch: SeriesPalette.variantOf(style) } })),
   );
-  const { data, refusal, problem, tableSource } = useBarRows(rows, {
+  const { model, problem, tableSource } = useBarRows(rows, {
     source: props.source,
     category,
     series,
     layout,
     labels,
+    styles,
     onProblem,
   });
-  const model = data && !refusal ? new BarSeries(data, styles, firstRow).modelFor(layout, labels) : undefined;
-  const content = useMemo(() => {
-    if (!data || refusal) return undefined;
-    const bars = new BarSeries(data, styles, firstRow);
-    return new BarDrawing(bars, { layout, orientation, references, formatNumber: formatAxis });
-  }, [data, refusal, references, styles, firstRow, layout, orientation, formatAxis]);
+  const content = useMemo(
+    () => model && new BarDrawing(model, { orientation, references, formatNumber: formatAxis }),
+    [model, orientation, references, formatAxis],
+  );
 
   return (
     <ChartView
@@ -136,7 +141,7 @@ export function BarChart({
       legend={styles}
       references={references}
       {...(problem && { refusal: problem.message })}
-      {...(tableSource && !refusal && { tableSource })}
+      {...(tableSource && { tableSource })}
     />
   );
 }
