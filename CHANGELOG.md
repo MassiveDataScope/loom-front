@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/MassiveDataScope/loom-front/compare/v0.6.0...v0.6.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* mend five failures a code audit found ([#65](https://github.com/MassiveDataScope/loom-front/issues/65)) ([2a18a51](https://github.com/MassiveDataScope/loom-front/commit/2a18a5103a5642712b0c96cd523c1f580c5b2430))
+
 ## [0.6.0](https://github.com/MassiveDataScope/loom-front/compare/v0.5.1...v0.6.0) (2026-12-30)
 
 
