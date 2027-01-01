@@ -1,7 +1,7 @@
 import { ApiError } from "../core/index.js";
 import { KeptSnapshot } from "../core/kept-snapshot.js";
 import { Listeners } from "../core/listeners.js";
-import { Timer } from "../core/timer.js";
+import { scheduleTimeout, type Schedule } from "../core/timer.js";
 import { EventStreamParser, type StreamRecord } from "./event-stream-parser.js";
 import { RecentEventIds } from "./recent-event-ids.js";
 import { ReconnectPolicy } from "./reconnect-policy.js";
@@ -58,7 +58,7 @@ export interface EventChannelOptions {
   /** Epoch milliseconds: `Date.now` unless given. */
   readonly now?: () => number;
   /** Calls back after a delay and answers the function that cancels the call: `setTimeout` unless given. */
-  readonly schedule?: (callback: () => void, delayMs: number) => () => void;
+  readonly schedule?: Schedule;
   /** A number in [0, 1) that spreads the retries: `Math.random` unless given. */
   readonly random?: () => number;
 }
@@ -93,10 +93,10 @@ export class EventChannel implements ServerEventSource {
   private readonly onProblem?: (error: ApiError) => void;
   private readonly signal?: AbortSignal;
   private readonly now: () => number;
-  private readonly schedule: (callback: () => void, delayMs: number) => () => void;
+  private readonly schedule: Schedule;
   private readonly policy: ReconnectPolicy;
-  private readonly stateListeners = new Listeners();
-  private readonly eventListeners = new Set<(event: ServerEvent) => void>();
+  private readonly stateListeners = new Listeners((error) => this.reportRejected(error));
+  private readonly eventListeners = new Listeners<[ServerEvent]>((error) => this.reportRejected(error));
   private readonly seenIds = new RecentEventIds();
   private readonly kept = new KeptSnapshot<ChannelSnapshot>({
     state: "idle",
@@ -118,7 +118,7 @@ export class EventChannel implements ServerEventSource {
     signal,
     onProblem,
     now = Date.now,
-    schedule = Timer.schedule,
+    schedule = scheduleTimeout,
     random,
   }: EventChannelOptions) {
     this.open = open;
@@ -153,10 +153,7 @@ export class EventChannel implements ServerEventSource {
    * @returns The function that stops the calls.
    */
   onEvent(listener: (event: ServerEvent) => void): () => void {
-    this.eventListeners.add(listener);
-    return () => {
-      this.eventListeners.delete(listener);
-    };
+    return this.eventListeners.add(listener);
   }
 
   /** Clears `mayHaveGap`, once the product has loaded again what it may have missed. */
@@ -307,8 +304,8 @@ export class EventChannel implements ServerEventSource {
     this.policy.reset();
     // Stored before delivery and announced after: a subscriber that closes cannot lose an event already counted.
     const isNewId = this.kept.replace({ ...this.current, lastEventId });
-    for (const listener of [...this.eventListeners]) this.guard(() => listener(event));
-    if (isNewId && this.connection === connection) this.announce();
+    this.eventListeners.tell(event);
+    if (isNewId && this.connection === connection) this.stateListeners.tell();
   }
 
   private retry(connection: AbortController, error: ApiError): void {
@@ -333,20 +330,12 @@ export class EventChannel implements ServerEventSource {
   }
 
   private publish(next: ChannelSnapshot): void {
-    if (this.kept.replace(next)) this.announce();
+    if (this.kept.replace(next)) this.stateListeners.tell();
   }
 
-  private announce(): void {
-    this.stateListeners.notify((listener) => this.guard(listener));
-  }
-
-  private guard(call: () => void): void {
-    try {
-      call();
-    } catch (error) {
-      // The error's own text may quote the event, so it travels only as the cause.
-      this.report(ApiError.fromClientFailure("event_rejected", "A listener of the event channel threw", error));
-    }
+  private reportRejected(error: unknown): void {
+    // The error's own text may quote the event, so it travels only as the cause.
+    this.report(ApiError.fromClientFailure("event_rejected", "A listener of the event channel threw", error));
   }
 
   private reportOversized(): void {

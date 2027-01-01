@@ -20,7 +20,12 @@ export class TimelineDrawing implements PlotContent {
   readonly rows: NonNullable<PlotContent["rows"]>;
   private readonly layers: readonly PlotTiles[];
 
-  constructor(rows: TimelineRows, layout: TimelineLayout, looks: StateLooks, labels: ChartLabels) {
+  constructor(
+    rows: TimelineRows,
+    layout: TimelineLayout,
+    looks: StateLooks,
+    { formatNumber, formatTime }: Pick<ChartLabels, "formatNumber" | "formatTime">,
+  ) {
     const names = [...rows.lanes.names];
     const [first, last] = layout.extent;
     // One instant alone is given a second on each side.
@@ -32,8 +37,8 @@ export class TimelineDrawing implements PlotContent {
     this.isTime = rows.isTime;
     this.y = [-0.5, layout.heights - 0.5];
     this.rules = layout.bands.slice(1).map(([top]) => top - 0.5);
-    this.formatNumber = labels.formatNumber;
-    this.formatTime = TimeAxisFormat.of(this.x, labels.formatTime);
+    this.formatNumber = formatNumber;
+    this.formatTime = TimeAxisFormat.of(this.x, formatTime);
     this.rows = { places, label: (place) => laneAt.get(place) ?? "" };
   }
 

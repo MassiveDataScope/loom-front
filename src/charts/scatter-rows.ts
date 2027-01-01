@@ -1,6 +1,7 @@
-import { ColumnTitles } from "../data/column-titles.js";
 import type { TabularSource } from "../data/index.js";
-import { Categories } from "./heat-grid.js";
+import { titleOf } from "../data/tabular-source.js";
+import { Categories } from "./categories.js";
+import { columnIndexOf } from "./columns.js";
 import { SeriesData } from "./series-data.js";
 import type { ChartSeries } from "./series.js";
 
@@ -22,11 +23,10 @@ export class ScatterRows {
    * @throws RangeError when a named column does not exist.
    */
   static read(source: TabularSource, x: string, y: string, group?: string): ScatterRows | undefined {
-    const data = SeriesData.read(source, x, [y]);
-    if (!data?.hasValues) return undefined;
-    const groupColumn = group === undefined ? undefined : source.columns.findIndex(({ name }) => name === group);
-    if (groupColumn === -1) throw new RangeError(`the source has no column "${group}"`);
-    const yTitle = new ColumnTitles(source.columns).titleAt(source.columns.findIndex(({ name }) => name === y));
+    const data = SeriesData.read(source, x, [y])?.drawable;
+    if (!data) return undefined;
+    const groupColumn = group === undefined ? undefined : columnIndexOf(source.columns, group);
+    const yTitle = titleOf(source.columns[columnIndexOf(source.columns, y)]);
     const groups = new Categories();
     const groupOf = (row: number) => (groupColumn === undefined ? 0 : groups.add(source.cell(row, groupColumn)));
     // Placed in the source's order of rows, so that a group keeps its colour however x sorts them.

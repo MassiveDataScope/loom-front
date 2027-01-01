@@ -1,10 +1,32 @@
 import { useState } from "react";
-import type { SignInFailure } from "../core/index.js";
+import type { SignInFailure, SignInFailureKind } from "../core/index.js";
 import { ErrorMessage } from "./ErrorMessage.js";
 import { DEFAULT_SIGN_IN_ERROR_LABELS, type SignInErrorLabels } from "./session-labels.js";
-import { SignInMessage } from "./sign-in-message.js";
 
 const REGIONS = [0, 1] as const;
+const SECONDS_PER_MINUTE = 60;
+
+/** What a person is told of a failed sign-in: of the failure it reads the kind and the wait, and nothing else. */
+function signInMessageOf(
+  kind: SignInFailureKind,
+  retryAfterSeconds: number | undefined,
+  labels: SignInErrorLabels,
+): string {
+  switch (kind) {
+    case "rejected":
+      return labels.rejected;
+    case "too_many_attempts":
+      return labels.tooManyAttempts(retryAfterSeconds ? Math.ceil(retryAfterSeconds / SECONDS_PER_MINUTE) : undefined);
+    case "unavailable":
+      return labels.unavailable;
+    case "offline":
+      return labels.offline;
+    default: {
+      const unreachable: never = kind;
+      return unreachable;
+    }
+  }
+}
 
 export interface SignInErrorProps {
   readonly failure: SignInFailure | null;
@@ -28,7 +50,7 @@ export function SignInError({ failure, labels: labelOverrides }: Readonly<SignIn
       {REGIONS.map((region) => (
         <div key={region} role="alert">
           {failure && turn.region === region ? (
-            <ErrorMessage>{new SignInMessage(failure, labels).text}</ErrorMessage>
+            <ErrorMessage>{signInMessageOf(failure.kind, failure.retryAfterSeconds, labels)}</ErrorMessage>
           ) : null}
         </div>
       ))}

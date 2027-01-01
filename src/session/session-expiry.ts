@@ -1,6 +1,6 @@
 import { KeptSnapshot } from "../core/kept-snapshot.js";
 import { Listeners } from "../core/listeners.js";
-import { Timer } from "../core/timer.js";
+import { scheduleTimeout, type Schedule } from "../core/timer.js";
 import { AwakeClock } from "./awake-clock.js";
 import { ExpiryWatch, type ExpiryWatchOptions, type SessionExpirySnapshot } from "./expiry-watch.js";
 import type { PersonActivity } from "./person-activity.js";
@@ -18,7 +18,7 @@ export interface SessionExpiryOptions {
   /** Milliseconds gone by, sleep included. */
   readonly now?: () => number;
   /** @returns The function that cancels the call. */
-  readonly schedule?: (callback: () => void, delayMs: number) => () => void;
+  readonly schedule?: Schedule;
 }
 
 export const DEFAULT_WARN_SECONDS = 300;
@@ -56,7 +56,7 @@ export class SessionExpiry {
     warnSeconds = DEFAULT_WARN_SECONDS,
     extendEverySeconds = DEFAULT_EXTEND_EVERY_SECONDS,
     now = new AwakeClock().now,
-    schedule = Timer.schedule,
+    schedule = scheduleTimeout,
   }: SessionExpiryOptions) {
     this.session = session;
     this.watching = {

@@ -5,6 +5,8 @@ import { PointReduction, type SeriesPoint } from "../../../src/charts/point-redu
 /** One point per value, one unit of x apart. */
 const pointsOf = (values: readonly (number | null)[]): SeriesPoint[] => values.map((y, row) => ({ row, x: row, y }));
 const rowsOf = (points: readonly SeriesPoint[]) => points.map((point) => point.row);
+/** Four values in a column of pixels and the gaps around them. */
+const MAX_POINTS_PER_PIXEL = 9;
 
 describe("PointReduction", () => {
   it("keeps the first, the lowest, the highest and the last point of each column of pixels, in order", () => {
@@ -50,7 +52,7 @@ describe("PointReduction", () => {
           const numbers = values.filter((y) => y !== null);
           const kept = reduced.flatMap((point) => (point.y === null ? [] : [point.y]));
 
-          expect(reduced.length).toBeLessThanOrEqual(width * PointReduction.MAX_POINTS_PER_PIXEL);
+          expect(reduced.length).toBeLessThanOrEqual(width * MAX_POINTS_PER_PIXEL);
           expect(reduced.every((point) => points[point.row] === point)).toBe(true);
           expect(rowsOf(reduced)).toEqual([...rowsOf(reduced)].sort((a, b) => a - b));
           expect(kept[0]).toBe(numbers[0]);

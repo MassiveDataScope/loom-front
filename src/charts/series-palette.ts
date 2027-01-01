@@ -7,6 +7,8 @@ export interface SeriesStyle {
   readonly label: string;
   readonly paint: string;
   readonly dash: string;
+  /** Which pattern it takes, counted from 0, its bars and points among theirs; absent in ink, which takes the first. */
+  readonly variant?: number;
   /** The texture of its bars or the shape of its points; absent for a line. */
   readonly glyph?: Glyph;
 }
@@ -36,11 +38,6 @@ export class SeriesPalette {
   /** @param isFilled - Whether series cover ground, as bars do: a lone one then takes a colour, as ink weighs too much. */
   constructor(private readonly isFilled = false) {}
 
-  /** Which of the patterns a style has, counted from 0: its bars and points take the same place among theirs. */
-  static variantOf({ dash }: SeriesStyle): number {
-    return Math.max(0, (DASHES as readonly string[]).indexOf(dash));
-  }
-
   styles(series: readonly ChartSeries[]): SeriesStyle[] {
     const fixed = new Set(series.map(({ color }) => color).filter((color) => typeof color === "number"));
     for (const { column } of series) this.seen.add(column);
@@ -68,6 +65,7 @@ export class SeriesPalette {
   }
 
   private styleOf(column: string, label: string, paint: string, slot: number): SeriesStyle {
-    return { column, label, paint, dash: DASHES[(slot - 1) % DASHES.length]! };
+    const variant = (slot - 1) % DASHES.length;
+    return { column, label, paint, dash: DASHES[variant]!, variant };
   }
 }

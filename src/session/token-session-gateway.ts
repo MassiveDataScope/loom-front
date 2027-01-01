@@ -1,6 +1,6 @@
 import type { SessionAccount, TokenSource } from "../core/index.js";
-import { AbortRace } from "../core/abort-race.js";
-import { GatewayCall } from "./gateway-call.js";
+import { raceAbort } from "../core/abort-race.js";
+import { callUnlessRefused, gatewayFailureOf } from "./gateway-call.js";
 import type { RenewalOutcome, SessionGateway } from "./session-gateway.js";
 
 /**
@@ -89,7 +89,7 @@ export class TokenSessionGateway implements SessionGateway, TokenSource {
     try {
       await this.#calls.signOut(token);
     } catch (error) {
-      throw GatewayCall.failureOf(error);
+      throw gatewayFailureOf(error);
     }
     if (this.#unrevoked === token) this.#unrevoked = null;
   }
@@ -111,7 +111,7 @@ export class TokenSessionGateway implements SessionGateway, TokenSource {
   }
 
   #accountOf(token: string, signal: AbortSignal): Promise<SessionAccount | null> {
-    return GatewayCall.orRefused(() => this.#calls.loadAccount(token, signal), null);
+    return callUnlessRefused(() => this.#calls.loadAccount(token, signal), null);
   }
 
   /** Waits for the request in flight, or starts one; the last waiter to leave abandons it. */
@@ -119,7 +119,7 @@ export class TokenSessionGateway implements SessionGateway, TokenSource {
     const request = this.#pending ?? this.#open();
     request.waiters++;
     try {
-      return await new AbortRace(signal).against(request.outcome);
+      return await raceAbort(signal, request.outcome);
     } finally {
       if (--request.waiters === 0) this.#abandon(request);
     }
@@ -154,7 +154,7 @@ export class TokenSessionGateway implements SessionGateway, TokenSource {
 
   /** A token that arrives for an abandoned request is dropped: the person may have signed out meanwhile. */
   async #issue(request: TokenRequest): Promise<string | null> {
-    const token = await GatewayCall.orRefused(() => this.#calls.requestToken(request.controller.signal), null);
+    const token = await callUnlessRefused(() => this.#calls.requestToken(request.controller.signal), null);
     if (this.#pending !== request) return null;
     this.#unconfirmed = token || null;
     return this.#unconfirmed;

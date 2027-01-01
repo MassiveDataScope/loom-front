@@ -1,7 +1,7 @@
 import type { Data, RecordBatch, Schema, Vector } from "apache-arrow";
 import { Listeners } from "../core/listeners.js";
 import type { CellValue } from "../data/cell-value.js";
-import type { DataColumn, TabularCompleteness, TabularSource } from "../data/tabular-source.js";
+import type { DataColumn, TabularCloseReason, TabularCompleteness, TabularSource } from "../data/tabular-source.js";
 import { CellFormatter } from "./cell-formatter.js";
 
 export const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024;
@@ -16,7 +16,7 @@ export const COMPLETENESS = [
 export type Completeness = (typeof COMPLETENESS)[number];
 
 /** How a result ended, as its producer tells the sink. */
-export type SinkCloseReason = Extract<Completeness, "complete" | "incomplete">;
+export type SinkCloseReason = TabularCloseReason;
 
 export const PUSH_RESULTS = ["ok", "over_budget"] as const;
 export type PushResult = (typeof PUSH_RESULTS)[number];

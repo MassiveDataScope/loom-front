@@ -30,15 +30,9 @@ function readStateOf<Value>(query: QueryState<Value, ApiError> | undefined): Rea
 }
 
 /** Where an answer comes from: another store, or another generation of it, may be another person's. */
-class Origin {
-  constructor(
-    private readonly store: QueryStore,
-    private readonly generation: number,
-  ) {}
-
-  isSame(other: Origin): boolean {
-    return this.store === other.store && this.generation === other.generation;
-  }
+interface Origin {
+  readonly store: QueryStore;
+  readonly generation: number;
 }
 
 interface Answer<Value> {
@@ -52,7 +46,8 @@ interface Answer<Value> {
  */
 function useLastShown<Value>(state: ReadState<Value>, origin: Origin | undefined): Answer<Value> | undefined {
   const [held, setHeld] = useState<Answer<Value>>();
-  const ofOrigin = held && origin && held.origin.isSame(origin) ? held : undefined;
+  const ofOrigin =
+    held && held.origin.store === origin?.store && held.origin.generation === origin.generation ? held : undefined;
   // `Object.is`: a `NaN` answer would otherwise be held again on every draw.
   const isKnown = state.status !== "ready" || (ofOrigin && Object.is(state.value, ofOrigin.value));
   const next = !origin || isKnown ? ofOrigin : { origin, value: state.value };
@@ -87,6 +82,6 @@ export function useRead<Value>(read: Read<Value>, { keepsPrevious = false }: Rea
   );
   const getState = useCallback(() => observer?.getCurrentQuery().state, [observer]);
   const query = useSyncExternalStore(subscribe, getState, getState);
-  const state = usePreviousAnswer(readStateOf(query), keepsPrevious ? new Origin(store, generation) : undefined);
+  const state = usePreviousAnswer(readStateOf(query), keepsPrevious ? { store, generation } : undefined);
   return { state, retry: () => store.retry(read.key) };
 }

@@ -1,6 +1,6 @@
 import { ApiError } from "../core/index.js";
-import { AbortRace } from "../core/abort-race.js";
-import { Timer } from "../core/timer.js";
+import { raceAbort } from "../core/abort-race.js";
+import { scheduleTimeout } from "../core/timer.js";
 import { SAFE_METHODS } from "./safe-methods.js";
 
 /** The longest delay a browser timer holds: a longer one overflows and fires at once. */
@@ -37,10 +37,10 @@ export class RequestDeadline {
    * @param signal - What the request goes out under: it must follow this deadline's own.
    */
   async headersOf(send: () => Promise<Response>, signal: AbortSignal): Promise<Response> {
-    this.cancelTimer = Timer.schedule(() => this.expire(), this.limitMs);
+    this.cancelTimer = scheduleTimeout(() => this.expire(), this.limitMs);
     const answer = send();
     try {
-      return await new AbortRace(signal).against(answer);
+      return await raceAbort(signal, answer);
     } catch (error) {
       void answer.then((late) => late.body?.cancel()).catch(() => undefined);
       throw error;

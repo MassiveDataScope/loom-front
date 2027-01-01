@@ -1,3 +1,4 @@
+import type { Schedule } from "../core/timer.js";
 import { ActivityPace } from "./activity-pace.js";
 import { Countdown } from "./countdown.js";
 import type { PersonActivity } from "./person-activity.js";
@@ -21,7 +22,7 @@ export interface ExpiryWatchOptions {
   readonly extendEveryMs: number;
   readonly now: () => number;
   /** @returns The function that cancels the call. */
-  readonly schedule: (callback: () => void, delayMs: number) => () => void;
+  readonly schedule: Schedule;
   show(snapshot: SessionExpirySnapshot): void;
   /** Whether the browser's credential is still this session's: if not, the clock would speak of another's. */
   isCurrent(): boolean;

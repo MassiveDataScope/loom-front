@@ -1,11 +1,10 @@
-import type { DrawingOptions } from "./drawing-options.js";
 import type { PlotBand } from "./engine/band-marks.js";
 import type { PlotLine } from "./engine/line-marks.js";
 import { PointReduction } from "./point-reduction.js";
 import { RANGE_SERIES, RangeBand } from "./range-band.js";
 import type { SeriesData, Span } from "./series-data.js";
 import type { SeriesStyle } from "./series-palette.js";
-import { XDrawing } from "./x-drawing.js";
+import { XDrawing, type DrawingOptions } from "./x-drawing.js";
 
 /** The two ends of the band at one x; both null where there is no band. */
 interface RangeEnds {

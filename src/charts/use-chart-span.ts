@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ChartKeys, type ChartPlace } from "./chart-keys.js";
-import { PlotPointer, type ChartModel, type ChartPointer } from "./chart-model.js";
+import { chartPointerOf, type ChartModel, type ChartPointer } from "./chart-model.js";
 import type { ChartSpan, SpanProps } from "./chart-span.js";
 import type { PlotScales } from "./engine/canvas-plot.js";
 import type { ChartLabels } from "./labels.js";
@@ -73,12 +73,12 @@ function useSpanDrag(options: SpanDragOptions) {
       if (!onSpanChange || !isDrawn || event.pointerType === "touch" || event.button !== 0) return;
       // Held, so that a drag that ends outside the plot still ends here.
       event.currentTarget.setPointerCapture?.(event.pointerId);
-      const pointer = PlotPointer.of(event);
+      const pointer = chartPointerOf(event);
       drag.press(pointer, valueAt(pointer.x));
     },
     onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) return;
-      const pointer = PlotPointer.of(event);
+      const pointer = chartPointerOf(event);
       const chosen = drag.release(pointer, valueAt(pointer.x));
       show();
       if (chosen) onSpanChange?.(chosen);

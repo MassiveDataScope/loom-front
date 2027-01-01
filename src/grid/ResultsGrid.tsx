@@ -1,16 +1,17 @@
 import type { ReactNode, Ref } from "react";
 import type { TabularSource } from "../data/index.js";
 import { EmptyState, type Column } from "../ui/index.js";
+import { CellDetail } from "./CellDetail.js";
 import { GridCanvas } from "./GridCanvas.js";
-import { GridDetail } from "./GridDetail.js";
 import { GridFrame } from "./GridFrame.js";
+import { cellSelectorOf, ROW_HEIGHT } from "./GridRows.js";
 import { DEFAULT_GRID_LABELS, type GridLabels } from "./labels.js";
 import { PlaceKeeper } from "./PlaceKeeper.js";
 import type { GridStatusInput } from "./shown-status.js";
 import { useGridCommands } from "./use-grid-commands.js";
 import { useGridPlace } from "./use-grid-place.js";
 import { useGridResult } from "./use-grid-result.js";
-import { ROW_HEIGHT, useGridViewport } from "./use-grid-viewport.js";
+import { useGridViewport } from "./use-grid-viewport.js";
 
 /** A column of the grid: its position and what it is. */
 export interface GridColumn {
@@ -84,7 +85,7 @@ export function ResultsGrid({
         onKeyDown={commands.onKeyDown}
       />
       {status.isEmptyAnswer(rowCount) ? <EmptyState title={labels.emptyResult} /> : null}
-      <GridDetail fields={fields} detail={place.detail} labels={labels} commands={commands} />
+      {place.detail ? <CellDetail fields={fields} detail={place.detail} labels={labels} commands={commands} /> : null}
       <PlaceKeeper
         firstRow={firstRow}
         rowCount={rowCount}
@@ -92,7 +93,7 @@ export function ResultsGrid({
         result={fields}
         scrollRef={viewport.scrollRef}
         rowHeight={ROW_HEIGHT}
-        fallback={`[data-row="${place.focused.row}"][data-column="${place.focused.column}"]`}
+        fallback={cellSelectorOf(place.focused)}
         onScroll={viewport.followScroll}
       />
     </GridFrame>

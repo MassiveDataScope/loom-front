@@ -1,10 +1,33 @@
-import { useRef, type FocusEvent, type PointerEvent, type RefObject } from "react";
-import { useTipVisibility } from "./use-tip-visibility.js";
+import { useEffect, useRef, type FocusEvent, type PointerEvent, type RefObject } from "react";
 
 /** A mouse that only passes by shows nothing. */
 const SHOW_DELAY_MS = 300;
 /** Time for the pointer to cross the gap into the tip (WCAG 1.4.13). */
 const HIDE_DELAY_MS = 100;
+
+/**
+ * Shows and hides a tip, at once or after a while; the latest order wins.
+ *
+ * @param control - Gives the element the tip describes.
+ */
+function useTipVisibility(tip: RefObject<HTMLElement | null>, control: () => Element | null | undefined) {
+  const delay = useRef<number>(undefined);
+
+  const toggle = (isShown: boolean) => {
+    window.clearTimeout(delay.current);
+    // A control that has something open, such as a menu button, is not covered by its own tip.
+    if (isShown && control()?.getAttribute("aria-expanded") === "true") return;
+    tip.current?.togglePopover(isShown);
+  };
+  const toggleAfter = (ms: number, isShown: boolean) => {
+    window.clearTimeout(delay.current);
+    delay.current = window.setTimeout(() => toggle(isShown), ms);
+  };
+
+  useEffect(() => () => window.clearTimeout(delay.current), []);
+
+  return { toggle, toggleAfter };
+}
 
 /**
  * What a mouse, a press and the keyboard's focus ask of a tip: the event handlers of the element around its control.

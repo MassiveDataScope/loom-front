@@ -3,7 +3,7 @@ import type { TabularSource } from "../data/index.js";
 import type { ChartProps } from "./chart-props.js";
 import { useSpanWindow, type SpanProps } from "./chart-span.js";
 import { SpanChartView } from "./SpanChartView.js";
-import { DEFAULT_CHART_LABELS, type ChartLabels } from "./labels.js";
+import { useChartLabels, type ChartLabels } from "./labels.js";
 import { RangeBand } from "./range-band.js";
 import { RangeDrawing } from "./range-drawing.js";
 import { RangeModel } from "./range-model.js";
@@ -30,8 +30,6 @@ export type RangeChartProps = ChartProps<RowSelection> &
     readonly onProblem?: (problem: ChartProblem) => void;
   };
 
-const NO_REFERENCES: readonly ReferenceLine[] = [];
-
 interface RangeRowsOptions {
   readonly source: TabularSource;
   readonly x: string;
@@ -46,10 +44,7 @@ interface RangeRowsOptions {
 function useRangeRows(rows: ChartSource, { source, x, typical, min, max, labels, onProblem }: RangeRowsOptions) {
   const data = useSourceRead(
     rows,
-    useCallback(() => {
-      const read = SeriesData.read(source, x, [typical, min, max]);
-      return read?.hasValues ? read : undefined;
-    }, [source, x, typical, min, max]),
+    useCallback(() => SeriesData.read(source, x, [typical, min, max])?.drawable, [source, x, typical, min, max]),
   );
   const band = useMemo(() => data && new RangeBand(data), [data]);
   const inverted = useMemo(() => band?.inverted() ?? [], [band]);
@@ -76,11 +71,11 @@ export function RangeChart({
   typical,
   min,
   max,
-  references: referencesProp = NO_REFERENCES,
+  references: referencesProp = [],
   onProblem,
   ...props
 }: Readonly<RangeChartProps>) {
-  const labels = useMemo(() => ({ ...DEFAULT_CHART_LABELS, ...labelOverrides }), [labelOverrides]);
+  const labels = useChartLabels(labelOverrides);
   const { formatNumber, formatTime } = labels;
   const references = useByValue(referencesProp);
   const rows = useChartSource(props.source);

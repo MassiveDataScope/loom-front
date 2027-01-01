@@ -15,12 +15,10 @@ export interface ChartPointer {
 }
 
 /** Where on the plot a pointer event happened. */
-export class PlotPointer {
-  static of(event: MouseEvent<HTMLElement> & { readonly pointerId?: number }): ChartPointer {
-    const box = event.currentTarget.getBoundingClientRect();
-    const at = { x: event.clientX - box.left, y: event.clientY - box.top };
-    return { ...at, id: event.pointerId, buttons: event.buttons };
-  }
+export function chartPointerOf(event: MouseEvent<HTMLElement> & { readonly pointerId?: number }): ChartPointer {
+  const box = event.currentTarget.getBoundingClientRect();
+  const at = { x: event.clientX - box.left, y: event.clientY - box.top };
+  return { ...at, id: event.pointerId, buttons: event.buttons };
 }
 
 /** Where an element is, in the values of the two axes. A null `y` has nowhere to be marked. */

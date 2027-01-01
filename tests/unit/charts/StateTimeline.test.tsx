@@ -100,6 +100,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("StateTimeline drawing", () => {
+  it("is not made again when only the identity of the labels changes", () => {
+    const table = tableOf();
+    const { rerender } = render(chart({ labels: { noData: "Nothing" } }, table));
+
+    rerender(chart({ labels: { noData: "Nothing" } }, table));
+
+    expect(drawn.contents).toHaveLength(1);
+  });
+
   it("gives each lane as many heights as its overlaps need, named at their middle", () => {
     render(chart());
 

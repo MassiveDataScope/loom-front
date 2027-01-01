@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import type { ChartProps } from "./chart-props.js";
 import { useSpanWindow, type SpanProps } from "./chart-span.js";
 import { SpanChartView } from "./SpanChartView.js";
-import { DEFAULT_CHART_LABELS } from "./labels.js";
+import { useChartLabels } from "./labels.js";
 import { LineDrawing } from "./line-drawing.js";
 import { LineModel } from "./line-model.js";
 import type { ChartSeries, ReferenceLine, RowSelection } from "./series.js";
@@ -17,18 +17,16 @@ export interface XyChartProps extends SpanProps {
   readonly references?: readonly ReferenceLine[];
 }
 
-const NO_REFERENCES: readonly ReferenceLine[] = [];
-
 /** Series over a continuous x: the lines of a line chart, filled down to zero in an area chart. */
 export function XyChart({
   labels: labelOverrides,
   x,
   series: seriesProp,
-  references: referencesProp = NO_REFERENCES,
+  references: referencesProp = [],
   isFilled,
   ...props
 }: Readonly<ChartProps<RowSelection> & XyChartProps & { readonly isFilled: boolean }>) {
-  const labels = { ...DEFAULT_CHART_LABELS, ...labelOverrides };
+  const labels = useChartLabels(labelOverrides);
   const { formatNumber, formatTime } = labels;
   const series = useByValue(seriesProp);
   const references = useByValue(referencesProp);
@@ -39,8 +37,7 @@ export function XyChart({
     rows,
     useCallback(() => {
       const names = series.map(({ column }) => column);
-      const read = SeriesData.read(props.source, x, names);
-      return read?.hasValues ? read : undefined;
+      return SeriesData.read(props.source, x, names)?.drawable;
     }, [props.source, x, series]),
   );
   const span = useSpanWindow(props.span);

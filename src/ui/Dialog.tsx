@@ -112,28 +112,24 @@ function useWaysOut(ref: RefObject<HTMLDialogElement | null>, onClose: () => voi
 
   // Taken over on the key itself: left to the browser, a second or third Escape closes it whatever the host says.
   const takeEscape = (event: KeyboardEvent<HTMLDialogElement>) => {
-    if (event.key !== "Escape" || !new Escape(event).isForTheDialog) return;
+    if (event.key !== "Escape" || !isEscapeForTheDialog(event)) return;
     event.preventDefault();
     onClose();
   };
   return takeEscape;
 }
 
-/** One press of Escape inside a dialog, and whose it is. */
-class Escape {
-  constructor(private readonly event: KeyboardEvent<HTMLDialogElement>) {}
+/** Whether a press of Escape inside a dialog is the dialog's, not that of something inside it. */
+function isEscapeForTheDialog(event: KeyboardEvent<HTMLDialogElement>): boolean {
+  const { defaultPrevented, nativeEvent, currentTarget, target } = event;
+  // React sends up the keys of a dialog inside this one, even through a portal: they are that one's.
+  if (!(target instanceof Element) || target.closest("dialog") !== currentTarget) return false;
+  if (defaultPrevented || nativeEvent.isComposing || isFilledSearch(target)) return false;
+  // A `manual` popover does not close on Escape, so it has no claim on it.
+  return currentTarget.querySelector(':popover-open:not([popover="manual"])') === null;
+}
 
-  get isForTheDialog(): boolean {
-    const { defaultPrevented, nativeEvent, currentTarget, target } = this.event;
-    // React sends up the keys of a dialog inside this one, even through a portal: they are that one's.
-    if (!(target instanceof Element) || target.closest("dialog") !== currentTarget) return false;
-    if (defaultPrevented || nativeEvent.isComposing || this.emptiesASearch) return false;
-    // A `manual` popover does not close on Escape, so it has no claim on it.
-    return currentTarget.querySelector(':popover-open:not([popover="manual"])') === null;
-  }
-
-  private get emptiesASearch(): boolean {
-    const { target } = this.event;
-    return target instanceof HTMLInputElement && target.type === "search" && target.value !== "";
-  }
+/** A search field with text, which its Escape empties. */
+function isFilledSearch(target: Element): boolean {
+  return target instanceof HTMLInputElement && target.type === "search" && target.value !== "";
 }

@@ -1,6 +1,6 @@
+import { useCallback, useLayoutEffect, useRef } from "react";
 import type { RowSet } from "./row-set.js";
-import { DEFAULT_TABLE_CHECKS_LABELS, type TableChecksLabels } from "./table-checks-labels.js";
-import type { TableChecks } from "./table-types.js";
+import { DEFAULT_TABLE_CHECKS_LABELS, type TableChecks, type TableChecksLabels } from "./table-types.js";
 
 /** Which of the rows a table shows are checked, and what checking them hands to the host. */
 export class RowChecks<Row> {
@@ -61,4 +61,19 @@ export class RowChecks<Row> {
   private isDisabled(row: Row): boolean {
     return this.checks.isDisabled?.(row) ?? false;
   }
+}
+
+/**
+ * The checks of this draw, and one function to toggle a row that stays the same between draws.
+ *
+ * @returns No `checks` without `tableChecks`.
+ */
+export function useRowChecks<Row>(tableChecks: TableChecks<Row> | undefined, rows: RowSet<Row>) {
+  const checks = tableChecks && new RowChecks(tableChecks, rows);
+  const latest = useRef(checks);
+  useLayoutEffect(() => {
+    latest.current = checks;
+  });
+  const toggle = useCallback((key: string) => latest.current?.toggle(key), []);
+  return { checks, toggle };
 }

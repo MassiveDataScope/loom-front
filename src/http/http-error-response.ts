@@ -1,5 +1,5 @@
 import { ApiError, AuthChallenge } from "../core/index.js";
-import { RetryAfterHeader } from "../core/retry-after.js";
+import { retryAfterSeconds } from "../core/retry-after.js";
 
 /** Enough for any loom error body; a longer one is not read, so a hostile server cannot exhaust memory. */
 const MAX_ERROR_BODY_BYTES = 64 * 1024;
@@ -52,7 +52,7 @@ export class HttpErrorResponse {
   }
 
   private retryAfterSeconds(): number | undefined {
-    const seconds = new RetryAfterHeader(this.response.headers.get("retry-after")).secondsAfter(() => this.now);
+    const seconds = retryAfterSeconds(this.response.headers.get("retry-after"), () => this.now);
     return seconds === undefined ? undefined : Math.min(Math.round(seconds), MAX_RETRY_AFTER_SECONDS);
   }
 }

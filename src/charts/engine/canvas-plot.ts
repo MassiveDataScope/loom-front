@@ -3,9 +3,9 @@ import { mountCanvasChart, type CanvasChartHost } from "@tanstack/charts/canvas"
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
 import type { Span } from "../series-data.js";
-import { BandMarks, type PlotBand } from "./band-marks.js";
-import { LineMarks, type PlotLine } from "./line-marks.js";
-import { ShapeMarks, type PlotShapes } from "./shape-painter.js";
+import { bandMarksOf, type PlotBand } from "./band-marks.js";
+import { lineMarksOf, type PlotLine } from "./line-marks.js";
+import { shapeMarksOf, type PlotShapes } from "./shape-painter.js";
 
 export interface PlotSize {
   readonly width: number;
@@ -197,15 +197,15 @@ export class CanvasPlot {
     const x = (value: number): number | Date => (content.isTime ? new Date(value) : value);
     const look = { isForced, lineWidth, x, isHorizontal };
     const painted = (paint: string) => ({ ...look, paint: paintOf(paint) });
-    const lines = content.lines(width).flatMap((line, index) => LineMarks.of(line, index, painted(line.paint)));
+    const lines = content.lines(width).flatMap((line, index) => lineMarksOf(line, index, painted(line.paint)));
     const shapes = content.shapes?.({ width, height }) ?? [];
     const bands = (content.bands?.(width) ?? []).flatMap((band, index) =>
-      BandMarks.of(band, index, painted(band.paint)),
+      bandMarksOf(band, index, painted(band.paint)),
     );
     return [
       ...bands,
       ...lines,
-      ...shapes.map((shape, index) => ShapeMarks.of(shape, index, painted(shape.paint))),
+      ...shapes.map((shape, index) => shapeMarksOf(shape, index, painted(shape.paint))),
       ...this.ruleMarks(style),
     ];
   }
