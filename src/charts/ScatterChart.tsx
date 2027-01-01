@@ -7,7 +7,6 @@ import { POINT_SHAPES } from "./marks.js";
 import { ScatterModel } from "./scatter-model.js";
 import { ScatterRows } from "./scatter-rows.js";
 import type { RowSelection } from "./series.js";
-import { SeriesPalette } from "./series-palette.js";
 import { TimeAxisFormat } from "./time-axis-format.js";
 import { useByValue } from "./use-by-value.js";
 import { useChartSource, useSeriesStyles, useSourceRead } from "./use-chart-source.js";
@@ -37,7 +36,7 @@ export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: 
   const styles = useByValue(
     useSeriesStyles(series).map((style) => ({
       ...style,
-      glyph: { shape: POINT_SHAPES[SeriesPalette.variantOf(style)]! },
+      glyph: { shape: POINT_SHAPES[style.variant ?? 0]! },
     })),
   );
   const model = useMemo(() => read && new ScatterModel(read, styles, read.yTitle, firstRow), [read, styles, firstRow]);

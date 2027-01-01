@@ -8,7 +8,6 @@ import type { ChartProps } from "./chart-props.js";
 import { ChartView } from "./ChartView.js";
 import { useChartLabels, type ChartLabels } from "./labels.js";
 import type { ChartProblem, ChartSeries, ReferenceLine, RowSelection } from "./series.js";
-import { SeriesPalette } from "./series-palette.js";
 import { SeriesData } from "./series-data.js";
 import { useByValue } from "./use-by-value.js";
 import { useProblemReport } from "./use-problem-report.js";
@@ -111,9 +110,7 @@ export function BarChart({
   const references = useByValue(referencesProp);
   const rows = useChartSource(props.source);
   const lineStyles = useSeriesStyles(series, true);
-  const styles = useByValue(
-    lineStyles.map((style) => ({ ...style, glyph: { hatch: SeriesPalette.variantOf(style) } })),
-  );
+  const styles = useByValue(lineStyles.map((style) => ({ ...style, glyph: { hatch: style.variant ?? 0 } })));
   const { model, problem, tableSource } = useBarRows(rows, {
     source: props.source,
     category,
