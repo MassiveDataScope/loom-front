@@ -1,6 +1,6 @@
 import { createMark, type SceneNode } from "@tanstack/charts";
 import { hatchLinesIn, outlineOf, type Box, type PointShape } from "../marks.js";
-import { textureDotsIn, textureLinesIn, type Texture } from "../textures.js";
+import { textureDotsIn, textureLinesIn, type TileLook } from "../textures.js";
 import type { Look } from "./look.js";
 
 /** Bars, each over a span of x, from zero or from where it says. */
@@ -17,13 +17,7 @@ export interface PlotPoints {
 }
 
 /** Rectangles between two values of each axis, all of one look. */
-export interface PlotTiles {
-  readonly paint: string;
-  readonly texture: Texture;
-  /** The texture under forced colours, where one tone has to tell every layer apart. */
-  readonly forcedTexture: Texture;
-  /** Whether it is an outline with no fill in any mode. */
-  readonly isHollow?: boolean;
+export interface PlotTiles extends TileLook {
   /** Pixels a tile keeps across however close its two ends are. */
   readonly minWidth?: number;
   readonly tiles: readonly { readonly x1: number; readonly x2: number; readonly y1: number; readonly y2: number }[];

@@ -7,7 +7,9 @@ export type Texture = "solid" | "outline" | "diagonal" | "dense" | "crossed" | "
 export interface TileLook {
   readonly paint: string;
   readonly texture: Texture;
+  /** The texture under forced colours, where one tone has to tell every layer apart. */
   readonly forcedTexture: Texture;
+  /** Whether it is an outline with no fill in any mode. */
   readonly isHollow?: boolean;
 }
 

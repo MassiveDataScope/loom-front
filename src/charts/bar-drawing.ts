@@ -1,8 +1,8 @@
 import type { BarModel } from "./bar-model.js";
-import type { DrawingOptions } from "./drawing-options.js";
 import type { PlotContent } from "./engine/canvas-plot.js";
 import type { PlotBoxes } from "./engine/shape-painter.js";
 import type { Span } from "./series-data.js";
+import type { DrawingOptions } from "./x-drawing.js";
 
 /** `formatNumber` writes the value axis. */
 export interface BarDrawingOptions extends Pick<DrawingOptions, "references" | "formatNumber"> {

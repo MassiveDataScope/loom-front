@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { DrawingOptions } from "../../../src/charts/drawing-options";
 import { RangeDrawing } from "../../../src/charts/range-drawing";
 import { SeriesData } from "../../../src/charts/series-data";
+import type { DrawingOptions } from "../../../src/charts/x-drawing";
 import { JsonTable, type JsonRow } from "../../../src/data";
 
 const STYLE = { column: "mid", label: "Typical", paint: "red", dash: "" };

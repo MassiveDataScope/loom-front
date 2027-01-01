@@ -1,6 +1,7 @@
 import type { ChartPlace } from "./chart-keys.js";
 import type { ChartDetailContent, ChartModel, ChartPointer, ChartReading, ChartSpot } from "./chart-model.js";
 import type { PlotScales } from "./engine/canvas-plot.js";
+import type { PlotPoints } from "./engine/shape-painter.js";
 import type { ScatterRows } from "./scatter-rows.js";
 import type { ChartSelection, RowSelection } from "./series.js";
 import { nearestOf, type SeriesData, type Span } from "./series-data.js";
@@ -9,10 +10,7 @@ import type { SeriesStyle } from "./series-palette.js";
 /** How close, in pixels, a pointer has to be to a point to read it. */
 const REACH = 24;
 
-export interface ScatterPoint {
-  readonly x: number;
-  readonly y: number;
-}
+type ScatterPoint = PlotPoints["points"][number];
 
 /** Points of two measures, one series per group. Positions within a group run along x. */
 export class ScatterModel implements ChartModel<RowSelection> {

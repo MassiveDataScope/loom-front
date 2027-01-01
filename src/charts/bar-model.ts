@@ -2,6 +2,7 @@ import type { ChartPlace } from "./chart-keys.js";
 import type { ChartDetailContent, ChartPointer, ChartReading, ChartSpot } from "./chart-model.js";
 import { BarStack, type BarLayout, type Segment } from "./bar-stack.js";
 import type { PlotScales } from "./engine/canvas-plot.js";
+import type { PlotBoxes } from "./engine/shape-painter.js";
 import type { ChartLabels } from "./labels.js";
 import type { Glyph } from "./marks.js";
 import type { SeriesData, Span } from "./series-data.js";
@@ -11,13 +12,7 @@ import type { SeriesStyle } from "./series-palette.js";
 /** The style of a series of bars, told apart without colour by the texture of its boxes. */
 export type BarStyle = SeriesStyle & { readonly glyph: Extract<Glyph, { readonly hatch: unknown }> };
 
-export interface Bar {
-  readonly x1: number;
-  readonly x2: number;
-  /** Where the bar starts on the value axis; zero when absent. */
-  readonly from?: number;
-  readonly y: number;
-}
+type Bar = PlotBoxes["boxes"][number];
 
 /** Bars over categories: each row has a slot one unit wide, centred on its place. */
 export abstract class BarModel extends SeriesModel {

@@ -1,17 +1,18 @@
-import { useId, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useId, type HTMLAttributes, type PointerEvent, type ReactNode } from "react";
 import type { TabularSnapshot, TabularSource } from "../data/index.js";
 import type { GridStatusInput } from "../grid/shown-status.js";
 import { EmptyState, Progress } from "../ui/index.js";
 import { ChartLegend } from "./ChartLegend.js";
-import { chartPointerOf, type ChartPointer } from "./chart-model.js";
+import { chartPointerOf } from "./chart-model.js";
 import { FrameState } from "./frame-state.js";
 import { ChartTable } from "./ChartTable.js";
 import type { ChartLabels } from "./labels.js";
 import type { ReferenceLine } from "./series.js";
 import type { SeriesStyle } from "./series-palette.js";
+import type { PlotHandlers } from "./use-chart-span.js";
 import styles from "./Chart.module.css";
 
-export interface ChartFrameProps {
+export interface ChartFrameProps extends PlotHandlers {
   readonly label: string;
   readonly labels: ChartLabels;
   /** Block size of the plot; the theme's own when absent. */
@@ -42,11 +43,6 @@ export interface ChartFrameProps {
   readonly plotProps?: HTMLAttributes<HTMLDivElement> | undefined;
   /** The canvas, its marks and its detail. */
   readonly children: ReactNode;
-  onKeyDown(event: KeyboardEvent): void;
-  onHover(pointer: ChartPointer): void;
-  onPick(pointer: ChartPointer): void;
-  onPointerLeave(): void;
-  onBlur(): void;
 }
 
 /** Said under the chart, and carried by its picture. */
