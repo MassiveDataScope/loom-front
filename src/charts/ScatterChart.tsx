@@ -65,7 +65,5 @@ export function ScatterChart({ labels: labelOverrides, x, y, group, ...props }: 
     };
   }, [read, model, styles, formatNumber, formatTime]);
 
-  return (
-    <ChartView {...props} labels={labels} rows={rows} model={model} content={content} legend={styles} references={[]} />
-  );
+  return <ChartView {...props} labels={labels} rows={rows} model={model} content={content} legend={styles} />;
 }

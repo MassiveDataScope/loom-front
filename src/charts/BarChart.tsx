@@ -34,8 +34,6 @@ export type BarChartProps = ChartProps<RowSelection> & {
   readonly onProblem?: (problem: ChartProblem) => void;
 };
 
-const NO_REFERENCES: readonly ReferenceLine[] = [];
-
 interface BarRowsOptions {
   readonly source: TabularSource;
   readonly category: string;
@@ -54,8 +52,7 @@ function useBarRows(rows: ChartSource, options: BarRowsOptions) {
     rows,
     useCallback(() => {
       const names = series.map(({ column }) => column);
-      const read = SeriesData.readRows(source, category, names);
-      return read?.hasValues ? read : undefined;
+      return SeriesData.readRows(source, category, names)?.drawable;
     }, [source, category, series]),
   );
   const refusal = useMemo(
@@ -100,7 +97,7 @@ export function BarChart({
   labels: labelOverrides,
   category,
   series: seriesProp,
-  references: referencesProp = NO_REFERENCES,
+  references: referencesProp = [],
   orientation = "vertical",
   layout = "grouped",
   onProblem,

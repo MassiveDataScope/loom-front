@@ -3,7 +3,7 @@ import type { ChartDetailContent, ChartModel, ChartPointer, ChartReading, ChartS
 import type { PlotScales } from "./engine/canvas-plot.js";
 import type { ScatterRows } from "./scatter-rows.js";
 import type { ChartSelection, RowSelection } from "./series.js";
-import type { SeriesData, Span } from "./series-data.js";
+import { nearestOf, type SeriesData, type Span } from "./series-data.js";
 import type { SeriesStyle } from "./series-palette.js";
 
 /** How close, in pixels, a pointer has to be to a point to read it. */
@@ -42,15 +42,7 @@ export class ScatterModel implements ChartModel<RowSelection> {
   across(place: ChartPlace, series: number): number {
     const x = this.data.xAt(this.rowPosition(place));
     const members = this.groups[series]!;
-    let low = 0;
-    let high = members.length - 1;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (this.data.xAt(members[middle]!) < x) low = middle + 1;
-      else high = middle;
-    }
-    const before = members[low - 1];
-    return before !== undefined && x - this.data.xAt(before) <= this.data.xAt(members[low]!) - x ? low - 1 : low;
+    return nearestOf(members.length, (position) => this.data.xAt(members[position]!), x);
   }
 
   idOf(place: ChartPlace): number {

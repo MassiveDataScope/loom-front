@@ -7,6 +7,18 @@ import type { SeriesPoint } from "./point-reduction.js";
 /** A span of values on an axis, lowest first. */
 export type Span = readonly [number, number];
 
+/** Which of `count` values in ascending order is nearest to `x`; the earlier of two equally near. */
+export function nearestOf(count: number, valueAt: (index: number) => number, x: number): number {
+  let low = 0;
+  let high = count - 1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (valueAt(middle) < x) low = middle + 1;
+    else high = middle;
+  }
+  return low > 0 && x - valueAt(low - 1) <= valueAt(low) - x ? low - 1 : low;
+}
+
 /**
  * The rows of a source as the points of a chart: ordered by x, leaving out those with no x. A position is a row's
  * place in that order.
@@ -123,9 +135,9 @@ export class SeriesData {
     return [this.xs[0] ?? 0, this.xs.at(-1) ?? 0];
   }
 
-  /** Whether there is at least one value to draw. */
-  get hasValues(): boolean {
-    return this.values.some((values) => values.some((value) => value !== null));
+  /** This data when it has at least one value to draw. */
+  get drawable(): this | undefined {
+    return this.values.some((values) => values.some((value) => value !== null)) ? this : undefined;
   }
 
   rowAt(position: number): number {
@@ -167,15 +179,7 @@ export class SeriesData {
 
   /** The position whose x is nearest to `x`; the earlier of two equally near. */
   nearest(x: number): number {
-    let low = 0;
-    let high = this.xs.length - 1;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (this.xs[middle]! < x) low = middle + 1;
-      else high = middle;
-    }
-    const before = this.xs[low - 1];
-    return before !== undefined && x - before <= this.xs[low]! - x ? low - 1 : low;
+    return nearestOf(this.xs.length, (position) => this.xs[position]!, x);
   }
 
   /**

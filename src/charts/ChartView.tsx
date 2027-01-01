@@ -20,8 +20,8 @@ export interface ChartViewProps<Selection extends ChartSelection> extends Omit<C
   /** What the model draws; absent with it. */
   readonly content: PlotContent | undefined;
   /** The series named in the legend. */
-  readonly legend: readonly SeriesStyle[];
-  readonly references: readonly ReferenceLine[];
+  readonly legend?: readonly SeriesStyle[];
+  readonly references?: readonly ReferenceLine[];
   /** Why these rows cannot be drawn: said in place of the drawing. */
   readonly refusal?: string;
   /** What the table lists, when it is more than the rows of `source`. */
@@ -80,11 +80,12 @@ export function useChartView<Selection extends ChartSelection>({
   rows,
   model,
   content,
-  legend,
+  legend = [],
+  references = [],
   ref,
   ...shown
 }: Readonly<ChartViewProps<Selection>>) {
-  const { label, labels, references, refusal } = shown;
+  const { label, labels, refusal } = shown;
   const { snapshot, columns, firstRow } = rows;
   const isLoading = shown.status ? shown.status.kind === "running" : snapshot.completeness === "open";
   // With nothing to draw: kept while the next rows are on their way, cleared once there will be none.
@@ -94,6 +95,7 @@ export function useChartView<Selection extends ChartSelection>({
 
   const frame = {
     ...shown,
+    references,
     snapshot,
     hasData: model !== undefined,
     hasDrawing,

@@ -30,8 +30,6 @@ export type RangeChartProps = ChartProps<RowSelection> &
     readonly onProblem?: (problem: ChartProblem) => void;
   };
 
-const NO_REFERENCES: readonly ReferenceLine[] = [];
-
 interface RangeRowsOptions {
   readonly source: TabularSource;
   readonly x: string;
@@ -46,10 +44,7 @@ interface RangeRowsOptions {
 function useRangeRows(rows: ChartSource, { source, x, typical, min, max, labels, onProblem }: RangeRowsOptions) {
   const data = useSourceRead(
     rows,
-    useCallback(() => {
-      const read = SeriesData.read(source, x, [typical, min, max]);
-      return read?.hasValues ? read : undefined;
-    }, [source, x, typical, min, max]),
+    useCallback(() => SeriesData.read(source, x, [typical, min, max])?.drawable, [source, x, typical, min, max]),
   );
   const band = useMemo(() => data && new RangeBand(data), [data]);
   const inverted = useMemo(() => band?.inverted() ?? [], [band]);
@@ -76,7 +71,7 @@ export function RangeChart({
   typical,
   min,
   max,
-  references: referencesProp = NO_REFERENCES,
+  references: referencesProp = [],
   onProblem,
   ...props
 }: Readonly<RangeChartProps>) {

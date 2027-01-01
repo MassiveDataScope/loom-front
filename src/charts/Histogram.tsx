@@ -56,8 +56,6 @@ export function Histogram({ labels: labelOverrides, value, binCount, ...props }:
       rows={rows}
       model={model}
       content={content}
-      legend={[]}
-      references={[]}
       note={bins && bins.excluded > 0 ? labels.excluded(bins.excluded) : undefined}
       summary={counted ? <HistogramTable bins={counted} labels={labels} /> : null}
     />

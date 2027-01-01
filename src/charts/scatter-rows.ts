@@ -23,8 +23,8 @@ export class ScatterRows {
    * @throws RangeError when a named column does not exist.
    */
   static read(source: TabularSource, x: string, y: string, group?: string): ScatterRows | undefined {
-    const data = SeriesData.read(source, x, [y]);
-    if (!data?.hasValues) return undefined;
+    const data = SeriesData.read(source, x, [y])?.drawable;
+    if (!data) return undefined;
     const groupColumn = group === undefined ? undefined : columnIndexOf(source.columns, group);
     const yTitle = titleOf(source.columns[columnIndexOf(source.columns, y)]);
     const groups = new Categories();

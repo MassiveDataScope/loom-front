@@ -58,8 +58,6 @@ export function Heatmap({ labels: labelOverrides, x, y, value, onProblem, ...pro
       rows={rows}
       model={model}
       content={content}
-      legend={[]}
-      references={[]}
       scaleKey={scale && <TileKey name={labels.scale} entries={scale.key(labels)} />}
       {...(problem && { refusal: problem.message })}
       note={drawable && drawable.excluded > 0 ? labels.leftOutOfGrid(drawable.excluded) : undefined}

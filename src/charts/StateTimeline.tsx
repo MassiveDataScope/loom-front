@@ -96,8 +96,6 @@ export function StateTimeline({
       rows={source}
       model={model}
       content={content}
-      legend={[]}
-      references={[]}
       scaleKey={present && <TileKey name={labels.legend} entries={looks.key(present)} />}
       note={notes.length > 0 ? notes.join(". ") : undefined}
     />
