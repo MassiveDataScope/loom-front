@@ -1,5 +1,5 @@
 import { CancelledError, type Query, type QueryCache } from "@tanstack/react-query";
-import { AbortRace } from "../core/abort-race.js";
+import { raceAbort } from "../core/abort-race.js";
 
 /**
  * The requests under way, and who waits for each: the components watching a key and the composed reads asking for it.
@@ -21,7 +21,7 @@ export class Flights {
     const controller = new AbortController();
     this.controllers.set(hash, controller);
     try {
-      return await new AbortRace(controller.signal).against(work(controller.signal));
+      return await raceAbort(controller.signal, work(controller.signal));
     } finally {
       if (this.controllers.get(hash) === controller) this.controllers.delete(hash);
     }
@@ -40,7 +40,7 @@ export class Flights {
       const answer = ask();
       const flight = this.controllers.get(hash);
       try {
-        const value = await new AbortRace(signal).against(answer);
+        const value = await raceAbort(signal, answer);
         if (!flight?.signal.aborted) return value;
       } catch (error) {
         if (!(error instanceof CancelledError)) throw error;

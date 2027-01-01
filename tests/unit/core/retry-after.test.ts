@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { RetryAfterHeader } from "../../../src/core/retry-after.js";
+import { retryAfterSeconds } from "../../../src/core/retry-after.js";
 
 const NOW = Date.parse("Sat, 05 Dec 2026 10:00:00 GMT");
 
-describe("RetryAfterHeader", () => {
-  const secondsOf = (value: string | null, now = NOW) => new RetryAfterHeader(value).secondsAfter(() => now);
+describe("retryAfterSeconds", () => {
+  const secondsOf = (value: string | null, now = NOW) => retryAfterSeconds(value, () => now);
 
   it.each([
     ["0", 0],
@@ -38,8 +38,8 @@ describe("RetryAfterHeader", () => {
   it("reads the clock only for a date", () => {
     const now = vi.fn(() => NOW);
 
-    new RetryAfterHeader("7").secondsAfter(now);
-    new RetryAfterHeader("soon").secondsAfter(now);
+    retryAfterSeconds("7", now);
+    retryAfterSeconds("soon", now);
 
     expect(now).not.toHaveBeenCalled();
   });

@@ -1,4 +1,4 @@
-import { AbortRace } from "../core/abort-race.js";
+import { raceAbort } from "../core/abort-race.js";
 import { LinkedAbort } from "../core/linked-abort.js";
 import type { Schedule } from "../core/timer.js";
 
@@ -20,7 +20,7 @@ export class TimeLimit {
     const unschedule = this.schedule(() => timeUp.abort(this.reason?.()), this.limitMs);
     const link = new LinkedAbort(cancel ? [cancel, timeUp.signal] : [timeUp.signal]);
     try {
-      return await new AbortRace(link.signal).against(call(link.signal));
+      return await raceAbort(link.signal, call(link.signal));
     } finally {
       link.release();
       unschedule();

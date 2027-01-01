@@ -17,6 +17,15 @@ export interface DataColumn {
   readonly isNullable: boolean;
 }
 
+/**
+ * What a person reads at the head of a column of a result: its label, or its name where it has none.
+ *
+ * @returns An empty text when there is no such column.
+ */
+export function titleOf(column: DataColumn | undefined): string {
+  return column ? (column.label ?? column.name) : "";
+}
+
 export interface TabularSnapshot {
   /** Grows with every change. */
   readonly revision: number;

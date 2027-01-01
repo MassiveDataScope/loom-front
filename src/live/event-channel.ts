@@ -1,7 +1,7 @@
 import { ApiError } from "../core/index.js";
 import { KeptSnapshot } from "../core/kept-snapshot.js";
 import { Listeners } from "../core/listeners.js";
-import { Timer } from "../core/timer.js";
+import { scheduleTimeout, type Schedule } from "../core/timer.js";
 import { EventStreamParser, type StreamRecord } from "./event-stream-parser.js";
 import { RecentEventIds } from "./recent-event-ids.js";
 import { ReconnectPolicy } from "./reconnect-policy.js";
@@ -58,7 +58,7 @@ export interface EventChannelOptions {
   /** Epoch milliseconds: `Date.now` unless given. */
   readonly now?: () => number;
   /** Calls back after a delay and answers the function that cancels the call: `setTimeout` unless given. */
-  readonly schedule?: (callback: () => void, delayMs: number) => () => void;
+  readonly schedule?: Schedule;
   /** A number in [0, 1) that spreads the retries: `Math.random` unless given. */
   readonly random?: () => number;
 }
@@ -93,7 +93,7 @@ export class EventChannel implements ServerEventSource {
   private readonly onProblem?: (error: ApiError) => void;
   private readonly signal?: AbortSignal;
   private readonly now: () => number;
-  private readonly schedule: (callback: () => void, delayMs: number) => () => void;
+  private readonly schedule: Schedule;
   private readonly policy: ReconnectPolicy;
   private readonly stateListeners = new Listeners();
   private readonly eventListeners = new Set<(event: ServerEvent) => void>();
@@ -118,7 +118,7 @@ export class EventChannel implements ServerEventSource {
     signal,
     onProblem,
     now = Date.now,
-    schedule = Timer.schedule,
+    schedule = scheduleTimeout,
     random,
   }: EventChannelOptions) {
     this.open = open;

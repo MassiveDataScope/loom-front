@@ -1,5 +1,5 @@
 import type { GridLabels } from "../grid/labels.js";
-import { Duration } from "./duration.js";
+import { durationTextOf } from "./duration.js";
 
 /** Every text of a chart's own. A product replaces any of them. */
 export interface ChartLabels {
@@ -157,7 +157,7 @@ export const DEFAULT_CHART_LABELS: ChartLabels = {
   endsAt: "End",
   duration: "Duration",
   stillRunning: "Still running",
-  formatDuration: (milliseconds) => Duration.text(milliseconds),
+  formatDuration: (milliseconds) => durationTextOf(milliseconds),
   spanOf: (start, end, duration) => `${start} to ${end}${duration === undefined ? "" : `, ${duration}`}`,
   endsBeforeStart: (row, column) => `Row ${row}, column "${column}" ends before it starts`,
   endBeforeStartRows: (rows) => `Rows that end before they start, not drawn: ${NUMBERS.format(rows)}`,

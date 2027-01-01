@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { TextureInk, type TileLook } from "./textures.js";
+import { textureDotsIn, textureLinesIn, type TileLook } from "./textures.js";
 import styles from "./Chart.module.css";
 
 const SWATCH = { x: 0, y: 0, width: 32, height: 12 } as const;
@@ -31,10 +31,10 @@ export function TileSwatch({ paint, texture, forcedTexture, isHollow }: Readonly
 function TileInk({ texture, part }: Readonly<{ texture: TileLook["texture"]; part: string }>) {
   return (
     <g data-part={part}>
-      {TextureInk.linesIn(texture, SWATCH).map(([[x1, y1], [x2, y2]]) => (
+      {textureLinesIn(texture, SWATCH).map(([[x1, y1], [x2, y2]]) => (
         <line key={`${x1} ${y1} ${x2} ${y2}`} {...{ x1, y1, x2, y2 }} />
       ))}
-      {TextureInk.dotsIn(texture, SWATCH).map(({ x, y, width }) => (
+      {textureDotsIn(texture, SWATCH).map(({ x, y, width }) => (
         <circle key={`${x} ${y}`} cx={x + width / 2} cy={y + width / 2} r={width / 2} />
       ))}
     </g>

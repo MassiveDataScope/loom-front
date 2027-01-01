@@ -1,5 +1,5 @@
-import { ColumnTitles } from "../data/column-titles.js";
 import type { TabularSource } from "../data/index.js";
+import { titleOf } from "../data/tabular-source.js";
 import { Categories } from "./heat-grid.js";
 
 export interface TimelineSpan {
@@ -97,7 +97,7 @@ export class TimelineRows {
   }
 
   titleOf(column: keyof TimelineColumns): string {
-    return new ColumnTitles(this.source.columns).titleAt(this.indexes[column]);
+    return titleOf(this.source.columns[this.indexes[column]]);
   }
 
   /** The start or the end of a span as the source shows it. */

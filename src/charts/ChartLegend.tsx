@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ChartLabels } from "./labels.js";
-import { Hatch, Outline, type Glyph } from "./marks.js";
+import { hatchLinesIn, outlineOf, type Glyph } from "./marks.js";
 import type { ReferenceLine } from "./series.js";
 import type { SeriesStyle } from "./series-palette.js";
 import { TileSwatch } from "./TileSwatch.js";
@@ -38,7 +38,7 @@ export function Swatch({ paint, dash, glyph }: Readonly<SwatchProps>) {
         <polygon
           className={styles.swatchPoint}
           data-shape={glyph.shape}
-          points={Outline.of(glyph.shape, [SWATCH.width / 2, SWATCH.height / 2], SWATCH.point).join(" ")}
+          points={outlineOf(glyph.shape, [SWATCH.width / 2, SWATCH.height / 2], SWATCH.point).join(" ")}
         />
       ) : null}
       {glyph && "isBand" in glyph ? (
@@ -57,7 +57,7 @@ export function Swatch({ paint, dash, glyph }: Readonly<SwatchProps>) {
             width={SWATCH.width}
             height={SWATCH.height}
           />
-          {Hatch.linesIn(glyph.hatch, { x: 0, y: 0, ...SWATCH }).map(([[x1, y1], [x2, y2]]) => (
+          {hatchLinesIn(glyph.hatch, { x: 0, y: 0, ...SWATCH }).map(([[x1, y1], [x2, y2]]) => (
             <line className={styles.swatchHatch} key={`${x1} ${y1} ${x2} ${y2}`} {...{ x1, y1, x2, y2 }} />
           ))}
         </g>

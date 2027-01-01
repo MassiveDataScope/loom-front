@@ -3,7 +3,7 @@ import type { TabularSnapshot, TabularSource } from "../data/index.js";
 import type { GridStatusInput } from "../grid/shown-status.js";
 import { EmptyState, Progress } from "../ui/index.js";
 import { ChartLegend } from "./ChartLegend.js";
-import { PlotPointer, type ChartPointer } from "./chart-model.js";
+import { chartPointerOf, type ChartPointer } from "./chart-model.js";
 import { FrameState } from "./frame-state.js";
 import { ChartTable } from "./ChartTable.js";
 import type { ChartLabels } from "./labels.js";
@@ -125,12 +125,12 @@ export function ChartFrame({
         onKeyDown={onKeyDown}
         onPointerMove={(event: PointerEvent<HTMLDivElement>) => {
           // A finger that moves is scrolling the page, not reading.
-          if (event.pointerType !== "touch") onHover(PlotPointer.of(event));
+          if (event.pointerType !== "touch") onHover(chartPointerOf(event));
         }}
         onPointerLeave={(event) => {
           if (event.pointerType !== "touch") onPointerLeave();
         }}
-        onClick={(event) => onPick(PlotPointer.of(event))}
+        onClick={(event) => onPick(chartPointerOf(event))}
         onBlur={onBlur}
         {...plotProps}
       >

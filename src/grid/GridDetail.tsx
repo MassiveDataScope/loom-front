@@ -1,5 +1,5 @@
-import { ColumnTitles } from "../data/column-titles.js";
 import type { DataColumn } from "../data/index.js";
+import { titleOf } from "../data/tabular-source.js";
 import { CellDetail } from "./CellDetail.js";
 import type { GridLabels } from "./labels.js";
 import type { GridCommands } from "./use-grid-commands.js";
@@ -17,7 +17,7 @@ export function GridDetail({ fields, detail, labels, commands }: Readonly<GridDe
   if (!detail) return null;
   return (
     <CellDetail
-      column={new ColumnTitles(fields).titleAt(detail.column)}
+      column={titleOf(fields[detail.column])}
       text={detail.text}
       labels={labels}
       onCopy={() => commands.copy(detail.text)}

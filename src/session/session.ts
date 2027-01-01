@@ -1,6 +1,6 @@
 import { ApiError, type SessionAccount, type SessionGuard } from "../core/index.js";
 import { BoundedGateway } from "./bounded-gateway.js";
-import { GatewayCall } from "./gateway-call.js";
+import { gatewayFailureOf } from "./gateway-call.js";
 import { LatestIntention } from "./latest-intention.js";
 import type { RenewalOutcome, SessionGateway } from "./session-gateway.js";
 import { NOT_OVER, SnapshotStore, type EndReason, type SessionEnd, type SessionSnapshot } from "./session-snapshot.js";
@@ -157,7 +157,7 @@ export class Session implements SessionGuard {
     } catch (error) {
       if (overtaken.aborted) return this.latest.answer;
       this.isStartUnannounced = false;
-      throw GatewayCall.failureOf(error);
+      throw gatewayFailureOf(error);
     }
     if (overtaken.aborted) return this.latest.answer;
     this.apply(account, isHearsay);
@@ -199,7 +199,7 @@ export class Session implements SessionGuard {
       // Signing out wins over a renewal in flight.
       if (session.signal.aborted) return false;
       this.settleRenewal();
-      throw GatewayCall.failureOf(error) as ApiError;
+      throw gatewayFailureOf(error) as ApiError;
     }
     if (session.signal.aborted) return false;
     if (outcome === "ended") this.expire();

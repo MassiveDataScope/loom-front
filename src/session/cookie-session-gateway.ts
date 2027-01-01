@@ -1,5 +1,5 @@
 import { ApiError, type CsrfTokenSource, type SessionAccount } from "../core/index.js";
-import { GatewayCall } from "./gateway-call.js";
+import { callUnlessRefused, gatewayFailureOf } from "./gateway-call.js";
 import type { CredentialComparison, RenewalOutcome, SessionGateway } from "./session-gateway.js";
 
 /**
@@ -65,7 +65,7 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
 
   async loadAccount(signal: AbortSignal): Promise<SessionAccount | null> {
     signal.throwIfAborted();
-    const reading = await GatewayCall.orRefused(() => this.#read(signal), null);
+    const reading = await callUnlessRefused(() => this.#read(signal), null);
     if (reading && !signal.aborted) this.#reading = reading;
     return reading?.account ?? null;
   }
@@ -111,7 +111,7 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
       await this.#calls.signOut(await this.#endingValue(held));
       this.#unrevoked = undefined;
     } catch (error) {
-      throw GatewayCall.failureOf(error);
+      throw gatewayFailureOf(error);
     }
   }
 
@@ -134,7 +134,7 @@ export class CookieSessionGateway implements SessionGateway, CsrfTokenSource {
   async #endingValue(held: string | null): Promise<string | null> {
     const endedId = this.#openedId;
     if (endedId === null || this.#liveValue() === held) return held;
-    const reading = await GatewayCall.orRefused(() => this.#read(new AbortController().signal), null);
+    const reading = await callUnlessRefused(() => this.#read(new AbortController().signal), null);
     return reading?.account.id === endedId ? reading.csrfToken : held;
   }
 

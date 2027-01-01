@@ -1,5 +1,5 @@
-import { ColumnTitles } from "../data/column-titles.js";
 import type { TabularSource } from "../data/index.js";
+import { titleOf } from "../data/tabular-source.js";
 import type { SpanWindow } from "./chart-span.js";
 import type { SeriesPoint } from "./point-reduction.js";
 
@@ -90,7 +90,7 @@ export class SeriesData {
     const seriesIndexes = series.map((name) => SeriesData.indexOf(source, name));
     return new SeriesData(
       source,
-      new ColumnTitles(source.columns).titleAt(xIndex),
+      titleOf(source.columns[xIndex]),
       xIndex,
       isTime,
       seriesIndexes,

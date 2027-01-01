@@ -1,5 +1,5 @@
-import { ColumnTitles } from "../data/column-titles.js";
 import type { CellValue, DataColumn, TabularSource } from "../data/index.js";
+import { titleOf } from "../data/tabular-source.js";
 
 /** More than this freezes the page, and a cell would be under a pixel. */
 const MAX_CELLS = 40_000;
@@ -60,8 +60,8 @@ export class HeatGrid {
     if (source.columns.length === 0) return undefined;
     const indexOf = (name: string) => HeatGrid.indexOf(source.columns, name);
     const indexes = [indexOf(x), indexOf(y), indexOf(value)] as const;
-    const titles = new ColumnTitles(source.columns);
-    const grid = new HeatGrid(source, titles.titleAt(indexes[0]), titles.titleAt(indexes[1]), value, indexes);
+    const [xTitle, yTitle] = [titleOf(source.columns[indexes[0]]), titleOf(source.columns[indexes[1]])];
+    const grid = new HeatGrid(source, xTitle, yTitle, value, indexes);
     grid.lay(source.getSnapshot().rowCount);
     return grid;
   }

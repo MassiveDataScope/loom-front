@@ -1,6 +1,6 @@
 import { createMark, type SceneNode } from "@tanstack/charts";
-import { Hatch, Outline, type Box, type PointShape } from "../marks.js";
-import { TextureInk, type Texture } from "../textures.js";
+import { hatchLinesIn, outlineOf, type Box, type PointShape } from "../marks.js";
+import { textureDotsIn, textureLinesIn, type Texture } from "../textures.js";
 import type { Look } from "./look.js";
 
 /** Bars, each over a span of x, from zero or from where it says. */
@@ -54,7 +54,7 @@ export class ShapePainter {
     const ink = { stroke: isForced ? paint : "var(--nt-color-bg)", strokeWidth: 1.5 };
     return [
       { kind: "rect", key, ...box, style },
-      ...Hatch.linesIn(hatch, box).map(([[fromX, fromY], [endX, endY]], line): SceneNode => {
+      ...hatchLinesIn(hatch, box).map(([[fromX, fromY], [endX, endY]], line): SceneNode => {
         return { kind: "rule", key: `${key}-${line}`, x1: fromX, y1: fromY, x2: endX, y2: endY, style: ink };
       }),
     ];
@@ -92,7 +92,7 @@ export class ShapePainter {
     const style = { fill: this.look.paint };
     return shape === "circle"
       ? { kind: "dot", key, x: centre[0], y: centre[1], radius, style }
-      : { kind: "area", key, points: Outline.of(shape, centre, radius), style };
+      : { kind: "area", key, points: outlineOf(shape, centre, radius), style };
   }
 
   /** @internal */
@@ -116,10 +116,10 @@ export class ShapePainter {
     const ink = { stroke, strokeWidth: 1.5 };
     return [
       { kind: "rect", key, ...box, style },
-      ...TextureInk.linesIn(texture, box).map(([[fromX, fromY], [endX, endY]], line): SceneNode => {
+      ...textureLinesIn(texture, box).map(([[fromX, fromY], [endX, endY]], line): SceneNode => {
         return { kind: "rule", key: `${key}-${line}`, x1: fromX, y1: fromY, x2: endX, y2: endY, style: ink };
       }),
-      ...TextureInk.dotsIn(texture, box).map((dot, at): SceneNode => {
+      ...textureDotsIn(texture, box).map((dot, at): SceneNode => {
         return { kind: "rect", key: `${key}-dot-${at}`, ...dot, style: { fill: stroke } };
       }),
     ];
@@ -140,15 +140,16 @@ export class ShapePainter {
   }
 }
 
-/** Bars, points or tiles as a mark of their own: the engine has no textures and draws every point round. */
-export class ShapeMarks {
-  /** @internal */
-  static of(shape: PlotShapes, index: number, look: Look) {
-    const id = `shapes-${index}`;
-    return createMark(() => ({
-      id,
-      channels: {},
-      render: ({ scales }) => ({ nodes: new ShapePainter(look, scales).all(id, shape) }),
-    }));
-  }
+/**
+ * Bars, points or tiles as a mark of their own: the engine has no textures and draws every point round.
+ *
+ * @internal The engine's types stay out of the published ones.
+ */
+export function shapeMarksOf(shape: PlotShapes, index: number, look: Look) {
+  const id = `shapes-${index}`;
+  return createMark(() => ({
+    id,
+    channels: {},
+    render: ({ scales }) => ({ nodes: new ShapePainter(look, scales).all(id, shape) }),
+  }));
 }

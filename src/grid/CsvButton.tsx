@@ -2,7 +2,7 @@ import { useId, useSyncExternalStore } from "react";
 import { CsvDocument, type CsvOptions, type TabularSource } from "../data/index.js";
 import { Button } from "../ui/index.js";
 import { DEFAULT_CSV_BUTTON_LABELS, type CsvButtonLabels } from "./csv-labels.js";
-import { FileDownload } from "./file-download.js";
+import { saveCsv } from "./file-download.js";
 import { ShownStatus, type GridStatusInput } from "./shown-status.js";
 import styles from "./CsvButton.module.css";
 
@@ -35,8 +35,7 @@ export function CsvButton({ source, status, fileName, options, labels: overrides
 
   const download = () => {
     // A source thrown away tells nobody, and has nothing left to save.
-    if (isAvailable && source.columns.length > 0)
-      FileDownload.csv(fileName).save(CsvDocument.of(source, options).toBlob());
+    if (isAvailable && source.columns.length > 0) saveCsv(fileName, CsvDocument.of(source, options).toBlob());
   };
 
   return (

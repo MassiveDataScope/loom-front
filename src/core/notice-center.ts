@@ -1,6 +1,6 @@
 import { Listeners } from "./listeners.js";
 import { Notice, type NoticeInit } from "./notice.js";
-import { Timer } from "./timer.js";
+import { scheduleTimeout, type Schedule } from "./timer.js";
 
 /** Why someone holds the time of the notices: the person is on them, or cannot see them. */
 export const PAUSE_REASONS = ["pointer", "focus", "hidden", "modal"] as const;
@@ -17,7 +17,7 @@ export interface NoticeCenterOptions {
    * Calls back after a delay and answers the function that cancels the call: `setTimeout` and `clearTimeout`
    * unless given. The centre keeps one call pending at most, and a call that comes early or late does no harm.
    */
-  readonly schedule?: (callback: () => void, delayMs: number) => () => void;
+  readonly schedule?: Schedule;
 }
 
 /** A notice on show. The revision tells one showing of an id from the next. */
@@ -63,7 +63,7 @@ export class NoticeCenter {
   private readonly maxVisible: number;
   private readonly defaultDurationMs: number;
   private readonly now: () => number;
-  private readonly schedule: (callback: () => void, delayMs: number) => () => void;
+  private readonly schedule: Schedule;
   private readonly listeners = new Listeners();
   private readonly regionClaims: { readonly claimant: object }[] = [];
   private readonly pauseHolders = new Map<PauseReason, Set<object>>();
@@ -80,7 +80,7 @@ export class NoticeCenter {
     maxVisible = DEFAULT_MAX_VISIBLE,
     defaultDurationMs = DEFAULT_NOTICE_DURATION_MS,
     now = () => performance.now(),
-    schedule = Timer.schedule,
+    schedule = scheduleTimeout,
   }: NoticeCenterOptions = {}) {
     if (!Number.isInteger(maxVisible) || maxVisible < 1)
       throw new RangeError("A notice centre shows a whole number of notices, one at least.");

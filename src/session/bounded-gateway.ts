@@ -1,6 +1,6 @@
 import { ApiError, type SessionAccount } from "../core/index.js";
-import { AbortRace } from "../core/abort-race.js";
-import { Timer } from "../core/timer.js";
+import { raceAbort } from "../core/abort-race.js";
+import { scheduleTimeout } from "../core/timer.js";
 import type { RenewalOutcome, SessionGateway } from "./session-gateway.js";
 import type { SessionTabs } from "./session-tabs.js";
 import { TimeLimit } from "./time-limit.js";
@@ -18,7 +18,7 @@ export class BoundedGateway {
     limitMs: number,
   ) {
     // Retryable: a gateway that does not answer in time says nothing about the session.
-    this.limit = new TimeLimit(limitMs, Timer.schedule, () => ApiError.fromNetworkFailure(undefined));
+    this.limit = new TimeLimit(limitMs, scheduleTimeout, () => ApiError.fromNetworkFailure(undefined));
   }
 
   /** @param cancel - Ends the wait early, with its reason. */
@@ -44,7 +44,7 @@ export class BoundedGateway {
           // The wait for the turn may have used up the time.
           signal.throwIfAborted();
           // Raced here too, so that a gateway which never settles does not keep the turn.
-          return new AbortRace(signal).against(call(signal));
+          return raceAbort(signal, call(signal));
         }),
       cancel,
     );

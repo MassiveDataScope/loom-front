@@ -1,4 +1,4 @@
-import { Edges } from "./edges.js";
+import { evenEdges, intervalOf } from "./edges.js";
 import type { ChartLabels } from "./labels.js";
 import type { TileLook } from "./textures.js";
 
@@ -23,12 +23,12 @@ export class HeatScale {
   private readonly edges: readonly number[];
 
   constructor(private readonly span: readonly [number, number] | undefined) {
-    this.edges = span && span[0] !== span[1] ? Edges.even(span[0], span[1], STEPS.length) : [];
+    this.edges = span && span[0] !== span[1] ? evenEdges(span[0], span[1], STEPS.length) : [];
   }
 
   stepOf(value: number | null): TileLook {
     if (value === null) return NO_DATA_STEP;
-    return STEPS[this.edges.length > 0 ? Edges.intervalOf(this.edges, value) : STEPS.length >> 1]!;
+    return STEPS[this.edges.length > 0 ? intervalOf(this.edges, value) : STEPS.length >> 1]!;
   }
 
   /** Each step in use with the values it covers. */
