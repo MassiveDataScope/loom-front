@@ -11,7 +11,11 @@ export type BarTableLabels = Pick<ChartLabels, "total" | "shareColumn" | "format
  * series. The rows stay the source's own, computed one at a time as the table asks for them.
  */
 export class BarTableSource implements TabularSource {
-  private readonly widened = new WeakMap<readonly DataColumn[], readonly DataColumn[]>();
+  /** For each set of columns of the source: the ones shown, and where each series is among its own. */
+  private readonly found = new WeakMap<
+    readonly DataColumn[],
+    { readonly shown: readonly DataColumn[]; readonly indexes: readonly number[] }
+  >();
 
   constructor(
     private readonly source: TabularSource,
@@ -21,18 +25,23 @@ export class BarTableSource implements TabularSource {
   ) {}
 
   get columns(): readonly DataColumn[] {
+    return this.resolved().shown;
+  }
+
+  private resolved() {
     const own = this.source.columns;
-    let widened = this.widened.get(own);
-    if (!widened) {
+    let found = this.found.get(own);
+    if (!found) {
       const names = [
         this.labels.total,
         ...(this.hasShares ? this.series.map(({ label }) => this.labels.shareColumn(label)) : []),
       ];
       const added = names.map((name) => ({ name, type: "float64", isNullable: true }));
-      widened = own.length === 0 ? own : [...own, ...added];
-      this.widened.set(own, widened);
+      const indexes = this.series.map(({ column }) => own.findIndex(({ name }) => name === column));
+      found = { shown: own.length === 0 ? own : [...own, ...added], indexes };
+      this.found.set(own, found);
     }
-    return widened;
+    return found;
   }
 
   readonly subscribe = (listener: () => void) => this.source.subscribe(listener);
@@ -60,8 +69,8 @@ export class BarTableSource implements TabularSource {
   }
 
   private stackOf(row: number): BarStack {
-    const columns = this.series.map(({ column }) => this.source.columns.findIndex(({ name }) => name === column));
-    const valueAt = (series: number) => this.source.numberAt(row, columns[series]!);
-    return new BarStack({ count: 1, valueAt }, columns.length);
+    const { indexes } = this.resolved();
+    const valueAt = (series: number) => this.source.numberAt(row, indexes[series]!);
+    return new BarStack({ count: 1, valueAt }, indexes.length);
   }
 }

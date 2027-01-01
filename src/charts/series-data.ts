@@ -1,9 +1,8 @@
 import type { TabularSource } from "../data/index.js";
 import { titleOf } from "../data/tabular-source.js";
+import { columnIndexOf, isTimeColumn } from "./columns.js";
 import type { SpanWindow } from "./chart-span.js";
 import type { SeriesPoint } from "./point-reduction.js";
-
-const TIME_TYPE = /^(timestamp|date)/i;
 
 /** A span of values on an axis, lowest first. */
 export type Span = readonly [number, number];
@@ -37,7 +36,7 @@ export class SeriesData {
    */
   static read(source: TabularSource, x: string, series: readonly string[]): SeriesData | undefined {
     if (source.columns.length === 0) return undefined;
-    const xIndex = SeriesData.indexOf(source, x);
+    const xIndex = columnIndexOf(source.columns, x);
     const rows: number[] = [];
     const xs: number[] = [];
     let isOrdered = true;
@@ -49,7 +48,7 @@ export class SeriesData {
       rows.push(row);
       xs.push(value);
     }
-    const isTime = TIME_TYPE.test(source.columns[xIndex]!.type);
+    const isTime = isTimeColumn(source.columns[xIndex]!);
     if (isOrdered) return SeriesData.of(source, xIndex, isTime, series, rows, xs);
     const order = xs.map((_, position) => position).sort((one, other) => xs[one]! - xs[other]!);
     return SeriesData.of(
@@ -70,13 +69,7 @@ export class SeriesData {
   static readRows(source: TabularSource, category: string, series: readonly string[]): SeriesData | undefined {
     if (source.columns.length === 0) return undefined;
     const rows = Array.from({ length: source.getSnapshot().rowCount }, (_, row) => row);
-    return SeriesData.of(source, SeriesData.indexOf(source, category), false, series, rows, rows);
-  }
-
-  private static indexOf(source: TabularSource, name: string): number {
-    const index = source.columns.findIndex((column) => column.name === name);
-    if (index < 0) throw new RangeError(`the source has no column "${name}"`);
-    return index;
+    return SeriesData.of(source, columnIndexOf(source.columns, category), false, series, rows, rows);
   }
 
   private static of(
@@ -87,7 +80,7 @@ export class SeriesData {
     rows: readonly number[],
     xs: readonly number[],
   ): SeriesData {
-    const seriesIndexes = series.map((name) => SeriesData.indexOf(source, name));
+    const seriesIndexes = series.map((name) => columnIndexOf(source.columns, name));
     return new SeriesData(
       source,
       titleOf(source.columns[xIndex]),

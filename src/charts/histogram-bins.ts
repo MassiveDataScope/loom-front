@@ -1,5 +1,6 @@
 import type { TabularSource } from "../data/index.js";
 import { titleOf } from "../data/tabular-source.js";
+import { columnIndexOf } from "./columns.js";
 import { evenEdges, intervalOf, roundEdges } from "./edges.js";
 
 export interface HistogramBin {
@@ -31,8 +32,7 @@ export class HistogramBins {
   static read(source: TabularSource, column: string, binCount?: number): HistogramBins | undefined {
     const { columns } = source;
     if (columns.length === 0) return undefined;
-    const index = columns.findIndex(({ name }) => name === column);
-    if (index < 0) throw new RangeError(`the source has no column "${column}"`);
+    const index = columnIndexOf(columns, column);
     if (binCount !== undefined && !(Number.isInteger(binCount) && binCount > 0)) {
       throw new RangeError("binCount must be a positive whole number");
     }

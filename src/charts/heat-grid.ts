@@ -1,5 +1,7 @@
-import type { CellValue, DataColumn, TabularSource } from "../data/index.js";
+import type { TabularSource } from "../data/index.js";
 import { titleOf } from "../data/tabular-source.js";
+import { Categories } from "./categories.js";
+import { columnIndexOf } from "./columns.js";
 
 /** More than this freezes the page, and a cell would be under a pixel. */
 const MAX_CELLS = 40_000;
@@ -8,29 +10,6 @@ export interface GridProblem {
   readonly kind: "repeated_cell" | "too_many_cells";
   /** Counted from 0 in the rows the source holds. */
   readonly row: number;
-}
-
-/** The categories of one side of a grid, in the order of their first row. */
-export class Categories {
-  private readonly places = new Map<string, number>();
-  /** The exact text of each, which tells it apart. */
-  readonly keys: string[] = [];
-  /** What a person reads of each; two may read alike. */
-  readonly names: string[] = [];
-
-  add(cell: CellValue): number {
-    const key = cell.fullText();
-    const held = this.places.get(key);
-    if (held !== undefined) return held;
-    this.places.set(key, this.keys.length);
-    this.names.push(cell.text);
-    return this.keys.push(key) - 1;
-  }
-
-  /** @returns -1 for a key it does not hold. */
-  placeOf(key: string): number {
-    return this.places.get(key) ?? -1;
-  }
 }
 
 /** The rows of a source laid out as cells, each holding at most one row. */
@@ -58,18 +37,12 @@ export class HeatGrid {
    */
   static read(source: TabularSource, x: string, y: string, value: string): HeatGrid | undefined {
     if (source.columns.length === 0) return undefined;
-    const indexOf = (name: string) => HeatGrid.indexOf(source.columns, name);
+    const indexOf = (name: string) => columnIndexOf(source.columns, name);
     const indexes = [indexOf(x), indexOf(y), indexOf(value)] as const;
     const [xTitle, yTitle] = [titleOf(source.columns[indexes[0]]), titleOf(source.columns[indexes[1]])];
     const grid = new HeatGrid(source, xTitle, yTitle, value, indexes);
     grid.lay(source.getSnapshot().rowCount);
     return grid;
-  }
-
-  private static indexOf(columns: readonly DataColumn[], name: string): number {
-    const index = columns.findIndex((column) => column.name === name);
-    if (index < 0) throw new RangeError(`the source has no column "${name}"`);
-    return index;
   }
 
   private lay(rowCount: number): void {

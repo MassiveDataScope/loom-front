@@ -1,6 +1,7 @@
 import type { TabularSource } from "../data/index.js";
 import { titleOf } from "../data/tabular-source.js";
-import { Categories } from "./heat-grid.js";
+import { Categories } from "./categories.js";
+import { columnIndexOf, isTimeColumn } from "./columns.js";
 
 export interface TimelineSpan {
   /** The row of the source that holds it. */
@@ -19,8 +20,6 @@ export interface TimelineColumns {
   readonly end: string;
   readonly state: string;
 }
-
-const TIME_TYPE = /^(timestamp|date)/i;
 
 /** The rows of a source as the spans of a timeline, leaving out those that cannot be placed. */
 export class TimelineRows {
@@ -46,18 +45,14 @@ export class TimelineRows {
    */
   static read(source: TabularSource, names: TimelineColumns): TimelineRows | undefined {
     if (source.columns.length === 0) return undefined;
-    const indexOf = (name: string) => {
-      const index = source.columns.findIndex((column) => column.name === name);
-      if (index < 0) throw new RangeError(`the source has no column "${name}"`);
-      return index;
-    };
+    const indexOf = (name: string) => columnIndexOf(source.columns, name);
     const indexes = {
       lane: indexOf(names.lane),
       start: indexOf(names.start),
       end: indexOf(names.end),
       state: indexOf(names.state),
     };
-    const rows = new TimelineRows(source, names, indexes, TIME_TYPE.test(source.columns[indexes.start]!.type));
+    const rows = new TimelineRows(source, names, indexes, isTimeColumn(source.columns[indexes.start]!));
     const { rowCount } = source.getSnapshot();
     for (let row = 0; row < rowCount; row += 1) rows.place(row);
     return rows;
