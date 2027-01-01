@@ -1,8 +1,8 @@
-import { useImperativeHandle, type KeyboardEvent, type Ref } from "react";
+import { useImperativeHandle, useLayoutEffect, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import type { TabularSource } from "../data/index.js";
 import { HEADER_ROW, type Position } from "./grid-places.js";
+import { cellSelectorOf } from "./GridRows.js";
 import type { ResultsGridHandle } from "./ResultsGrid.js";
-import { useCellFocus } from "./use-cell-focus.js";
 import type { GridPlace } from "./use-grid-place.js";
 import type { GridViewport } from "./use-grid-viewport.js";
 
@@ -13,6 +13,19 @@ interface GridCommandsInput {
   readonly place: GridPlace;
   readonly viewport: GridViewport;
   readonly onCopyCell: ((text: string) => void) | undefined;
+}
+
+/** Asks for DOM focus on the active cell, once the render that shows it is on the page. */
+function useCellFocus(scrollRef: RefObject<HTMLElement | null>, focusRef: RefObject<Position>) {
+  // Bumped on every keyboard move: returning to the *same* cell (closing the detail) must still refocus it.
+  const [focusRequest, setFocusRequest] = useState(0);
+
+  useLayoutEffect(() => {
+    if (focusRequest === 0) return;
+    scrollRef.current?.querySelector<HTMLElement>(cellSelectorOf(focusRef.current))?.focus({ preventScroll: true });
+  }, [focusRequest, scrollRef, focusRef]);
+
+  return () => setFocusRequest((current) => current + 1);
 }
 
 /** What the grid does when asked, by its keys, its detail or its handle. */

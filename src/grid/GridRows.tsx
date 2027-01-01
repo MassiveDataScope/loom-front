@@ -3,13 +3,17 @@ import type { ReactNode } from "react";
 import type { DataColumn, TabularSource } from "../data/index.js";
 import { TypeBadge, type Column } from "../ui/index.js";
 import { titleOf } from "../data/tabular-source.js";
-import { HEADER_ROW } from "./grid-places.js";
+import { HEADER_ROW, type Position } from "./grid-places.js";
 import type { GridColumn } from "./ResultsGrid.js";
 import styles from "./ResultsGrid.module.css";
 
+export const ROW_HEIGHT = 28;
 export const HEADER_HEIGHT = 32;
 /** Row-number gutter: keeps the line under the eye while scrolling sideways through dozens of columns. */
 export const GUTTER_WIDTH = 68;
+
+/** Finds the cell, of the header or of a row, that says it is at a place. */
+export const cellSelectorOf = ({ row, column }: Position) => `[data-row="${row}"][data-column="${column}"]`;
 
 /** What the header and every row lay their cells out by. */
 interface RowLayout {
