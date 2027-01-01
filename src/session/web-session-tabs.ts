@@ -1,3 +1,4 @@
+import { Listeners } from "../core/listeners.js";
 import { ANNOUNCED_END_REASONS, type SessionChange, type SessionTabs } from "./session-tabs.js";
 
 export interface WebSessionTabsOptions {
@@ -12,7 +13,7 @@ export interface WebSessionTabsOptions {
 export class WebSessionTabs implements SessionTabs {
   private readonly scope: string;
   private readonly channel: BroadcastChannel | null;
-  private readonly listeners = new Set<(change: SessionChange) => void>();
+  private readonly listeners = new Listeners<[SessionChange]>();
 
   constructor({ name }: WebSessionTabsOptions) {
     this.scope = `loom-session:${name}`;
@@ -28,10 +29,7 @@ export class WebSessionTabs implements SessionTabs {
   }
 
   onChange(listener: (change: SessionChange) => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return this.listeners.add(listener);
   }
 
   async takeTurn<T>(task: () => Promise<T>): Promise<T> {
@@ -63,14 +61,7 @@ export class WebSessionTabs implements SessionTabs {
 
   private receive(data: unknown): void {
     const change = WebSessionTabs.read(data);
-    if (!change) return;
-    for (const listener of [...this.listeners]) {
-      try {
-        listener(change);
-      } catch (error) {
-        globalThis.reportError?.(error);
-      }
-    }
+    if (change) this.listeners.tell(change);
   }
 
   /** The change a message carries, rebuilt from the closed vocabulary alone; `null` for anything else. */
