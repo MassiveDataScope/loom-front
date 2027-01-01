@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { ColumnAlignment } from "./column.js";
-import type { TableChecksLabels } from "./table-checks-labels.js";
 
 export interface DataTableColumn<Row> {
   readonly key: string;
@@ -46,6 +45,15 @@ export interface TableSelection<Row> {
   /** Enter and a double click on a row. */
   onOpen?(row: Row): void;
 }
+
+export interface TableChecksLabels {
+  /** The accessible name of the header's checkbox. */
+  readonly all: string;
+}
+
+export const DEFAULT_TABLE_CHECKS_LABELS: TableChecksLabels = {
+  all: "Select all rows on this page",
+};
 
 /** The rows the host has checked, to act on several at once: apart from the selection, which is one row. */
 export interface TableChecks<Row> {

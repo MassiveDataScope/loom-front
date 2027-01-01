@@ -1,9 +1,8 @@
-import { type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import type { RowChecks } from "./row-checks.js";
 import type { RowSet } from "./row-set.js";
 import { TableRows } from "./table-rows.js";
 import type { TableSelection } from "./table-types.js";
-import { useRevealedSelection } from "./use-revealed-selection.js";
 
 interface RowHit<Row> {
   readonly table: TableRows;
@@ -76,6 +75,30 @@ class RowGestures<Row> {
     const row = key === undefined ? undefined : this.rows.find(key);
     return owner && key !== undefined && row !== undefined ? { table, element: owner, key, row } : undefined;
   }
+}
+
+/**
+ * Brings the selected row into view when it arrives or is selected from outside: never for a redraw, nor under the
+ * pointer that chose it.
+ *
+ * @returns What to tell that the pointer chose a row.
+ */
+function useRevealedSelection(tableRef: RefObject<HTMLTableElement | null>, selectedKey: string | null) {
+  const seenRef = useRef<string | null>(null);
+  const pointedRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!tableRef.current) return;
+    const table = new TableRows(tableRef.current);
+    const row = selectedKey === null ? undefined : table.find(selectedKey);
+    const shown = row ? selectedKey : null;
+    if (shown === seenRef.current) return;
+    seenRef.current = shown;
+    if (row && shown !== pointedRef.current) table.reveal(row);
+    pointedRef.current = null;
+  });
+  return (key: string) => {
+    if (key !== selectedKey) pointedRef.current = key;
+  };
 }
 
 /**
