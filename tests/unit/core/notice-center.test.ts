@@ -89,6 +89,24 @@ describe("NoticeCenter", () => {
     expect(listener).toHaveBeenCalledTimes(4);
   });
 
+  it("reports a subscriber that throws and still tells the others", () => {
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    const center = new NoticeCenter();
+    const broken = new Error("broken");
+    const later = vi.fn();
+    center.subscribe(() => {
+      throw broken;
+    });
+    center.subscribe(later);
+
+    center.notify({ tone: "info", title: "Saved" });
+
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledExactlyOnceWith(broken);
+    vi.unstubAllGlobals();
+  });
+
   it("shows the change to a subscriber that reads the snapshot when told", () => {
     const center = new NoticeCenter();
     const seen: number[] = [];

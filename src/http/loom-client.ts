@@ -222,7 +222,8 @@ export class LoomClient<Paths extends object> {
       return link ? LinkedBody.of(response, link) : response;
     } catch (error) {
       // An engine or an injected fetch may fail an aborted request with an error of its own.
-      if (deadline && link?.signal.aborted) throw link.signal.reason;
+      const signal = link?.signal ?? authorized.signal;
+      if (signal.aborted) throw signal.reason;
       throw this.#isAbort(error) ? error : ApiError.fromNetworkFailure(error);
     }
   }

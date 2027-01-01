@@ -64,6 +64,21 @@ class ControllerHarness {
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe("QueryController", () => {
+  it("ends as cancelled when a cancelled start still answers, without a query id", async () => {
+    const harness = new ControllerHarness();
+    const start = deferred<Awaited<ReturnType<ArrowQueryTransport["start"]>>>();
+    vi.mocked(harness.transport.start).mockReturnValue(start.promise);
+    harness.controller.run("select 1");
+
+    harness.controller.cancel();
+    start.resolve({ queryId: null, schema: SCHEMA, batches: (async function* () {})() });
+    await flush();
+
+    expect(harness.controller.getState().kind).toBe("cancelled");
+    expect(harness.states).toEqual(["starting", "cancelling", "cancelled"]);
+    expect(harness.sink.events).toEqual([]);
+  });
+
   it("completes only after a valid end of stream and a completed status", async () => {
     const harness = new ControllerHarness();
     expect(harness.controller.getState()).toEqual({ kind: "idle" });

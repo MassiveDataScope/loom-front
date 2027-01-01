@@ -236,7 +236,7 @@ export class NoticeCenter {
     this.settleTime();
     apply();
     this.scheduleNextExpiry();
-    this.listeners.notify();
+    this.listeners.tell();
   }
 
   /** Wakes up to take away what has expired. It reads the clock again, so coming early or late does no harm. */

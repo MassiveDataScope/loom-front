@@ -78,8 +78,8 @@ export function ChartLegend({ series, references, labels }: Readonly<ChartLegend
   if (named.length === 0 && references.length === 0) return null;
   return (
     <ul className={styles.legend} aria-label={labels.legend}>
-      {named.map(({ column, label, paint, dash, glyph }) => (
-        <li key={column} data-picture="entry">
+      {named.map(({ label, paint, dash, glyph }, index) => (
+        <li key={index} data-picture="entry">
           <Swatch paint={paint} dash={dash} glyph={glyph} />
           {label}
         </li>

@@ -131,6 +131,22 @@ describe("LoomClient with a session", () => {
     });
   });
 
+  describe("the caller's abort with a reason that is not named AbortError", () => {
+    it("is rethrown untouched, without a time limit", async () => {
+      const caller = new AbortController();
+      const reason = new Error("left the screen");
+      const guard = new FakeGuard();
+      const { client } = new RecordingClient({ session: guard }, () => {
+        caller.abort(reason);
+        return Promise.reject(reason);
+      });
+
+      const call = client.api.GET("/tables", { signal: caller.signal });
+
+      await expect(call).rejects.toBe(reason);
+    });
+  });
+
   describe("while a body is read, on a real server", () => {
     let server: Server | undefined;
     afterEach(async () => {

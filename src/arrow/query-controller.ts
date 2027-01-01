@@ -123,6 +123,7 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
     }
     const queryId = started.queryId;
     if (queryId === null) {
+      if (run.isCancelRequested) return this.finishCancelled(run);
       return this.fail(
         run,
         ApiError.fromClientFailure("missing_query_id", "The server did not expose the query identifier"),
