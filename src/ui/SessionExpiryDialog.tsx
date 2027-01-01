@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Button } from "./Button.js";
 import { Dialog } from "./Dialog.js";
 import shared from "./DialogContent.module.css";
@@ -121,17 +121,9 @@ function ExpiryWarning({
 
   const isStaying = canExtend && isExtending;
   const mainLabel = canExtend ? (isStaying ? labels.extending : labels.stay) : labels.dismiss;
-  // Taken over on the key itself: left to the dialog, a second Escape in a row closes it whatever the page says.
-  const takeEscape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    onMainAction?.();
-  };
-
   return (
     // Focusable so that a press on its text keeps the focus, and the Escape, inside.
-    <div className={classNames(shared.content, styles.warning)} tabIndex={-1} onKeyDown={takeEscape}>
+    <div className={classNames(shared.content, styles.warning)} tabIndex={-1}>
       <h2 id={titleId} className={shared.title}>
         {labels.title}
       </h2>
