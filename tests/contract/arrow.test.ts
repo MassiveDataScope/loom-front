@@ -95,6 +95,18 @@ describe("ArrowStreamReader", () => {
     await expect(collect(response, { maxReceivedBytes: 8 })).rejects.toBeInstanceOf(ArrowStreamLimitError);
   });
 
+  it("says the budget was exceeded even when the download then fails to stop", async () => {
+    const bytes = tableToIPC(tableFromArrays({ id: new BigInt64Array([1n, 2n]) }), "stream");
+    const response = new Response(
+      new ReadableStream<Uint8Array>({
+        start: (controller) => controller.enqueue(bytes),
+        cancel: () => Promise.reject(new Error("the connection would not close")),
+      }),
+    );
+
+    await expect(collect(response, { maxReceivedBytes: 8 })).rejects.toBeInstanceOf(ArrowStreamLimitError);
+  });
+
   it("rejects an IPC stream truncated before its final message", async () => {
     const table = tableFromArrays({ id: new BigInt64Array([1n, 2n]) });
     const bytes = tableToIPC(table, "stream");

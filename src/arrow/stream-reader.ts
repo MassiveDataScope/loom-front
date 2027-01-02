@@ -98,7 +98,6 @@ export class ArrowStreamReader {
 
     const reader = response.body.getReader();
     let receivedBytes = 0;
-    let finished = false;
     let tail: Uint8Array = new Uint8Array(0);
     const cancelOnAbort = () => {
       void reader.cancel().catch(() => undefined);
@@ -108,33 +107,21 @@ export class ArrowStreamReader {
       while (true) {
         if (signal?.aborted) throw ArrowStreamReader.abortError();
         const { done, value } = await reader.read();
-        if (done) {
-          if (signal?.aborted) throw ArrowStreamReader.abortError();
-          finished = true;
-          ArrowStreamReader.requireEndMarker(tail);
-          return;
-        }
-        if (!value) continue;
-
+        if (done) break;
         receivedBytes += value.byteLength;
-        if (receivedBytes > maxReceivedBytes) {
-          await reader.cancel("Arrow stream byte limit exceeded");
-          throw new ArrowStreamLimitError(maxReceivedBytes);
-        }
+        if (receivedBytes > maxReceivedBytes) throw new ArrowStreamLimitError(maxReceivedBytes);
         tail = ArrowStreamReader.lastBytes(tail, value);
         yield value;
       }
+      // An abort cancels the reader, which then ends as if the stream were over.
+      if (signal?.aborted) throw ArrowStreamReader.abortError();
+      if (!ArrowStreamReader.hasEndMarker(tail)) throw new ArrowStreamTruncatedError();
     } finally {
       signal?.removeEventListener("abort", cancelOnAbort);
       // Stopping early (consumer break, decode error, limit) must not leave the download running.
-      if (!finished) await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch(() => undefined);
       reader.releaseLock();
     }
-  }
-
-  /** @throws ArrowStreamTruncatedError when the stream ended without its end-of-stream marker. */
-  private static requireEndMarker(tail: Uint8Array): void {
-    if (!ArrowStreamReader.hasEndMarker(tail)) throw new ArrowStreamTruncatedError();
   }
 
   /** The last `END_MARKER_LENGTH` bytes of `tail` followed by `chunk`, copying only those bytes. */
