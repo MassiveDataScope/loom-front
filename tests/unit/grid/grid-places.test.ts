@@ -48,6 +48,16 @@ describe("GridPlaces", () => {
     expect(places.commandFor(press("PageUp"), onHeader, 7)).toEqual({ kind: "move", to: onHeader });
   });
 
+  it("passes only the rows of a page on PageUp, and moves from the header or with a modifier held", () => {
+    expect(places.commandFor(press("PageUp"), onCell, 3)).toEqual({ kind: "move", to: { row: 1, column: 1 } });
+    expect(places.commandFor(press("ArrowDown"), onHeader, 7)).toEqual({ kind: "move", to: { row: 0, column: 1 } });
+    expect(places.commandFor(press("PageDown"), onHeader, 7)).toEqual({ kind: "move", to: { row: 6, column: 1 } });
+    expect(places.commandFor(press("ArrowDown", { ctrlKey: true }), onCell, 7)).toEqual({
+      kind: "move",
+      to: { row: 5, column: 1 },
+    });
+  });
+
   it("resizes with Shift and a side arrow on the header only", () => {
     expect(places.commandFor(press("ArrowRight", { shiftKey: true }), onHeader, 7)).toEqual({
       kind: "resize",

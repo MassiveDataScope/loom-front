@@ -94,4 +94,72 @@ describe("ScatterModel", () => {
     expect(Math.max(...shown.map(({ y }) => y))).toBe(60);
     expect(Math.max(...shown.map(({ x }) => x))).toBe(99.95);
   });
+
+  const pointsOf = (points: readonly (readonly [number, number])[]) =>
+    modelOf(rowsOf(points.map(([x, y]) => ({ x, y, kind: "a" }))));
+  const shownOf = (points: readonly (readonly [number, number])[], cell: number) =>
+    pointsOf(points)
+      .shownPoints(0, [0, 10], [0, 10], { width: 10, height: 10 }, cell)
+      .map(({ x, y }) => [x, y]);
+
+  it("draws the first point of each cell in order along x, then the ends it does not hold", () => {
+    const points = [
+      [6, 1],
+      [1, 1],
+      [2, 2],
+      [7, 2],
+      [3, 8],
+    ] as const;
+
+    expect(shownOf(points, 5)).toEqual([
+      [1, 1],
+      [3, 8],
+      [6, 1],
+      [7, 2],
+    ]);
+  });
+
+  it("keeps the first and the last point along x, and the first of those tied at the lowest and highest y", () => {
+    const points = [
+      [1, 5],
+      [2, 1],
+      [3, 9],
+      [4, 1],
+      [5, 9],
+      [6, 5],
+    ] as const;
+
+    expect(shownOf(points, 10)).toEqual([
+      [1, 5],
+      [6, 5],
+      [2, 1],
+      [3, 9],
+    ]);
+  });
+
+  it("adds no end at the coordinates of a cell's point, and both of two ends that share coordinates", () => {
+    expect(
+      shownOf(
+        [
+          [1, 5],
+          [1, 5],
+        ],
+        10,
+      ),
+    ).toEqual([[1, 5]]);
+    expect(
+      shownOf(
+        [
+          [1, 5],
+          [6, 9],
+          [6, 9],
+        ],
+        10,
+      ),
+    ).toEqual([
+      [1, 5],
+      [6, 9],
+      [6, 9],
+    ]);
+  });
 });
