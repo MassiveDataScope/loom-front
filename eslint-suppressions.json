@@ -80,11 +80,6 @@
       "count": 1
     }
   },
-  "src/data/json-column.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/grid/GridRows.tsx": {
     "max-lines-per-function": {
       "count": 2
