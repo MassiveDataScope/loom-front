@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TabPanel, Tabs } from "../../../src/ui";
 
 afterEach(cleanup);
@@ -53,6 +53,31 @@ describe("Tabs", () => {
     expect(screen.getByRole("tab", { name: "Details" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Home" });
     expect(screen.getByRole("tab", { name: "Data" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("moves the way the arrow points when the page reads right to left", () => {
+    render(
+      <div style={{ direction: "rtl" }}>
+        <Example />
+      </div>,
+    );
+    screen.getByRole("tab", { name: "Data" }).focus();
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "History" }));
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowRight" });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Details" }));
+  });
+
+  it("can still be reached by keyboard when the selected tab is not in the list", () => {
+    const onSelect = vi.fn();
+    render(<Tabs idPrefix="gone" label="Sections" tabs={TABS} selected="removed" onSelect={onSelect} />);
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+    expect(screen.queryByRole("tab", { selected: true })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Data" }), { key: "ArrowLeft" });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith("details");
   });
 
   it("selects on click", () => {

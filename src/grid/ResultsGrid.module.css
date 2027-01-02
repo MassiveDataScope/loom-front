@@ -1,4 +1,5 @@
 .wrapper {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-block-size: 0;
@@ -283,6 +284,24 @@
 
 .notice[data-kind="failed"] {
   background: var(--nt-color-danger-surface);
+}
+
+/* Over the grid's foot, so that saying it moves no row. */
+.copyNotice {
+  position: absolute;
+  inset-block-end: var(--nt-space-3);
+  inset-inline-end: var(--nt-space-3);
+  z-index: 4;
+  margin: 0;
+  font-size: var(--nt-font-size-sm);
+  pointer-events: none;
+}
+
+.copyNotice:not(:empty) {
+  padding: var(--nt-space-2) var(--nt-space-3);
+  border: var(--nt-border-width) solid var(--nt-color-border-strong);
+  border-radius: var(--nt-radius-md);
+  background: var(--nt-color-surface);
 }
 
 .detail {

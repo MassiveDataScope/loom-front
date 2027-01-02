@@ -31,6 +31,7 @@ export interface ResultsGridProps {
   readonly status: GridStatusInput;
   /** Extra content for each header, typically a menu. The grid does not know what it does. */
   readonly renderHeaderMenu?: (column: GridColumn) => ReactNode;
+  /** Told of each copy a person asks for, before it is made; the grid itself says whether it could be. */
   readonly onCopyCell?: (text: string) => void;
   readonly labels?: Partial<GridLabels> | undefined;
   /** Draws its own frame (the default); false inside a container that already draws one. */
@@ -63,7 +64,7 @@ export function ResultsGrid({
   const place = useGridPlace(result);
   const viewport = useGridViewport(result, place.focused);
   const commands = useGridCommands({ ref, buffer, columnCount, place, viewport, onCopyCell });
-  const frame = { isFramed, status, labels };
+  const frame = { isFramed, status, copyOutcome: commands.copyOutcome, labels };
 
   if (columnCount === 0) {
     return (

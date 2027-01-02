@@ -278,6 +278,53 @@ describe("ResultsGrid", () => {
   });
 });
 
+describe("ResultsGrid says what came of a copy", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const withClipboard = (clipboard: unknown) => vi.stubGlobal("navigator", { clipboard });
+  const pressCopy = () =>
+    act(async () => void fireEvent.keyDown(screen.getAllByRole("gridcell")[0]!, { key: "c", ctrlKey: true }));
+
+  it("says it copied", async () => {
+    const writeText = vi.fn(async () => undefined);
+    withClipboard({ writeText });
+    render(<ResultsGrid buffer={filledBuffer(1)} status={{ kind: "complete" }} />);
+
+    await pressCopy();
+
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(screen.getByText("Copied").getAttribute("aria-live")).toBe("polite");
+  });
+
+  it.each([
+    ["the browser refuses", { writeText: () => Promise.reject(new Error("denied")) }],
+    ["there is no clipboard", undefined],
+  ])("says it could not copy when %s, by key and from the detail", async (_why, clipboard) => {
+    withClipboard(clipboard);
+    const onCopyCell = vi.fn();
+    const view = (buffer: ResultBuffer) => (
+      <ResultsGrid
+        buffer={buffer}
+        status={{ kind: "complete" }}
+        onCopyCell={onCopyCell}
+        labels={{ copyFailed: "No se pudo copiar" }}
+      />
+    );
+    const { rerender } = render(view(filledBuffer(1)));
+
+    await pressCopy();
+    expect(screen.getByText("No se pudo copiar")).toBeTruthy();
+
+    rerender(view(filledBuffer(1)));
+    expect(screen.queryByText("No se pudo copiar")).toBeNull();
+
+    fireEvent.keyDown(screen.getAllByRole("gridcell")[0]!, { key: "Enter" });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copy" })));
+    expect(screen.getByText("No se pudo copiar")).toBeTruthy();
+    expect(onCopyCell).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("ResultsGrid reads completeness from the buffer it shows (architecture review)", () => {
   it("says the memory budget stopped the result, whatever status the host passes", () => {
     const buffer = new ResultBuffer({ budgetBytes: 1 });

@@ -35,13 +35,20 @@ class TabIds {
 export function Tabs({ idPrefix, label, tabs, selected, onSelect }: Readonly<TabsProps>) {
   const listRef = useRef<HTMLDivElement>(null);
   const ids = new TabIds(idPrefix);
+  // A list with nothing selected is still entered by its first tab.
+  const current = Math.max(
+    0,
+    tabs.findIndex((tab) => tab.id === selected),
+  );
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    const current = tabs.findIndex((tab) => tab.id === selected);
     const last = tabs.length - 1;
+    const previous = current === 0 ? last : current - 1;
+    const following = current === last ? 0 : current + 1;
+    const isRightToLeft = getComputedStyle(event.currentTarget).direction === "rtl";
     const targets: Record<string, number> = {
-      ArrowRight: current === last ? 0 : current + 1,
-      ArrowLeft: current === 0 ? last : current - 1,
+      ArrowRight: isRightToLeft ? previous : following,
+      ArrowLeft: isRightToLeft ? following : previous,
       Home: 0,
       End: last,
     };
@@ -54,7 +61,7 @@ export function Tabs({ idPrefix, label, tabs, selected, onSelect }: Readonly<Tab
 
   return (
     <div ref={listRef} role="tablist" aria-label={label} className={styles.list} onKeyDown={onKeyDown}>
-      {tabs.map((tab) => (
+      {tabs.map((tab, index) => (
         <button
           key={tab.id}
           id={ids.tab(tab.id)}
@@ -62,7 +69,7 @@ export function Tabs({ idPrefix, label, tabs, selected, onSelect }: Readonly<Tab
           role="tab"
           aria-selected={tab.id === selected}
           aria-controls={ids.panel(tab.id)}
-          tabIndex={tab.id === selected ? 0 : -1}
+          tabIndex={index === current ? 0 : -1}
           className={styles.tab}
           onClick={() => onSelect(tab.id)}
         >

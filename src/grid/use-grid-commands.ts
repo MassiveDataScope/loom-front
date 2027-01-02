@@ -1,5 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import type { TabularSource } from "../data/index.js";
+import { useCopyOutcome } from "../ui/use-copy-outcome.js";
 import { HEADER_ROW, type Position } from "./grid-places.js";
 import { cellSelectorOf } from "./GridRows.js";
 import type { ResultsGridHandle } from "./ResultsGrid.js";
@@ -32,6 +33,7 @@ function useCellFocus(scrollRef: RefObject<HTMLElement | null>, focusRef: RefObj
 export function useGridCommands({ ref, buffer, columnCount, place, viewport, onCopyCell }: GridCommandsInput) {
   const { places } = place;
   const requestCellFocus = useCellFocus(viewport.scrollRef, viewport.focusRef);
+  const { outcome: copyOutcome, run } = useCopyOutcome(buffer, async (text) => navigator.clipboard.writeText(text));
 
   function moveTo(to: Position): void {
     const next = places.clamp(to);
@@ -48,7 +50,7 @@ export function useGridCommands({ ref, buffer, columnCount, place, viewport, onC
 
   function copy(text: string): void {
     onCopyCell?.(text);
-    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    void run(text);
   }
 
   function closeDetail(): void {
@@ -74,7 +76,7 @@ export function useGridCommands({ ref, buffer, columnCount, place, viewport, onC
     }
   }
 
-  return { copy, closeDetail, onKeyDown };
+  return { copy, copyOutcome, closeDetail, onKeyDown };
 }
 
 export type GridCommands = ReturnType<typeof useGridCommands>;

@@ -1,5 +1,4 @@
 import type { TabularSnapshot } from "../data/index.js";
-import { DEFAULT_GRID_LABELS } from "../grid/labels.js";
 import { ShownStatus, type GridStatusInput } from "../grid/shown-status.js";
 import type { ChartLabels } from "./labels.js";
 
@@ -48,9 +47,8 @@ export class FrameState {
   }
 
   get notice(): string | null {
-    const { incomplete, truncated, overBudget, failed, cancelled, refused } = this.options.labels;
-    if (this.options.refusal !== undefined) return refused;
-    return this.status.noticeText({ ...DEFAULT_GRID_LABELS, incomplete, truncated, overBudget, failed, cancelled });
+    const { labels, refusal } = this.options;
+    return refusal === undefined ? this.status.noticeText(labels) : labels.refused;
   }
 
   /** What the picture of the chart says while rows are on their way; empty once they are all there. */

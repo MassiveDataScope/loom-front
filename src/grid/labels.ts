@@ -1,3 +1,5 @@
+import { DEFAULT_COPY_LABELS } from "../ui/copy-labels.js";
+
 export interface GridLabels {
   readonly gridName: string;
   readonly idleTitle: string;
@@ -12,6 +14,8 @@ export interface GridLabels {
   readonly cellValue: string;
   readonly close: string;
   readonly copy: string;
+  readonly copied: string;
+  readonly copyFailed: string;
   readonly resizeHint: string;
 }
 
@@ -29,5 +33,7 @@ export const DEFAULT_GRID_LABELS: GridLabels = {
   cellValue: "Cell value",
   close: "Close",
   copy: "Copy",
+  copied: DEFAULT_COPY_LABELS.copied,
+  copyFailed: DEFAULT_COPY_LABELS.failed,
   resizeHint: "Shift + Left or Right arrow resizes this column",
 };
