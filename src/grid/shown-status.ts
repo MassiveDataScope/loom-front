@@ -93,7 +93,7 @@ export class ShownStatus implements GridStatusInput {
   }
 
   /** The text of the notice this status calls for, or `null` when the rows are the whole answer or still coming. */
-  noticeText(labels: GridLabels): string | null {
+  noticeText(labels: Pick<GridLabels, (typeof NOTICE_LABELS)[GridNoticeKind]>): string | null {
     return ShownStatus.isNotice(this.kind) ? labels[NOTICE_LABELS[this.kind]] : null;
   }
 

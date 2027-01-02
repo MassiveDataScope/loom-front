@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { RecordBatch } from "apache-arrow";
+import { Held } from "../../support/held";
 import { stubJsdomLayout } from "../../support/jsdom-layout";
 import { recordBatchOf } from "../../support/test-vectors";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -275,6 +276,74 @@ describe("ResultsGrid", () => {
 
     fireEvent.keyDown(cell, { key: "Enter" });
     expect(within(screen.getByRole("dialog", { name: "Cell value" })).getByText("1234.5")).toBeTruthy();
+  });
+});
+
+describe("ResultsGrid says what came of a copy", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const withClipboard = (clipboard: unknown) => vi.stubGlobal("navigator", { clipboard });
+  const pressCopy = () =>
+    act(async () => void fireEvent.keyDown(screen.getAllByRole("gridcell")[0]!, { key: "c", ctrlKey: true }));
+
+  it("says it copied", async () => {
+    const writeText = vi.fn(async () => undefined);
+    withClipboard({ writeText });
+    render(<ResultsGrid buffer={filledBuffer(1)} status={{ kind: "complete" }} />);
+
+    await pressCopy();
+
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(screen.getByText("Copied").getAttribute("aria-live")).toBe("polite");
+  });
+
+  it.each([
+    ["the browser refuses", { writeText: () => Promise.reject(new Error("denied")) }],
+    ["there is no clipboard", undefined],
+  ])("says it could not copy when %s, by key and from the detail", async (_why, clipboard) => {
+    withClipboard(clipboard);
+    const onCopyCell = vi.fn();
+    const view = (buffer: ResultBuffer) => (
+      <ResultsGrid
+        buffer={buffer}
+        status={{ kind: "complete" }}
+        onCopyCell={onCopyCell}
+        labels={{ copyFailed: "No se pudo copiar" }}
+      />
+    );
+    const { rerender } = render(view(filledBuffer(1)));
+
+    await pressCopy();
+    expect(screen.getByText("No se pudo copiar")).toBeTruthy();
+
+    rerender(view(filledBuffer(1)));
+    expect(screen.queryByText("No se pudo copiar")).toBeNull();
+
+    fireEvent.keyDown(screen.getAllByRole("gridcell")[0]!, { key: "Enter" });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copy" })));
+    expect(screen.getByText("No se pudo copiar")).toBeTruthy();
+    expect(onCopyCell).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("ResultsGrid, asked for another result in the same buffer", () => {
+  it("says nothing of a copy from the one before", async () => {
+    const copied = new Held<void>();
+    vi.stubGlobal("navigator", { clipboard: { writeText: () => copied.promise } });
+    const buffer = filledBuffer(1);
+    render(<ResultsGrid buffer={buffer} status={{ kind: "complete" }} />);
+    fireEvent.keyDown(screen.getAllByRole("gridcell")[0]!, { key: "c", ctrlKey: true });
+
+    act(() => {
+      const next = batchOf(5, 1);
+      buffer.reset();
+      buffer.open(next.schema);
+      buffer.push(next);
+    });
+    await act(async () => copied.resolve());
+
+    expect(screen.queryByText("Copied")).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
 

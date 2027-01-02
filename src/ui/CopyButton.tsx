@@ -35,7 +35,7 @@ export function CopyButton({
       <Button
         aria-label={said === undefined ? name : undefined}
         aria-describedby={describedBy}
-        onClick={() => void run()}
+        onClick={() => void run(text)}
       >
         {said ?? label}
       </Button>

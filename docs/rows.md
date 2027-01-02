@@ -70,6 +70,8 @@ Columns are declared, never guessed. Their types are:
   the result failed.
 - **Exactness.** `cell(row, column).fullText()` is always the exact value. `numberAt(row, column)` is only its
   position on an axis, rounded to the nearest double.
+- **Copying a cell.** Ctrl or Cmd + C, or the button in the cell's detail, copies the exact value, and the grid says
+  for a moment whether it could. `onCopyCell` is told of each request, before its outcome is known.
 - **Language.** `JsonTable` accepts the same `locale` and `timeZone` as `CellFormatter` (see
   [Locale-aware values](locale.md)).
 
@@ -115,6 +117,8 @@ What `labels` replaces, with its default. A key that is a function is shown with
 | `cellValue`       | `Cell value`                                                                            |
 | `close`           | `Close`                                                                                 |
 | `copy`            | `Copy`                                                                                  |
+| `copied`          | `Copied`                                                                                |
+| `copyFailed`      | `Could not copy`                                                                        |
 | `resizeHint`      | `Shift + Left or Right arrow resizes this column`                                       |
 
 <!-- DEFAULT_GRID_LABELS:end -->

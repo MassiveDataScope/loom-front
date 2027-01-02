@@ -5,24 +5,26 @@ import type { CopyLabels } from "./copy-labels.js";
 const OUTCOME_MS = 2000;
 
 /**
- * Copies a text on demand and holds what came of it for a moment. Only the latest attempt at the current text counts.
+ * Copies a text on demand and holds what came of it for a moment. Only the latest attempt counts.
+ *
+ * @param subject - What the texts come from: once it changes, what was said of the old one goes.
  */
-export function useCopyOutcome(text: string, copy: (text: string) => Promise<void>) {
+export function useCopyOutcome(subject: unknown, copy: (text: string) => Promise<void>) {
   const [outcome, setOutcome] = useState<keyof CopyLabels>();
   const latest = useRef(0);
   const reset = useRef<number>(undefined);
 
-  // What was said, and any answer still to come, is about this text alone.
+  // What was said, and any answer still to come, is about this subject alone.
   useLayoutEffect(
     () => () => {
       latest.current += 1;
       window.clearTimeout(reset.current);
       setOutcome(undefined);
     },
-    [text],
+    [subject],
   );
 
-  const run = async () => {
+  const run = async (text: string) => {
     const attempt = ++latest.current;
     window.clearTimeout(reset.current);
     setOutcome(undefined);
