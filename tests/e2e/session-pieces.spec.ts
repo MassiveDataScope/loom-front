@@ -36,6 +36,8 @@ async function sticksOut(page: Page): Promise<string[]> {
 test("works the account menu with the keyboard alone", async ({ page, browserName }) => {
   const tab = tabKeys(browserName);
   await page.goto(site.url);
+  // The page can be loaded before React paints it, and a Tab pressed then goes nowhere.
+  await expect(account(page)).toBeVisible();
   await page.keyboard.press(tab.forward);
   await expect(account(page)).toBeFocused();
   await expect(account(page)).toHaveCSS("outline-style", "solid");
