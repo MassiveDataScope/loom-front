@@ -14,7 +14,8 @@ import {
   type DataType,
   type Vector,
 } from "apache-arrow";
-import { CellFormatter, ResultBuffer, type SinkCloseReason } from "../../src/arrow";
+import { CellFormatter, ResultBuffer } from "../../src/arrow";
+import type { TabularCloseReason } from "../../src/data";
 import { JsonTable, type JsonColumn, type JsonColumnType, type JsonRow } from "../../src/data";
 import type { TabularSourceHarness } from "../../src/testing/vitest";
 import { decimalWords } from "./test-vectors";
@@ -55,7 +56,7 @@ export class ArrowHarness implements TabularSourceHarness {
     for (const batch of new Table(this.schema, vectors).batches) this.source.push(batch);
   }
 
-  close(reason: SinkCloseReason): void {
+  close(reason: TabularCloseReason): void {
     this.source.close(reason);
   }
 
@@ -104,7 +105,7 @@ export class JsonHarness implements TabularSourceHarness {
     this.source.append(rows);
   }
 
-  close(reason: SinkCloseReason): void {
+  close(reason: TabularCloseReason): void {
     this.source.close(reason);
   }
 }

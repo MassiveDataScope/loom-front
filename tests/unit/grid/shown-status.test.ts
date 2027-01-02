@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, type ClientErrorCode } from "../../../src/core";
 import type { QueryExecution } from "../../../src/arrow";
-import { DEFAULT_GRID_LABELS, GRID_NOTICE_KINDS, ShownStatus, type GridStatusInput } from "../../../src/grid";
+import { DEFAULT_GRID_LABELS, ShownStatus, type GridStatusInput } from "../../../src/grid";
+import { GRID_NOTICE_KINDS } from "../../../src/grid/shown-status";
 
 const failedWith = (code: ClientErrorCode): QueryExecution => ({
   kind: "failed",

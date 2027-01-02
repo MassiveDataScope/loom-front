@@ -2,16 +2,13 @@ import { KeptSnapshot } from "../core/kept-snapshot.js";
 import { Listeners } from "../core/listeners.js";
 import type { SessionAccount } from "../core/index.js";
 
-export const SESSION_STATES = ["checking", "open", "renewing", "ended"] as const;
-export type SessionState = (typeof SESSION_STATES)[number];
+export type SessionState = "checking" | "open" | "renewing" | "ended";
 
 /** Why a session ended: `none` when the page never had one. */
-export const END_REASONS = ["none", "expired", "signed_out"] as const;
-export type EndReason = (typeof END_REASONS)[number];
+export type EndReason = "none" | "expired" | "signed_out";
 
 /** What the server has said about a sign-out asked from this tab: `none` when none was. */
-export const SIGN_OUT_STATES = ["none", "pending", "confirmed", "unconfirmed"] as const;
-export type SignOutState = (typeof SIGN_OUT_STATES)[number];
+export type SignOutState = "none" | "pending" | "confirmed" | "unconfirmed";
 
 /** Why a session is over and how its sign-out goes. `signed_out` with `none`: it was asked from another tab. */
 export type SessionEnd =

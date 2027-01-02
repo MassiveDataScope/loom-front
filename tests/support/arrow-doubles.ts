@@ -1,5 +1,6 @@
 import type { RecordBatch } from "apache-arrow";
-import type { BatchSink, PushResult, SinkCloseReason } from "../../src/arrow";
+import type { BatchSink, PushResult } from "../../src/arrow";
+import type { TabularCloseReason } from "../../src/data";
 
 /**
  * In-memory `BatchSink` that records what its producer did, as `open`, `push:<first cell>` and `close:<reason>`.
@@ -29,7 +30,7 @@ export class RecordingBatchSink implements BatchSink {
     return this.isOverBudget ? "over_budget" : "ok";
   }
 
-  close(reason: SinkCloseReason): void {
+  close(reason: TabularCloseReason): void {
     this.events.push(`close:${reason}`);
   }
 

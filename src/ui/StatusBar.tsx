@@ -5,8 +5,7 @@ export interface StatusItem {
   readonly value: string;
 }
 
-export const STATUS_TONES = ["neutral", "success", "warning", "danger"] as const;
-export type StatusTone = (typeof STATUS_TONES)[number];
+export type StatusTone = "neutral" | "success" | "warning" | "danger";
 
 export interface StatusBarProps {
   /** Accessible name of the live region. */

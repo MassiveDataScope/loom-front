@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, SIGN_IN_FAILURES, SignInFailure } from "../../../src/core";
+import { ApiError, SignInFailure } from "../../../src/core";
+import { SIGN_IN_FAILURES } from "../../../src/core/sign-in-failure";
 
 const SECRET = "account locked for ada@example.test";
 

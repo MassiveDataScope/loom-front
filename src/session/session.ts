@@ -14,7 +14,7 @@ export interface SessionOptions {
   readonly timeLimitMs?: number;
 }
 
-export const DEFAULT_SESSION_TIME_LIMIT_MS = 30_000;
+const DEFAULT_SESSION_TIME_LIMIT_MS = 30_000;
 
 /**
  * Looks after a session once signed in: renews it once for everyone, ends it, and keeps the tabs in step. Hand it

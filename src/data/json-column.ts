@@ -9,8 +9,7 @@ import type { LocaleFormats } from "./locale-formats.js";
  * - `timestamp`: ISO 8601 with its zone, up to nanoseconds. `date`: `YYYY-MM-DD`.
  * - `json`: any JSON value, shown as its text.
  */
-export const JSON_COLUMN_TYPES = ["int64", "float64", "decimal", "utf8", "bool", "timestamp", "date", "json"] as const;
-export type JsonColumnType = (typeof JSON_COLUMN_TYPES)[number];
+export type JsonColumnType = "int64" | "float64" | "decimal" | "utf8" | "bool" | "timestamp" | "date" | "json";
 
 export interface JsonColumn {
   /** The key of its value in each row. */

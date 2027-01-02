@@ -1,9 +1,10 @@
 import { RecordBatchReader, type RecordBatch, type Schema } from "apache-arrow";
 import { ApiError } from "../core/index.js";
 
-export const DEFAULT_MAX_RECEIVED_BYTES = 64 * 1024 * 1024;
+const DEFAULT_MAX_RECEIVED_BYTES = 64 * 1024 * 1024;
 
 export interface ArrowStreamReaderOptions {
+  /** The most bytes one answer may send: 64 MiB unless given. */
   readonly maxReceivedBytes?: number;
   readonly signal?: AbortSignal;
 }

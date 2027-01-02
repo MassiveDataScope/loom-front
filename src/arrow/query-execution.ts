@@ -3,8 +3,7 @@ import type { ApiError } from "../core/index.js";
 // No import of `apache-arrow` here, direct or through another file: `react` and `grid` publish these types, and a
 // consumer without it has to compile them.
 
-export const QUERY_STATES = ["running", "completed", "failed", "cancelled"] as const;
-export type QueryState = (typeof QUERY_STATES)[number];
+export type QueryState = "running" | "completed" | "failed" | "cancelled";
 
 /**
  * What any product's server says about a finished query: its state, how many rows, whether a limit cut it, and
@@ -32,17 +31,6 @@ export type QueryExecution<TStatus extends QueryStatus = QueryStatus> =
     }
   | { readonly kind: "failed"; readonly generation: number; readonly queryId?: string; readonly error: ApiError }
   | { readonly kind: "cancelled"; readonly generation: number; readonly queryId?: string };
-
-export const QUERY_EXECUTION_KINDS = [
-  "idle",
-  "starting",
-  "streaming",
-  "cancelling",
-  "completed",
-  "failed",
-  "cancelled",
-] as const satisfies readonly QueryExecution["kind"][];
-export type QueryExecutionKind = (typeof QUERY_EXECUTION_KINDS)[number];
 
 export interface RunOptions {
   readonly maxRows?: number;

@@ -2,7 +2,8 @@ import { ApiError, type ClientErrorCode } from "../core/index.js";
 import { Listeners } from "../core/listeners.js";
 import type { QueryController, QueryExecution, QueryState, QueryStatus, RunOptions } from "./query-execution.js";
 import type { ArrowQueryTransport, StartedQuery } from "./query-transport.js";
-import type { BatchSink, SinkCloseReason } from "./result-buffer.js";
+import type { BatchSink } from "./result-buffer.js";
+import type { TabularCloseReason } from "../data/tabular-source.js";
 
 export interface ArrowQueryControllerDependencies<TStatus extends QueryStatus = QueryStatus> {
   readonly transport: ArrowQueryTransport<TStatus>;
@@ -247,7 +248,7 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
   }
 
   /** Marks the run settled, closing the sink when this run had opened it. */
-  private settle(run: Run, reason: SinkCloseReason): void {
+  private settle(run: Run, reason: TabularCloseReason): void {
     const isOpen = run.phase === "streaming";
     // Before the close, whose subscribers may start another run and so settle this one again.
     run.phase = "settled";
@@ -255,7 +256,7 @@ export class ArrowQueryController<TStatus extends QueryStatus = QueryStatus> imp
   }
 
   /** Settles the run and says how it ended, unless a subscriber of the sink replaced it on being told. */
-  private finish(run: Run, reason: SinkCloseReason, end: QueryExecution<TStatus>): undefined {
+  private finish(run: Run, reason: TabularCloseReason, end: QueryExecution<TStatus>): undefined {
     this.settle(run, reason);
     if (this.isCurrent(run)) this.setState(end);
     return undefined;

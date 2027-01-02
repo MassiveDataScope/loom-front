@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JsonTable, LiveTable } from "../../../src/data";
-import { CsvButton, GRID_STATUS_KINDS } from "../../../src/grid";
+import { CsvButton } from "../../../src/grid";
+import { GRID_STATUS_KINDS } from "../../../src/grid/shown-status";
 
 const PARTIAL = "Partial data: the file is not the whole answer";
 

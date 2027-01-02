@@ -21,17 +21,14 @@ export interface DataTableGroup<Row> {
   readonly rows: readonly Row[];
 }
 
-export const SORT_DIRECTIONS = ["ascending", "descending"] as const;
-
 export interface TableSort {
   /** The `key` of the sorted column. */
   readonly column: string;
-  readonly direction: (typeof SORT_DIRECTIONS)[number];
+  readonly direction: "ascending" | "descending";
 }
 
-export const SELECTION_SOURCES = ["pointer", "keyboard"] as const;
 /** What chose a row: a host may replace its history entry for the keyboard and add one for the pointer. */
-export type SelectionSource = (typeof SELECTION_SOURCES)[number];
+export type SelectionSource = "pointer" | "keyboard";
 
 export interface TableSorting {
   readonly current: TableSort | null;

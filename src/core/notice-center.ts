@@ -51,7 +51,7 @@ const DEFAULT_MAX_VISIBLE = 3;
  * - A notice with an empty title, an unknown tone or a duration that is not finite is refused with a `RangeError`,
  *   and the queue stays as it was.
  * - A warning, an error or a notice with an action never expires. An info or success notice without one leaves
- *   when its `durationMs` has passed, never sooner than `MIN_NOTICE_DURATION_MS`, and raising its id again starts
+ *   when its `durationMs` has passed, never sooner than 5 s, and raising its id again starts
  *   its time again. Time only counts while a region owns the centre and nobody pauses it. The centre drives the
  *   expiry itself with its `now` and `schedule`: nobody has to call it.
  * - A pause belongs to who put it: only that holder's `resume` lifts it, and time runs again when none is left.

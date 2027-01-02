@@ -3,7 +3,7 @@ import type { InlineReadablePreferenceStore, PreferenceStore } from "./preferenc
 export const THEMES = ["light", "dark", "system"] as const;
 export type Theme = (typeof THEMES)[number];
 
-export const DEFAULT_THEME_STORAGE_KEY = "loom.theme";
+const DEFAULT_THEME_STORAGE_KEY = "loom.theme";
 
 const THEME_ATTRIBUTE = "data-theme";
 /** The themes pinned on the document; `system` is the absence of the attribute. */

@@ -2,8 +2,7 @@ import type { ApiError } from "../core/index.js";
 import type { CellValue } from "./cell-value.js";
 
 /** How far a result has got: not started, arriving, or ended whole, cut short, out of room or broken. */
-export const TABULAR_COMPLETENESS = ["idle", "open", "complete", "incomplete", "over_budget", "failed"] as const;
-export type TabularCompleteness = (typeof TABULAR_COMPLETENESS)[number];
+export type TabularCompleteness = "idle" | "open" | "complete" | "incomplete" | "over_budget" | "failed";
 
 /** How a result ended, as whoever feeds the source tells it. */
 export type TabularCloseReason = Extract<TabularCompleteness, "complete" | "incomplete">;
