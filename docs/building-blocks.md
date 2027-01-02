@@ -55,18 +55,18 @@ export function Warehouse({ isLoading, parts }: { isLoading: boolean; parts: num
 
 <!-- readme-building-blocks-example:end -->
 
-| Piece               | What it is                                                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `ButtonLink`        | a link that looks like a button (`href`, `variant`), so a person can open it in a new tab or copy its address         |
-| `Panel`             | a region named by its `title`, with optional `actions`; `isFlush` lays the content edge to edge                       |
-| `Tabs` + `TabPanel` | a tab list with one tab stop: arrows, Home and End move and select; both take the same `idPrefix`, unique on the page |
-| `Progress`          | a progress bar of unknown length, named by `label`                                                                    |
-| `EmptyState`        | a `title` and an optional `description` where there is nothing to show                                                |
-| `StatusBar`         | a polite live region of `items` (`label`, `value`), with a `tone`: `neutral`, `success`, `warning` or `danger`        |
-| `Icon`              | your SVG `path` on a 16 by 16 grid, drawn as a stroke in the current colour                                           |
-| `TypeBadge`         | the mark of a type family, `filled` or `plain`                                                                        |
-| `ColumnType`        | `ColumnType.parse` reads a type as pyarrow or Arrow JS spell it and gives its `family`                                |
-| `Column`            | a name and a `ColumnType`, with `isIdentifier` and the `alignment` it reads best in                                   |
+| Piece               | What it is                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ButtonLink`        | a link that looks like a button (`href`, `variant`), so a person can open it in a new tab or copy its address                                  |
+| `Panel`             | a region named by its `title`, with optional `actions`; `isFlush` lays the content edge to edge                                                |
+| `Tabs` + `TabPanel` | a tab list with one tab stop: arrows (mirrored right to left), Home and End move and select; both take the same `idPrefix`, unique on the page |
+| `Progress`          | a progress bar of unknown length, named by `label`                                                                                             |
+| `EmptyState`        | a `title` and an optional `description` where there is nothing to show                                                                         |
+| `StatusBar`         | a polite live region of `items` (`label`, `value`), with a `tone`: `neutral`, `success`, `warning` or `danger`                                 |
+| `Icon`              | your SVG `path` on a 16 by 16 grid, drawn as a stroke in the current colour                                                                    |
+| `TypeBadge`         | the mark of a type family, `filled` or `plain`                                                                                                 |
+| `ColumnType`        | `ColumnType.parse` reads a type as pyarrow or Arrow JS spell it and gives its `family`                                                         |
+| `Column`            | a name and a `ColumnType`, with `isIdentifier` and the `alignment` it reads best in                                                            |
 
 - `Icon` and `TypeBadge` are hidden from assistive technology: say in text what they mean, such as the name of the
   control that holds an icon or the type beside a badge. Render only the selected `TabPanel`.

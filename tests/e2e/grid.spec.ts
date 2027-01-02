@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { AxeFindings } from "../support/axe-findings";
 import { Playground } from "../support/playground";
 
 const grid = (page: Page) => page.getByRole("grid", { name: "Query results" });
@@ -111,4 +112,19 @@ test("says a partial result is partial and opens the exact value of a shortened 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(":focus")).toHaveAttribute("role", "gridcell");
+});
+
+test("says over its foot that it could not copy, and moves no row to say it", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await loadAll(page);
+  const before = await grid(page).boundingBox();
+  await page.getByRole("gridcell").first().focus();
+
+  await page.keyboard.press("Control+c");
+
+  const notice = page.getByText("Could not copy");
+  await expect(notice).toBeInViewport();
+  expect(await grid(page).boundingBox()).toEqual(before);
+  expect(await AxeFindings.on(page)).toEqual([]);
+  await expect(notice).toBeHidden();
 });

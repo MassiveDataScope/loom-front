@@ -71,11 +71,13 @@ const IMAGE_BUDGET_BYTES = 2 * 1024;
  * What the span adds to the charts that take it (spec 014, delivery 6c). It lives inside them, so it is measured against
  * what the three downloaded before it, at commit 966258f and compressed on Linux as in CI: a Mac's zlib gives 24 B less.
  * What was added to those three later and is not the span's: 53 B of fixes to every chart, 34 B of `Button`, which
- * learnt to be busy, and 58 B of the labels a column may carry.
+ * learnt to be busy, 58 B of the labels a column may carry, and 419 B of the table of rows, which this
+ * sum counts though a chart loads it only when opened: it says whether a cell was copied, and carries its own words,
+ * which every chart used to download at once.
  */
 const SPAN_BUDGET_BYTES = 2.5 * 1024;
 const SPAN_CHARTS = ["LineChart", "AreaChart", "RangeChart"];
-const SPAN_CHARTS_BEFORE_BYTES = 22_191 + 53 + 34 + 58;
+const SPAN_CHARTS_BEFORE_BYTES = 22_191 + 53 + 34 + 58 + 419;
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];

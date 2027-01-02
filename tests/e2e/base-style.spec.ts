@@ -218,3 +218,17 @@ test("downloads a font only for the brand that asks for one", async ({ page }) =
   await expect.poll(() => fonts.length).toBeGreaterThan(0);
   expect(fonts.every((url) => url.includes("dinish-expanded"))).toBe(true);
 });
+
+test("moves between tabs the way the arrow points, right to left too", async ({ page }) => {
+  await Playground.open(page);
+  const focusedAfter = async (key: string) => {
+    await page.keyboard.press(key);
+    return page.evaluate(() => document.activeElement?.textContent);
+  };
+  await page.getByRole("tab", { name: "Data" }).focus();
+  expect(await focusedAfter("ArrowRight")).toBe("Distribution");
+
+  await page.evaluate(() => (document.documentElement.dir = "rtl"));
+  expect(await focusedAfter("ArrowRight")).toBe("Data");
+  expect(await focusedAfter("ArrowLeft")).toBe("Distribution");
+});
