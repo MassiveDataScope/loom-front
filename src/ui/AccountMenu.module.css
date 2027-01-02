@@ -1,5 +1,4 @@
 .account {
-  position: relative;
   display: inline-flex;
   min-inline-size: 0;
   max-inline-size: min(16rem, 100%); /* the button's own limit would leave this box as wide as the whole name */
@@ -29,8 +28,7 @@
   background: var(--nt-color-surface-hover);
 }
 
-.trigger:focus-visible,
-.panel:focus-visible {
+.trigger:focus-visible {
   outline: var(--nt-focus-width) solid var(--nt-color-focus);
   outline-offset: var(--nt-focus-offset);
 }
@@ -79,33 +77,15 @@
 }
 
 .panel {
-  box-sizing: border-box;
-  position: absolute;
-  inset-block-start: calc(100% + var(--nt-space-1));
-  inset-inline-end: 0;
-  z-index: 10;
+  min-inline-size: min(14rem, calc(100vw - 2 * var(--nt-space-4)));
+  padding: var(--nt-space-3);
+}
+
+/* Only while open: a plain `display` would beat the browser's rule that hides a closed popover. */
+.panel:popover-open {
   display: flex;
   flex-direction: column;
   gap: var(--nt-space-3);
-  inline-size: max-content;
-  min-inline-size: min(14rem, calc(100vw - 2 * var(--nt-space-4)));
-  max-inline-size: min(20rem, calc(100vw - 2 * var(--nt-space-4)));
-  max-block-size: 70vh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--nt-space-3);
-  border: var(--nt-border-width) solid var(--nt-color-border);
-  border-radius: var(--nt-radius-md);
-  background: var(--nt-color-surface-raised);
-  box-shadow: var(--nt-shadow-overlay);
-  color: var(--nt-color-text);
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-/* `display: flex` above beats the browser's own rule for `hidden`. */
-.panel[hidden] {
-  display: none;
 }
 
 .fullName,

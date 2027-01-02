@@ -1,8 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SessionAccount } from "../../../src/core";
 import { AccountMenu } from "../../../src/ui";
+import { JsdomPopover } from "../../support/jsdom-popover";
 
+beforeAll(() => JsdomPopover.install());
 afterEach(cleanup);
 
 const ANA: SessionAccount = { id: "u1", name: "Ana Ruiz", roles: ["analyst", "editor", "analyst", "admin"] };
@@ -29,14 +31,14 @@ describe("AccountMenu", () => {
     render(<AccountMenu account={ANA} roleNames={NAMES} onSignOut={() => undefined} />);
     expect(trigger().textContent).toBe("Ana Ruiz Analyst +2");
     expect(isOpen()).toBe(false);
-    expect(panel().hidden).toBe(true);
+    expect(JsdomPopover.isOpen(panel())).toBe(false);
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("opens with the full name, every role and the way out, taking the focus to the trigger", () => {
     open();
     expect(isOpen()).toBe(true);
-    expect(panel().hidden).toBe(false);
+    expect(JsdomPopover.isOpen(panel())).toBe(true);
     expect(within(panel()).getByText("Ana Ruiz")).toBeTruthy();
     expect(
       within(panel())
@@ -67,9 +69,12 @@ describe("AccountMenu", () => {
 
   it("closes on a press outside, not on one inside", () => {
     open();
+    // The browser dismisses the popover, which the browser specs check: here, what lets it and what follows.
+    expect(panel().getAttribute("popover")).toBe("auto");
+    expect(trigger().getAttribute("popovertarget")).toBe(panel().id);
     fireEvent.pointerDown(within(panel()).getByText("Editor"));
     expect(isOpen()).toBe(true);
-    fireEvent.pointerDown(document.body);
+    act(() => panel().hidePopover());
     expect(isOpen()).toBe(false);
   });
 

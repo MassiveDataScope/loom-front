@@ -1,12 +1,19 @@
 import { useLayoutEffect, useRef, useState, type ToggleEvent } from "react";
 import { popoverPositionOf } from "./popover-position.js";
 
+export interface PopoverPlacing {
+  /** Lines the panel up with the anchor's end instead of its start. */
+  readonly isEndAligned?: boolean;
+}
+
 /**
  * A native popover held beside its anchor. The browser owns whether it is open; this follows it, and while it is,
  * places the panel again on every scroll and resize. The position is written through `element.style`, which a strict
  * content security policy allows.
  */
-export function useAnchoredPopover<Anchor extends HTMLElement, Panel extends HTMLElement>() {
+export function useAnchoredPopover<Anchor extends HTMLElement, Panel extends HTMLElement>({
+  isEndAligned = false,
+}: PopoverPlacing = {}) {
   const anchorRef = useRef<Anchor>(null);
   const panelRef = useRef<Panel>(null);
   const [isOpen, setOpen] = useState(false);
@@ -22,7 +29,8 @@ export function useAnchoredPopover<Anchor extends HTMLElement, Panel extends HTM
         anchor.getBoundingClientRect(),
         { width: panel.offsetWidth, height },
         { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight },
-        getComputedStyle(anchor).direction === "rtl",
+        // Right to left, the start is the right edge and the end the left one.
+        (getComputedStyle(anchor).direction === "rtl") !== isEndAligned,
       );
       panel.style.left = `${position.left}px`;
       panel.style.top = `${position.top}px`;
@@ -42,7 +50,7 @@ export function useAnchoredPopover<Anchor extends HTMLElement, Panel extends HTM
       window.removeEventListener("scroll", placeUnlessOwnScroll, true);
       window.removeEventListener("resize", place);
     };
-  }, [isOpen]);
+  }, [isOpen, isEndAligned]);
 
   // `beforetoggle` rather than `toggle`: it is not queued, so the state never lags behind a second press.
   const onBeforeToggle = (event: ToggleEvent<HTMLElement>) => {

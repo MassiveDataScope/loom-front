@@ -1,12 +1,13 @@
-import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject } from "react";
+import { useId } from "react";
 import type { SessionAccount } from "../core/index.js";
 import styles from "./AccountMenu.module.css";
 import { Button } from "./Button.js";
-import { Icon } from "./Icon.js";
+import { classNames } from "./class-names.js";
+import floating from "./Floating.module.css";
+import { CHEVRON_ICON, Icon } from "./Icon.js";
 import { ownText } from "./own-text.js";
 import { DEFAULT_ACCOUNT_MENU_LABELS, type AccountMenuLabels } from "./session-labels.js";
-
-const CHEVRON_ICON = "M4 6.5 8 10.5l4-4";
+import { useDisclosedPopover } from "./use-disclosed-popover.js";
 
 export interface AccountMenuProps {
   readonly account: SessionAccount;
@@ -15,6 +16,52 @@ export interface AccountMenuProps {
   readonly isSigningOut?: boolean;
   readonly labels?: Partial<AccountMenuLabels> | undefined;
   onSignOut(): void;
+}
+
+interface SignedInSummaryProps {
+  readonly name: string;
+  readonly roles: readonly string[];
+  readonly moreRoles: AccountMenuLabels["moreRoles"];
+}
+
+/** What the button says: the name, the first role and how many more there are. */
+function SignedInSummary({ name, roles, moreRoles }: SignedInSummaryProps) {
+  const [firstRole, ...otherRoles] = roles;
+  return (
+    <span className={styles.who}>
+      <span className={styles.name}>{name}</span>
+      {firstRole === undefined ? null : (
+        <>
+          {" "}
+          <span className={styles.summary}>
+            <span className={styles.first}>{firstRole}</span>
+            {otherRoles.length > 0 ? (
+              <>
+                {" "}
+                <span className={styles.more}>{moreRoles(otherRoles.length)}</span>
+              </>
+            ) : null}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
+function RoleList({ roles, heading }: { readonly roles: readonly string[]; readonly heading: string }) {
+  const headingId = useId();
+  return (
+    <div className={styles.roles}>
+      <p id={headingId} className={styles.heading}>
+        {heading}
+      </p>
+      <ul aria-labelledby={headingId} className={styles.list}>
+        {roles.map((role) => (
+          <li key={role}>{role}</li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 /**
@@ -30,77 +77,34 @@ export function AccountMenu({
   onSignOut,
 }: Readonly<AccountMenuProps>) {
   const labels = { ...DEFAULT_ACCOUNT_MENU_LABELS, ...labelOverrides };
-  const panelId = useId();
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [isOpen, setOpen] = useState(false);
-  useCloseOnPressOutside(root, isOpen, () => setOpen(false));
+  const { open, press, closeOnEscape, closeOnFocusLeft, triggerProps, panelProps } = useDisclosedPopover("dialog", {
+    isEndAligned: true,
+  });
 
   const name = account.name.trim() || labels.account;
   const roles = [...new Set(account.roles.map((role) => ownText(roleNames, role) ?? role).filter(Boolean))];
-  const [firstRole, ...otherRoles] = roles;
-
-  const closeOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !isOpen) return;
-    // The Escape is the panel's: it must not also close a dialog around it.
-    event.preventDefault();
-    event.stopPropagation();
-    setOpen(false);
-    trigger.current?.focus();
-  };
-  const closeOnFocusLeft = (event: FocusEvent) => {
-    // Without a new target nothing took the focus: a press outside is the pointer listener's to see.
-    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-  };
 
   return (
-    <div ref={root} className={styles.account} onKeyDown={closeOnEscape} onBlur={closeOnFocusLeft}>
+    <div className={styles.account} onKeyDown={closeOnEscape} onBlur={closeOnFocusLeft}>
       <button
-        ref={trigger}
+        {...triggerProps}
+        // A disclosure, not a dialog: the button promises no popup.
+        aria-haspopup={undefined}
         type="button"
-        aria-expanded={isOpen}
-        aria-controls={panelId}
         className={styles.trigger}
         onClick={(event) => {
           // Some browsers do not focus a pressed button, and Escape and the focus rules start from it.
           event.currentTarget.focus();
-          setOpen(!isOpen);
+          press(event, open);
         }}
       >
-        <span className={styles.who}>
-          <span className={styles.name}>{name}</span>
-          {firstRole === undefined ? null : (
-            <>
-              {" "}
-              <span className={styles.summary}>
-                <span className={styles.first}>{firstRole}</span>
-                {otherRoles.length > 0 ? (
-                  <>
-                    {" "}
-                    <span className={styles.more}>{labels.moreRoles(otherRoles.length)}</span>
-                  </>
-                ) : null}
-              </span>
-            </>
-          )}
-        </span>
+        <SignedInSummary name={name} roles={roles} moreRoles={labels.moreRoles} />
         <Icon path={CHEVRON_ICON} className={styles.chevron} />
       </button>
-      {/* Focusable so that a press on its text keeps the focus inside. */}
-      <div id={panelId} hidden={!isOpen} tabIndex={-1} className={styles.panel}>
+      {/* Focusable, as `panelProps` makes it, so that a press on its text keeps the focus inside. */}
+      <div {...panelProps} className={classNames(floating.surface, styles.panel)}>
         <p className={styles.fullName}>{name}</p>
-        {roles.length > 0 ? (
-          <div className={styles.roles}>
-            <p id={`${panelId}-roles`} className={styles.heading}>
-              {labels.roles}
-            </p>
-            <ul aria-labelledby={`${panelId}-roles`} className={styles.list}>
-              {roles.map((role) => (
-                <li key={role}>{role}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        {roles.length > 0 ? <RoleList roles={roles} heading={labels.roles} /> : null}
         {/* Not `disabled`, which would drop the focus to the page. */}
         <Button
           aria-disabled={isSigningOut || undefined}
@@ -112,16 +116,4 @@ export function AccountMenu({
       </div>
     </div>
   );
-}
-
-/** A press anywhere else in the page closes what is open. */
-function useCloseOnPressOutside(root: RefObject<HTMLElement | null>, isOpen: boolean, close: () => void): void {
-  useEffect(() => {
-    if (!isOpen) return;
-    const closeIfOutside = (event: Event) => {
-      if (!root.current?.contains(event.target as Node)) close();
-    };
-    document.addEventListener("pointerdown", closeIfOutside);
-    return () => document.removeEventListener("pointerdown", closeIfOutside);
-  }, [root, isOpen, close]);
 }

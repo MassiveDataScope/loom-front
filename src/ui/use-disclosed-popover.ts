@@ -1,5 +1,5 @@
 import { useId, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { useAnchoredPopover } from "./use-anchored-popover.js";
+import { useAnchoredPopover, type PopoverPlacing } from "./use-anchored-popover.js";
 
 /**
  * A button and the popover it discloses, for a menu or a panel: they light dismiss natively, so a press elsewhere
@@ -7,8 +7,10 @@ import { useAnchoredPopover } from "./use-anchored-popover.js";
  *
  * @param popup - The role of what is disclosed, for `aria-haspopup`.
  */
-export function useDisclosedPopover(popup: "menu" | "dialog") {
-  const { anchorRef, panelRef, isOpen, onBeforeToggle } = useAnchoredPopover<HTMLButtonElement, HTMLDivElement>();
+export function useDisclosedPopover(popup: "menu" | "dialog", placing?: PopoverPlacing) {
+  const { anchorRef, panelRef, isOpen, onBeforeToggle } = useAnchoredPopover<HTMLButtonElement, HTMLDivElement>(
+    placing,
+  );
   const id = useId();
   const triggerId = `${id}-trigger`;
   const panelId = `${id}-panel`;

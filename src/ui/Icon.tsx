@@ -1,6 +1,9 @@
 import styles from "./Icon.module.css";
 import { classNames } from "./class-names.js";
 
+/** Points down: the mark of a button that discloses something below it. */
+export const CHEVRON_ICON = "M4 6.5 8 10.5l4-4";
+
 export interface IconProps {
   /**
    * SVG path data on a 16 by 16 grid, drawn as a 1.5 stroke in the current colour with no fill. The consumer brings

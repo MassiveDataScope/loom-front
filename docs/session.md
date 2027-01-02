@@ -154,7 +154,8 @@ How the pieces connect:
 - **`EventChannel`**, with `signal: session.signal` and one channel per session. When the signal aborts, the channel
   fails for good.
 - **Screens**: `useSession(session)`. `ui` has `SignInError`, `AccountMenu`
-  and, for a 403, `AccessDenied`.
+  and, for a 403, `AccessDenied`. In jsdom, which has no `popover` API, a test that opens `AccountMenu` has to stub
+  `togglePopover` and `ResizeObserver`, as for [the other popovers](popovers.md).
 - **Coming back to a page**: `ReturnPath.from(url)` accepts only addresses of your own origin.
 - **Signing out**: `signOut()` never rejects and closes the screen at once. If your server answers with the
   provider's sign-out address, keep it in your `signOut` call and go there once `signOutState` is `confirmed`.

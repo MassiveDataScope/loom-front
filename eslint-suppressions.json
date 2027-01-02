@@ -109,10 +109,5 @@
     "complexity": {
       "count": 1
     }
-  },
-  "src/ui/AccountMenu.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
   }
 }
