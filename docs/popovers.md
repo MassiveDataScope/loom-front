@@ -52,7 +52,8 @@ export function RowActions({ id, onDelete }: { id: string; onDelete: () => void 
 - Escape closes only the menu, panel or tip, not a `Dialog` around it.
 - `CopyButton` uses `navigator.clipboard`, which a page only has over HTTPS or on localhost; pass `copy` to use
   something else. It never says "Copied" for a copy that failed. Its `name` should contain its `label`.
-- In jsdom, which has no `popover` API, a test that opens one has to stub `togglePopover` and `ResizeObserver`.
+- In jsdom, which has no `popover` API, a test that opens one, or an `AccountMenu`, has to stub
+  `togglePopover` and `ResizeObserver`.
 
 ## A modal dialog
 

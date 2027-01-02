@@ -92,6 +92,22 @@ test("keeps a long name's button and its panel at the end of the header", async 
   );
 });
 
+test("keeps the account panel inside a 320 px window, and Escape closes it", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(site.url);
+  await account(page).click();
+  const panel = header(page).locator(`[id="${await account(page).getAttribute("aria-controls")}"]`);
+  await expect(panel).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  await expect(header(page).getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
+
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(account(page)).toBeFocused();
+});
+
 test("warns without losing the caret, and Escape never signs out", async ({ page, browserName }) => {
   const tab = tabKeys(browserName);
   await page.goto(site.url);

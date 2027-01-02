@@ -18,6 +18,52 @@ export interface AccountMenuProps {
   onSignOut(): void;
 }
 
+interface SignedInSummaryProps {
+  readonly name: string;
+  readonly roles: readonly string[];
+  readonly moreRoles: AccountMenuLabels["moreRoles"];
+}
+
+/** What the button says: the name, the first role and how many more there are. */
+function SignedInSummary({ name, roles, moreRoles }: SignedInSummaryProps) {
+  const [firstRole, ...otherRoles] = roles;
+  return (
+    <span className={styles.who}>
+      <span className={styles.name}>{name}</span>
+      {firstRole === undefined ? null : (
+        <>
+          {" "}
+          <span className={styles.summary}>
+            <span className={styles.first}>{firstRole}</span>
+            {otherRoles.length > 0 ? (
+              <>
+                {" "}
+                <span className={styles.more}>{moreRoles(otherRoles.length)}</span>
+              </>
+            ) : null}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
+function RoleList({ roles, heading }: { readonly roles: readonly string[]; readonly heading: string }) {
+  const headingId = useId();
+  return (
+    <div className={styles.roles}>
+      <p id={headingId} className={styles.heading}>
+        {heading}
+      </p>
+      <ul aria-labelledby={headingId} className={styles.list}>
+        {roles.map((role) => (
+          <li key={role}>{role}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * Who is signed in, with which roles, and the way out: a button that discloses a panel, for a header. Not an ARIA
  * menu, as what it discloses is mostly text to read and Tab is enough to reach the one action. The panel opens
@@ -31,14 +77,12 @@ export function AccountMenu({
   onSignOut,
 }: Readonly<AccountMenuProps>) {
   const labels = { ...DEFAULT_ACCOUNT_MENU_LABELS, ...labelOverrides };
-  const rolesId = useId();
   const { open, press, closeOnEscape, closeOnFocusLeft, triggerProps, panelProps } = useDisclosedPopover("dialog", {
     isEndAligned: true,
   });
 
   const name = account.name.trim() || labels.account;
   const roles = [...new Set(account.roles.map((role) => ownText(roleNames, role) ?? role).filter(Boolean))];
-  const [firstRole, ...otherRoles] = roles;
 
   return (
     <div className={styles.account} onKeyDown={closeOnEscape} onBlur={closeOnFocusLeft}>
@@ -54,40 +98,13 @@ export function AccountMenu({
           press(event, open);
         }}
       >
-        <span className={styles.who}>
-          <span className={styles.name}>{name}</span>
-          {firstRole === undefined ? null : (
-            <>
-              {" "}
-              <span className={styles.summary}>
-                <span className={styles.first}>{firstRole}</span>
-                {otherRoles.length > 0 ? (
-                  <>
-                    {" "}
-                    <span className={styles.more}>{labels.moreRoles(otherRoles.length)}</span>
-                  </>
-                ) : null}
-              </span>
-            </>
-          )}
-        </span>
+        <SignedInSummary name={name} roles={roles} moreRoles={labels.moreRoles} />
         <Icon path={CHEVRON_ICON} className={styles.chevron} />
       </button>
       {/* Focusable, as `panelProps` makes it, so that a press on its text keeps the focus inside. */}
       <div {...panelProps} className={classNames(floating.surface, styles.panel)}>
         <p className={styles.fullName}>{name}</p>
-        {roles.length > 0 ? (
-          <div className={styles.roles}>
-            <p id={rolesId} className={styles.heading}>
-              {labels.roles}
-            </p>
-            <ul aria-labelledby={rolesId} className={styles.list}>
-              {roles.map((role) => (
-                <li key={role}>{role}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        {roles.length > 0 ? <RoleList roles={roles} heading={labels.roles} /> : null}
         {/* Not `disabled`, which would drop the focus to the page. */}
         <Button
           aria-disabled={isSigningOut || undefined}
