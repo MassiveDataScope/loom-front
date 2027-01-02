@@ -54,18 +54,7 @@ export function StateTimeline({
       [props.source, lane, start, end, state],
     ),
   );
-  useProblemReport(
-    rows?.firstInverted === undefined
-      ? undefined
-      : {
-          kind: "end_before_start",
-          row: rows.firstInverted,
-          column: end,
-          write: (row, column) => labels.endsBeforeStart(row, column),
-        },
-    firstRow,
-    onProblem,
-  );
+  useProblemReport(rows?.faultOf(labels), firstRow, onProblem);
 
   const states = useByValue(statesProp);
   const { noData, formatNumber, formatTime } = labels;
@@ -84,10 +73,6 @@ export function StateTimeline({
     [rows, layout, looks, formatNumber, formatTime],
   );
   const present = rows && layout ? rows.spans.map((span) => span.state) : undefined;
-  const notes = [
-    rows && rows.inverted > 0 ? labels.endBeforeStartRows(rows.inverted) : undefined,
-    rows && rows.excluded > 0 ? labels.timelineLeftOut(rows.excluded) : undefined,
-  ].filter(Boolean);
 
   return (
     <ChartView
@@ -97,7 +82,7 @@ export function StateTimeline({
       model={model}
       content={content}
       scaleKey={present && <TileKey name={labels.legend} entries={looks.key(present)} />}
-      note={notes.length > 0 ? notes.join(". ") : undefined}
+      note={rows?.noteOf(labels)}
     />
   );
 }
