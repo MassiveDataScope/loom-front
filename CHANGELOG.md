@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.7.0](https://github.com/MassiveDataScope/loom-front/compare/v0.6.1...v0.7.0) (2027-01-02)
+
+
+### Features
+
+* **ui:** open the account menu in the shared popover ([#69](https://github.com/MassiveDataScope/loom-front/issues/69)) ([dbf3793](https://github.com/MassiveDataScope/loom-front/commit/dbf37933c9845458b411d545b141305b04d51f7f))
+
+
+### Bug Fixes
+
+* **grid:** lay the grid out from the right in a right-to-left page ([#76](https://github.com/MassiveDataScope/loom-front/issues/76)) ([97720cf](https://github.com/MassiveDataScope/loom-front/commit/97720cfb176ccc4fece46e34b3277dfcc099ff36))
+* **ui,grid:** point tab arrows the right way in RTL and say if a cell was copied ([#74](https://github.com/MassiveDataScope/loom-front/issues/74)) ([1d78f23](https://github.com/MassiveDataScope/loom-front/commit/1d78f230b2a99b7a95cc5c77b20637aefd52539b))
+
+
+### Performance Improvements
+
+* **charts:** draw once when the theme changes, not twice ([#72](https://github.com/MassiveDataScope/loom-front/issues/72)) ([f2cc3c7](https://github.com/MassiveDataScope/loom-front/commit/f2cc3c79b31b5f9c7159ad561dbb47393675f18a))
+
 ## [0.6.1](https://github.com/MassiveDataScope/loom-front/compare/v0.6.0...v0.6.1) (2027-01-01)
 
 
