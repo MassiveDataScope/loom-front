@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { RecordBatch } from "apache-arrow";
+import { Held } from "../../support/held";
 import { stubJsdomLayout } from "../../support/jsdom-layout";
 import { recordBatchOf } from "../../support/test-vectors";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -322,6 +323,27 @@ describe("ResultsGrid says what came of a copy", () => {
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copy" })));
     expect(screen.getByText("No se pudo copiar")).toBeTruthy();
     expect(onCopyCell).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("ResultsGrid, asked for another result in the same buffer", () => {
+  it("says nothing of a copy from the one before", async () => {
+    const copied = new Held<void>();
+    vi.stubGlobal("navigator", { clipboard: { writeText: () => copied.promise } });
+    const buffer = filledBuffer(1);
+    render(<ResultsGrid buffer={buffer} status={{ kind: "complete" }} />);
+    fireEvent.keyDown(screen.getAllByRole("gridcell")[0]!, { key: "c", ctrlKey: true });
+
+    act(() => {
+      const next = batchOf(5, 1);
+      buffer.reset();
+      buffer.open(next.schema);
+      buffer.push(next);
+    });
+    await act(async () => copied.resolve());
+
+    expect(screen.queryByText("Copied")).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
 

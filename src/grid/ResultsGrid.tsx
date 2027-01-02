@@ -63,7 +63,7 @@ export function ResultsGrid({
   const { status, fields, rowCount, columnCount, firstRow } = result;
   const place = useGridPlace(result);
   const viewport = useGridViewport(result, place.focused);
-  const commands = useGridCommands({ ref, buffer, columnCount, place, viewport, onCopyCell });
+  const commands = useGridCommands({ ref, buffer, fields, place, viewport, onCopyCell });
   const frame = { isFramed, status, copyOutcome: commands.copyOutcome, labels };
 
   if (columnCount === 0) {

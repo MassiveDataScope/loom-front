@@ -1,5 +1,5 @@
 import { useImperativeHandle, useLayoutEffect, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
-import type { TabularSource } from "../data/index.js";
+import type { DataColumn, TabularSource } from "../data/index.js";
 import { useCopyOutcome } from "../ui/use-copy-outcome.js";
 import { HEADER_ROW, type Position } from "./grid-places.js";
 import { cellSelectorOf } from "./GridRows.js";
@@ -10,7 +10,8 @@ import type { GridViewport } from "./use-grid-viewport.js";
 interface GridCommandsInput {
   readonly ref: Ref<ResultsGridHandle> | undefined;
   readonly buffer: TabularSource;
-  readonly columnCount: number;
+  /** A new list for each result, even in the same buffer. */
+  readonly fields: readonly DataColumn[];
   readonly place: GridPlace;
   readonly viewport: GridViewport;
   readonly onCopyCell: ((text: string) => void) | undefined;
@@ -30,10 +31,10 @@ function useCellFocus(scrollRef: RefObject<HTMLElement | null>, focusRef: RefObj
 }
 
 /** What the grid does when asked, by its keys, its detail or its handle. */
-export function useGridCommands({ ref, buffer, columnCount, place, viewport, onCopyCell }: GridCommandsInput) {
+export function useGridCommands({ ref, buffer, fields, place, viewport, onCopyCell }: GridCommandsInput) {
   const { places } = place;
   const requestCellFocus = useCellFocus(viewport.scrollRef, viewport.focusRef);
-  const { outcome: copyOutcome, run } = useCopyOutcome(buffer, async (text) => navigator.clipboard.writeText(text));
+  const { outcome: copyOutcome, run } = useCopyOutcome(fields, async (text) => navigator.clipboard.writeText(text));
 
   function moveTo(to: Position): void {
     const next = places.clamp(to);
@@ -44,7 +45,7 @@ export function useGridCommands({ ref, buffer, columnCount, place, viewport, onC
 
   useImperativeHandle(ref, () => ({
     revealColumn(index) {
-      if (Number.isInteger(index) && index >= 0 && index < columnCount) moveTo({ row: HEADER_ROW, column: index });
+      if (Number.isInteger(index) && index >= 0 && index < fields.length) moveTo({ row: HEADER_ROW, column: index });
     },
   }));
 
