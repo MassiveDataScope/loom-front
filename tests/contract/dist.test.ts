@@ -71,13 +71,12 @@ const IMAGE_BUDGET_BYTES = 2 * 1024;
  * What the span adds to the charts that take it (spec 014, delivery 6c). It lives inside them, so it is measured against
  * what the three downloaded before it, at commit 966258f and compressed on Linux as in CI: a Mac's zlib gives 24 B less.
  * What was added to those three later and is not the span's: 53 B of fixes to every chart, 34 B of `Button`, which
- * learnt to be busy, 58 B of the labels a column may carry, and 419 B of the table of rows, which this
- * sum counts though a chart loads it only when opened: it says whether a cell was copied, and carries its own words,
- * which every chart used to download at once.
+ * learnt to be busy, and 58 B of the labels a column may carry. The table of rows is left out of both sides, 5,139 B of
+ * that sum: it is the grid's, and a chart loads it only when someone opens it.
  */
 const SPAN_BUDGET_BYTES = 2.5 * 1024;
 const SPAN_CHARTS = ["LineChart", "AreaChart", "RangeChart"];
-const SPAN_CHARTS_BEFORE_BYTES = 22_191 + 53 + 34 + 58 + 419;
+const SPAN_CHARTS_BEFORE_BYTES = 22_191 + 53 + 34 + 58 - 5_139;
 const COOKIE_SESSION = ["Session", "CookieSessionGateway", "WebSessionTabs"];
 const TOKEN_SESSION = ["Session", "TokenSessionGateway", "WebSessionTabs"];
 const CLOSING_WARNING = ["SessionExpiry", "WebPersonActivity"];
@@ -338,8 +337,8 @@ describe("the built package", () => {
   });
 
   it("adds at most 2.5 kB to line, area and range charts for their span", async () => {
-    const isPackage = (id: string) => /^[@a-z]/.test(id);
-    const added = (await built.downloadOf("charts.js", SPAN_CHARTS, isPackage)) - SPAN_CHARTS_BEFORE_BYTES;
+    const isElsewhere = (id: string) => /^[@a-z]/.test(id) || basename(id).startsWith("ResultsGrid-");
+    const added = (await built.downloadOf("charts.js", SPAN_CHARTS, isElsewhere)) - SPAN_CHARTS_BEFORE_BYTES;
     expect(added).toBeGreaterThan(1024);
     expect(added).toBeLessThanOrEqual(SPAN_BUDGET_BYTES);
   });

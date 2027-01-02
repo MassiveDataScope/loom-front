@@ -20,12 +20,17 @@ function keepMounted(getIndexes: () => readonly number[], count: number) {
   };
 }
 
-const neverTold = () => () => undefined;
+/** Tells when the page turns round, as it does on a change of language. */
+function onPageTurned(tell: () => void) {
+  const page = new MutationObserver(tell);
+  page.observe(document.documentElement, { attributeFilter: ["dir"] });
+  return () => page.disconnect();
+}
 
-/** Whether the page lays the element out from the right. No event tells it: it is read again at each render. */
+/** Whether the page lays the element out from the right. */
 function useIsRightToLeft(ref: RefObject<HTMLElement | null>): boolean {
   return useSyncExternalStore(
-    neverTold,
+    onPageTurned,
     () => ref.current !== null && getComputedStyle(ref.current).direction === "rtl",
     () => false,
   );

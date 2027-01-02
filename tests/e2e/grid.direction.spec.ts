@@ -102,3 +102,13 @@ test("follows the pointer that drags a column's edge", async ({ page }) => {
       width: before.width + 40,
     });
 });
+
+test("turns round when the page does, as on a change of language", async ({ page }) => {
+  const fromTheRight = await edgesOf(cell(page, 1, 1));
+
+  await page.evaluate(() => (document.documentElement.dir = "ltr"));
+  await expect.poll(async () => (await edgesOf(cell(page, 1, 1))).left).toBe(900 - fromTheRight.right);
+
+  await page.evaluate(() => (document.documentElement.dir = "rtl"));
+  await expect.poll(async () => edgesOf(cell(page, 1, 1))).toEqual(fromTheRight);
+});
