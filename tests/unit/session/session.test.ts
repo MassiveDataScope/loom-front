@@ -284,6 +284,23 @@ describe("Session", () => {
     expect(session.getSnapshot()).toMatchObject({ state: "ended", account: null, endReason: "expired" });
   });
 
+  it("does not tell of a start that another tab's end overtook, when it follows a later one", async () => {
+    const { session, gateway, tabs } = await openSession();
+    const other = tabs.join();
+    gateway.heldLoad = new Held();
+    const starting = session.start();
+    await settled();
+    other.announce({ kind: "ended", reason: "expired" });
+    await settled();
+    gateway.heldLoad.resolve(ADA);
+    await starting;
+    gateway.heldLoad = null;
+    other.announce({ kind: "started" });
+    await settled();
+    expect(session.getSnapshot()).toMatchObject({ state: "open", account: ADA });
+    expect(tabs.announced).toEqual([{ kind: "started" }]);
+  });
+
   it("keeps quiet when what another tab told it to read cannot be read", async () => {
     const { session, gateway, tabs } = await openSession();
     // Another cookie, so that there is something to read: the requests of this tab are held back by it meanwhile.
@@ -516,6 +533,29 @@ describe("Session", () => {
       gateway.setReachable(false);
       await expect(session.refreshAccount()).rejects.toMatchObject({ isRetryable: true });
       expect(session.getSnapshot()).toMatchObject({ state: "open", account: ADA });
+    });
+
+    it("tells the other tabs nothing of a start that failed before it", async () => {
+      const { session, gateway, tabs } = await openSession();
+      gateway.setReachable(false);
+      await expect(session.start()).rejects.toMatchObject({ isRetryable: true });
+      gateway.setReachable(true);
+      await session.refreshAccount();
+      expect(tabs.announced).toEqual([{ kind: "started" }]);
+    });
+
+    it("goes on being renewed while a gateway that needs no turn reads the account", async () => {
+      const { session, gateway } = await openSession();
+      Object.assign(gateway, { loadsWithoutTurn: true });
+      const held = new Held<RenewalOutcome>();
+      gateway.heldRenewal = held;
+      const renewing = session.renew(session.epoch);
+      gateway.signIn({ ...ADA, roles: ["editor"] });
+      await session.refreshAccount();
+      expect(session.getSnapshot()).toMatchObject({ state: "renewing", account: { roles: ["editor"] } });
+      held.resolve("renewed");
+      await renewing;
+      expect(session.getSnapshot()).toMatchObject({ state: "open", account: { roles: ["editor"] } });
     });
   });
 
@@ -827,6 +867,18 @@ describe("Session", () => {
       vi.mocked(gateway.compareCredential).mockReturnValue("same");
       await session.signOut();
       expect(tabs.announced.filter((change) => change.kind === "ended")).toHaveLength(1);
+    });
+
+    it("is forgotten once another session opens here, even if another tab then ends that one", async () => {
+      const { session, gateway, tabs } = await superseded();
+      gateway.setReachable(false);
+      await session.signOut();
+      gateway.setReachable(true);
+      await session.start();
+      tabs.join().announce({ kind: "ended", reason: "signed_out" });
+      await settled();
+      await session.signOut();
+      expect(tabs.announced).not.toContainEqual(ended);
     });
   });
 

@@ -42,14 +42,14 @@ export function Heatmap({ labels: labelOverrides, x, y, value, onProblem, ...pro
   );
 
   const drawable = grid && !grid.problem && grid.hasCells ? grid : undefined;
-  const scale = useMemo(() => drawable && new HeatScale(drawable.span), [drawable]);
-  const [marks] = useState(() => new CellMarks());
-  const model = drawable && scale ? new HeatModel(drawable, scale, marks, labels) : undefined;
   const { formatNumber } = labels;
-  const content = useMemo(
-    () => (drawable && scale ? new HeatDrawing(drawable, scale, formatNumber) : undefined),
-    [drawable, scale, formatNumber],
-  );
+  const drawn = useMemo(() => {
+    if (!drawable) return undefined;
+    const scale = new HeatScale(drawable.span);
+    return { grid: drawable, scale, content: new HeatDrawing(drawable, scale, formatNumber) };
+  }, [drawable, formatNumber]);
+  const [marks] = useState(() => new CellMarks());
+  const model = drawn && new HeatModel(drawn.grid, drawn.scale, marks, labels);
 
   return (
     <ChartView
@@ -57,8 +57,8 @@ export function Heatmap({ labels: labelOverrides, x, y, value, onProblem, ...pro
       labels={{ ...labels, keyboardHint: labels.gridKeyboardHint }}
       rows={rows}
       model={model}
-      content={content}
-      scaleKey={scale && <TileKey name={labels.scale} entries={scale.key(labels)} />}
+      content={drawn?.content}
+      scaleKey={drawn && <TileKey name={labels.scale} entries={drawn.scale.key(labels)} />}
       {...(problem && { refusal: problem.message })}
       note={drawable && drawable.excluded > 0 ? labels.leftOutOfGrid(drawable.excluded) : undefined}
     />
