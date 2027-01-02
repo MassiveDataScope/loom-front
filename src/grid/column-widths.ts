@@ -8,7 +8,7 @@ const MIN_COLUMN_WIDTH = 64;
 const RESIZE_STEP = 16;
 
 /** How wide each column is: its type's own width until someone resizes it, never narrower than the minimum. */
-export function useColumnWidths(columns: readonly Column[]) {
+export function useColumnWidths(columns: readonly Column[], isRightToLeft: boolean) {
   const [widths, setWidths] = useState<Record<number, number>>({});
   const stopResize = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => stopResize.current?.(), []);
@@ -30,8 +30,10 @@ export function useColumnWidths(columns: readonly Column[]) {
   /** Follows the pointer until it is released. */
   function startPointerResize(column: number, startX: number): void {
     const startWidth = widthOf(column);
-    const onMove = (event: PointerEvent) =>
-      setWidths((current) => withWidth(current, column, startWidth + event.clientX - startX));
+    const onMove = (event: PointerEvent) => {
+      const moved = event.clientX - startX;
+      setWidths((current) => withWidth(current, column, startWidth + (isRightToLeft ? -moved : moved)));
+    };
     const stop = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", stop);

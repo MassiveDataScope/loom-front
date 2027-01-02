@@ -14,6 +14,13 @@ export interface KeyPress {
   readonly metaKey: boolean;
 }
 
+const MIRRORED_KEYS: Readonly<Record<string, string>> = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft" };
+
+/** What the press means where columns run from right to left: the next one is on the left. */
+export function mirrored({ key, shiftKey, ctrlKey, metaKey }: KeyPress): KeyPress {
+  return { key: MIRRORED_KEYS[key] ?? key, shiftKey, ctrlKey, metaKey };
+}
+
 /** What a key asks of the grid. */
 export type GridCommand =
   | { readonly kind: "resize"; readonly column: number; readonly direction: 1 | -1 }

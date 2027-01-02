@@ -13,10 +13,14 @@ const table = new JsonTable({ columns: COLUMNS });
 table.open();
 table.append(
   Array.from({ length: ROWS }, (_, row) =>
-    Object.fromEntries(COLUMNS.map(({ name, type }, index) => [name, type === "utf8" ? `text ${row}` : row * index])),
+    Object.fromEntries(
+      COLUMNS.map(({ name, type }, index) => [name, type === "utf8" ? `text ${row}` : 1 - row * index]),
+    ),
   ),
 );
 table.close("complete");
+
+document.documentElement.dir = location.hash === "#rtl" ? "rtl" : "ltr";
 
 createRoot(document.getElementById("root")!).render(
   <main style={{ blockSize: 900 }}>
