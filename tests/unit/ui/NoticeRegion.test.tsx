@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useLayoutEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NoticeCenter, PAUSE_REASONS } from "../../../src/core";
+import { NoticeCenter } from "../../../src/core";
+import { PAUSE_REASONS } from "../../../src/core/notice-center";
 import { DEFAULT_NOTICE_LABELS, NoticeRegion } from "../../../src/ui";
 import { ManualTime } from "../../support/manual-time";
 import { PageWatch } from "../../support/page-watch";

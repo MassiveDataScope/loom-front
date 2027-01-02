@@ -1,31 +1,18 @@
 import type { Data, RecordBatch, Schema, Vector } from "apache-arrow";
 import { Listeners } from "../core/listeners.js";
 import type { CellValue } from "../data/cell-value.js";
-import type { DataColumn, TabularCloseReason, TabularCompleteness, TabularSource } from "../data/tabular-source.js";
+import type {
+  DataColumn,
+  TabularCloseReason,
+  TabularCompleteness,
+  TabularSnapshot,
+  TabularSource,
+} from "../data/tabular-source.js";
 import { CellFormatter } from "./cell-formatter.js";
 
-export const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024;
+const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024;
 
-export const COMPLETENESS = [
-  "idle",
-  "open",
-  "complete",
-  "incomplete",
-  "over_budget",
-] as const satisfies readonly TabularCompleteness[];
-export type Completeness = (typeof COMPLETENESS)[number];
-
-/** How a result ended, as its producer tells the sink. */
-export type SinkCloseReason = TabularCloseReason;
-
-export const PUSH_RESULTS = ["ok", "over_budget"] as const;
-export type PushResult = (typeof PUSH_RESULTS)[number];
-
-export interface BufferSnapshot {
-  readonly revision: number;
-  readonly rowCount: number;
-  readonly completeness: Completeness;
-}
+export type PushResult = "ok" | "over_budget";
 
 /** Receives decoded batches for one result at a time. */
 export interface BatchSink {
@@ -33,7 +20,7 @@ export interface BatchSink {
   open(schema: Schema): void;
   push(batch: RecordBatch): PushResult;
   /** Ends the current result, whose rows stay. It never throws, whether or not a result is open. */
-  close(reason: SinkCloseReason): void;
+  close(reason: TabularCloseReason): void;
   /**
    * Discards the current result, so rows of a previous query never sit under a new one. It may come before any
    * `open` (a controller resets its sink before its first run), and it never throws.
@@ -42,6 +29,7 @@ export interface BatchSink {
 }
 
 export interface ResultBufferOptions {
+  /** The most memory the rows may take: 64 MiB unless given. */
   readonly budgetBytes?: number;
   readonly formatter?: CellFormatter;
 }
@@ -64,7 +52,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
   private rowCount = 0;
   private retained = 0;
   private isDisposed = false;
-  private snapshot: BufferSnapshot = { revision: 0, rowCount: 0, completeness: "idle" };
+  private snapshot: TabularSnapshot = { revision: 0, rowCount: 0, completeness: "idle" };
 
   /** @throws RangeError when `budgetBytes` is not a non-negative safe integer. */
   constructor(options: ResultBufferOptions = {}) {
@@ -123,7 +111,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
     return "ok";
   }
 
-  close(reason: SinkCloseReason): void {
+  close(reason: TabularCloseReason): void {
     if (this.isDisposed || this.snapshot.completeness !== "open") return;
     this.publish(reason);
   }
@@ -140,7 +128,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
   }
 
   /** Same reference until something observable changes, as `useSyncExternalStore` requires. */
-  getSnapshot(): BufferSnapshot {
+  getSnapshot(): TabularSnapshot {
     return this.snapshot;
   }
 
@@ -191,7 +179,7 @@ export class ResultBuffer implements BatchSink, TabularSource {
     this.retained = 0;
   }
 
-  private publish(completeness: Completeness): void {
+  private publish(completeness: TabularCompleteness): void {
     this.snapshot = { revision: this.snapshot.revision + 1, rowCount: this.rowCount, completeness };
     this.listeners.tell();
   }

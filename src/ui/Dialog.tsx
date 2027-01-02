@@ -2,8 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode,
 import styles from "./Dialog.module.css";
 import { classNames } from "./class-names.js";
 
-export const DIALOG_ANCHORS = ["center", "corner", "corner-end"] as const;
-export type DialogAnchor = (typeof DIALOG_ANCHORS)[number];
+export type DialogAnchor = "center" | "corner" | "corner-end";
 
 export interface DialogSize {
   readonly width: string;

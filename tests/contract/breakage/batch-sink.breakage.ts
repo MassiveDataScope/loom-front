@@ -1,5 +1,6 @@
 import type { RecordBatch } from "apache-arrow";
-import type { PushResult, SinkCloseReason } from "../../../src/arrow";
+import type { PushResult } from "../../../src/arrow";
+import type { TabularCloseReason } from "../../../src/data";
 import { RecordingBatchSink } from "../../support/arrow-doubles";
 import { describeBatchSinkContract } from "../batch-sink.contract";
 
@@ -69,7 +70,7 @@ class ThrowsOnCloseBeforeOpenSink extends RecordingBatchSink {
     super.open();
   }
 
-  override close(reason: SinkCloseReason): void {
+  override close(reason: TabularCloseReason): void {
     if (!this.hasOpened) throw new Error("close before any open");
     super.close(reason);
   }

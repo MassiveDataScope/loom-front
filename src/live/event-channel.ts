@@ -18,8 +18,7 @@ export type OpenEventStream = (init: {
   readonly redirect: "error";
 }) => Promise<Response>;
 
-export const CHANNEL_STATES = ["idle", "connecting", "open", "retrying", "closed", "failed"] as const;
-export type ChannelState = (typeof CHANNEL_STATES)[number];
+export type ChannelState = "idle" | "connecting" | "open" | "retrying" | "closed" | "failed";
 
 interface ChannelProgress {
   readonly lastEventId: string | null;

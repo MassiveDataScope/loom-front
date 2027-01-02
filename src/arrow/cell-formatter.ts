@@ -19,7 +19,7 @@ import {
 import { LocaleFormats } from "../data/locale-formats.js";
 
 export interface CellFormatOptions {
-  /** Maximum display characters (bytes for binary) before truncation. */
+  /** Maximum display characters (bytes for binary) before truncation: 256 unless given. */
   readonly maxLength?: number;
   /** BCP 47 tag. Without it, every cell shows its exact text. */
   readonly locale?: string;

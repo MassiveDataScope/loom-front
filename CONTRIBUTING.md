@@ -127,7 +127,8 @@ CI checks the commit messages of every pull request again, so `--no-verify` only
   no i18n library.
 - **Strict CSP.** No `eval`, `new Function` or HTML sinks; the linter enforces this.
 - **Layer boundaries.** `LAYERS` in `eslint.config.js` declares what each layer may import.
-- **Vocabularies** are `as const` objects.
+- **Vocabularies** are union types. One is an `as const` list, with its type derived, only when code goes through it.
+- **What an entry exports** is a promise: export what a product needs, and let a default be told by its option.
 
 ### Every piece of logic has one owner
 

@@ -13,8 +13,7 @@ const GLYPHS: Record<Exclude<TypeFamily, "temporal">, string> = {
   nested: "{}",
 };
 
-export const TYPE_BADGE_VARIANTS = ["filled", "plain"] as const;
-export type TypeBadgeVariant = (typeof TYPE_BADGE_VARIANTS)[number];
+export type TypeBadgeVariant = "filled" | "plain";
 
 export interface TypeBadgeProps {
   readonly family: TypeFamily;

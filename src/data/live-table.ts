@@ -24,7 +24,7 @@ const NO_COLUMNS: readonly DataColumn[] = [];
 export interface LiveTableOptions {
   /** Declared, never guessed from the rows. */
   readonly columns: readonly JsonColumn[];
-  /** How many of the most recent rows to keep; older ones leave the front. Defaults to `DEFAULT_MAX_LIVE_ROWS`. */
+  /** How many of the most recent rows to keep; older ones leave the front. 10,000 unless given. */
   readonly maxRows?: number;
   /** BCP 47 tag. Without it, every cell shows its exact text. */
   readonly locale?: string;

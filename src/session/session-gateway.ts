@@ -4,8 +4,7 @@ import type { SessionAccount } from "../core/index.js";
  * What a renewal found: the same person goes on (`renewed`), nobody does (`ended`), or the credential or cookie now
  * belongs to another account (`replaced`).
  */
-export const RENEWAL_OUTCOMES = ["renewed", "ended", "replaced"] as const;
-export type RenewalOutcome = (typeof RENEWAL_OUTCOMES)[number];
+export type RenewalOutcome = "renewed" | "ended" | "replaced";
 
 /**
  * How the browser's credential now stands against the one opened here: the `same`, `missing` (signed out

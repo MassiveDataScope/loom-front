@@ -21,8 +21,8 @@ export interface SessionExpiryOptions {
   readonly schedule?: Schedule;
 }
 
-export const DEFAULT_WARN_SECONDS = 300;
-export const DEFAULT_EXTEND_EVERY_SECONDS = 300;
+const DEFAULT_WARN_SECONDS = 300;
+const DEFAULT_EXTEND_EVERY_SECONDS = 300;
 
 const NOTHING_TO_SAY: SessionExpirySnapshot = /* @__PURE__ */ Object.freeze({
   isWarning: false,

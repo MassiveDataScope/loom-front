@@ -1,6 +1,5 @@
 /** Whether the person lets the page notify outside itself; `unavailable` when the browser cannot. */
-export const SYSTEM_PERMISSIONS = ["default", "granted", "denied", "unavailable"] as const;
-export type SystemPermission = (typeof SYSTEM_PERMISSIONS)[number];
+export type SystemPermission = "default" | "granted" | "denied" | "unavailable";
 
 /** A notification of the operating system. It may show on a locked screen: never put sensitive data in it. */
 export interface SystemNotice {

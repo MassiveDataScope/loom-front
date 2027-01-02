@@ -1,8 +1,7 @@
 import type { CellValue } from "./cell-value.js";
 import type { TabularSource } from "./tabular-source.js";
 
-export const CSV_SEPARATORS = [",", ";", "\t"] as const;
-export type CsvSeparator = (typeof CSV_SEPARATORS)[number];
+export type CsvSeparator = "," | ";" | "\t";
 
 export interface CsvOptions {
   /** A comma by default. */

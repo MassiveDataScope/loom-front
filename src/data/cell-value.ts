@@ -1,5 +1,4 @@
-export const CELL_KINDS = ["null", "number", "text", "temporal", "nested", "binary", "unknown"] as const;
-export type CellKind = (typeof CELL_KINDS)[number];
+export type CellKind = "null" | "number" | "text" | "temporal" | "nested" | "binary" | "unknown";
 
 export interface CellValue {
   /** Display text, possibly shortened. */

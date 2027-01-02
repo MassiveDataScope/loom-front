@@ -24,7 +24,7 @@ export interface NoticeInit {
   /** More about the title. One that is empty or only whitespace counts as none. */
   readonly detail?: string;
   readonly action?: NoticeAction;
-  /** How long the notice stays up when it expires by itself, a finite number; raised to `MIN_NOTICE_DURATION_MS` when shorter. */
+  /** How long the notice stays up when it expires by itself, a finite number; raised to 5 s when shorter. */
   readonly durationMs?: number;
 }
 
@@ -57,7 +57,7 @@ export class Notice {
   }
 
   /**
-   * @returns The duration, raised to `MIN_NOTICE_DURATION_MS` when shorter.
+   * @returns The duration, raised to 5 s when shorter.
    * @throws RangeError when the duration is not a finite number.
    */
   static readableDurationMs(durationMs: number): number {

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { tableFromArrays, type RecordBatch } from "apache-arrow";
-import { ResultBuffer, type CellValue } from "../src/arrow";
+import { ResultBuffer } from "../src/arrow";
+import type { CellValue } from "../src/data";
 import { ResultsGrid, type GridStatusInput } from "../src/grid";
 import { Button, Panel } from "../src/ui";
 import styles from "./playground.module.css";

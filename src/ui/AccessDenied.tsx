@@ -8,8 +8,7 @@ import { DEFAULT_ACCESS_DENIED_LABELS, type AccessDeniedLabels } from "./session
 
 const LOCK_ICON = "M4 7h8v6.5H4zM5.5 7V5a2.5 2.5 0 0 1 5 0v2";
 
-export const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
-export type HeadingLevel = (typeof HEADING_LEVELS)[number];
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface AccessDeniedProps {
   readonly error: ApiError;

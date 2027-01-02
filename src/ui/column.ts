@@ -57,8 +57,7 @@ export class ColumnType {
   }
 }
 
-export const COLUMN_ALIGNMENTS = ["start", "end"] as const;
-export type ColumnAlignment = (typeof COLUMN_ALIGNMENTS)[number];
+export type ColumnAlignment = "start" | "end";
 
 /** A named column of a result, and how it reads. Both answers are fixed at construction: a grid reads them per cell. */
 export class Column {
