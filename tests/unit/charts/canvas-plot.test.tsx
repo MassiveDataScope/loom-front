@@ -247,16 +247,30 @@ describe("CanvasPlot", () => {
     expect(engine.host.update).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves to the engine the attributes it watches itself, so that nothing is drawn twice", async () => {
+    const { parent } = mounted();
+
+    for (const attribute of ["class", "style", "data-theme"]) {
+      parent.setAttribute(attribute, "");
+      await Promise.resolve();
+    }
+    parent.setAttribute("data-brand", "other");
+    parent.setAttribute("class", "other");
+    await Promise.resolve();
+
+    expect(frames).toHaveLength(0);
+  });
+
   it("removes the drawing when cleared, and stops watching when destroyed", async () => {
     const { parent, plot } = mounted();
 
     plot.clear();
     expect(engine.host.destroy).toHaveBeenCalledTimes(1);
 
-    parent.setAttribute("data-theme", "dark");
+    parent.setAttribute("data-brand", "one");
     await Promise.resolve();
     plot.destroy();
-    parent.setAttribute("data-theme", "light");
+    parent.setAttribute("data-brand", "other");
     await Promise.resolve();
 
     expect(cancelAnimationFrame).toHaveBeenCalledTimes(1);

@@ -61,6 +61,8 @@ interface PlotStyle {
 }
 
 const FORCED_COLOURS = "(forced-colors: active)";
+/** The engine redraws by itself when one of these changes in the host or an ancestor, and with forced colours. */
+const WATCHED_BY_ENGINE: ReadonlySet<string | null> = new Set(["class", "style", "data-theme"]);
 const FALLBACK_LINE_WIDTH = 2;
 /** Of a rule's halo: the pixels of its line and those of ground on each side. */
 const HALO_WIDTH = 4;
@@ -83,22 +85,16 @@ export class CanvasPlot {
   private content: PlotContent | undefined;
   private frame: number | undefined;
   private readonly observer: MutationObserver;
-  private readonly forcedColours = window.matchMedia?.(FORCED_COLOURS);
-  private readonly redrawSoon = (): void => {
-    this.frame ??= requestAnimationFrame(() => {
-      this.frame = undefined;
-      this.redraw();
-    });
-  };
 
   constructor(
     private readonly host: HTMLElement,
     private readonly label: string,
     private readonly onScales: (scales: PlotScales) => void,
   ) {
-    // The engine watches class, style and data-theme; a product may switch its tokens with any attribute.
-    this.observer = new MutationObserver(this.redrawSoon);
-    this.forcedColours?.addEventListener?.("change", this.redrawSoon);
+    // A product may switch its tokens with any attribute.
+    this.observer = new MutationObserver((changes) => {
+      if (!changes.some(({ attributeName }) => WATCHED_BY_ENGINE.has(attributeName))) this.redrawSoon();
+    });
     for (let node = host.parentElement; node; node = node.parentElement) {
       this.observer.observe(node, { attributes: true });
     }
@@ -123,9 +119,15 @@ export class CanvasPlot {
 
   destroy(): void {
     this.observer.disconnect();
-    this.forcedColours?.removeEventListener?.("change", this.redrawSoon);
     if (this.frame !== undefined) cancelAnimationFrame(this.frame);
     this.clear();
+  }
+
+  private redrawSoon(): void {
+    this.frame ??= requestAnimationFrame(() => {
+      this.frame = undefined;
+      this.redraw();
+    });
   }
 
   private options() {

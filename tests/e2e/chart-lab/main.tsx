@@ -66,8 +66,8 @@ function hasSeriesPixels(
   });
 }
 
-/** Flat but for one value far above and one far below, which a reduction must not lose. */
-function drawBig(): () => Promise<number> {
+/** As a line, flat but for one value far above and one far below, which a reduction must not lose. */
+function drawBig(kind = "line"): () => Promise<number> {
   const table = tableOf(
     Array.from({ length: BIG_ROWS }, (_, step) => ({
       ...rowAt(step),
@@ -76,9 +76,17 @@ function drawBig(): () => Promise<number> {
   );
   return async () => {
     const start = performance.now();
-    show(<LineChart source={table} label="Big" x="step" series={series} />);
-    // Timed until the series' blue can be read back from a canvas, and one frame more so that it is on screen.
-    while (!hasSeriesPixels()) await new Promise(requestAnimationFrame);
+    show(
+      kind === "scatter" ? (
+        <ScatterChart source={table} label="Big" x="step" y="other" />
+      ) : (
+        <LineChart source={table} label="Big" x="step" series={series} />
+      ),
+    );
+    // A lone group of points is drawn in ink, as the labels are, and in the same pass.
+    const isInk = (_red: number, _green: number, _blue: number, alpha: number) => alpha === 255;
+    // Timed until the series can be read back from a canvas, and one frame more so that it is on screen.
+    while (!hasSeriesPixels(kind === "scatter" ? isInk : undefined)) await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     return performance.now() - start;
   };
@@ -413,7 +421,7 @@ function showSample(kind: string): void {
 }
 
 const [mode, kind] = location.hash.slice(1).split("-");
-if (mode === "big") Object.assign(window, { draw: drawBig() });
+if (mode === "big") Object.assign(window, { draw: drawBig(kind) });
 else if (mode === "live") Object.assign(window, { start: runLive(kind ?? "line") });
 else if (mode === "show") showSample(kind ?? "line");
 else if (mode === "more") showMore(kind ?? "stacked");

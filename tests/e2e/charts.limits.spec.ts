@@ -159,6 +159,72 @@ test("draws 100,000 rows in under a second and keeps both extremes", TIMED, asyn
   expect(reach.bottom).toBeGreaterThan(0.75);
 });
 
+test("draws 100,000 points in under a second", TIMED, async ({ page, browserName }) => {
+  await page.goto(`${site.url}#big-scatter`);
+  await page.waitForFunction(() => "draw" in window);
+
+  const milliseconds = await page.evaluate(() => (window as unknown as { draw(): Promise<number> }).draw());
+
+  console.log(`100,000 points drawn in ${milliseconds.toFixed(0)} ms (${browserName})`);
+  expect(milliseconds).toBeLessThan(1000);
+  // So many points cover most of the plot, which its labels and lines alone never do.
+  const covered = await page.getByRole("application", { name: "Big" }).evaluate((plot) => {
+    const shares = [...plot.querySelectorAll("canvas")].map((canvas) => {
+      if (canvas.width === 0) return 0;
+      const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      return data.filter((value, at) => at % 4 === 3 && value === 255).length / (data.length / 4);
+    });
+    return Math.max(...shares);
+  });
+  expect(covered).toBeGreaterThan(0.5);
+});
+
+/** How many times a chart of one group of points, which are one fill, is painted after `change`. */
+async function paintingsAfter(page: Page, change: () => Promise<void>): Promise<number> {
+  const fills = () => page.evaluate(() => (window as unknown as { fills: number }).fills);
+  const settle = () =>
+    page.evaluate(async () => {
+      for (let frame = 0; frame < 4; frame += 1) await new Promise(requestAnimationFrame);
+    });
+  await page.addInitScript(() => {
+    const scope = Object.assign(window, { fills: 0 });
+    const { fill } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.fill = function (...args: unknown[]) {
+      scope.fills += 1;
+      fill.apply(this, args as Parameters<typeof fill>);
+    };
+  });
+  await page.goto(`${site.url}#big-scatter`);
+  await page.waitForFunction(() => "draw" in window);
+  await page.evaluate(() => (window as unknown as { draw(): Promise<number> }).draw());
+  await settle();
+  const before = await fills();
+  await change();
+  await settle();
+  return (await fills()) - before;
+}
+
+for (const [attribute, value] of [
+  ["class", "dark"],
+  ["style", "--nt-chart-line-width: 3px"],
+  ["data-theme", "dark"],
+  ["data-brand", "other"],
+] as const) {
+  test(`draws once when a product switches its tokens with ${attribute}`, async ({ page }) => {
+    const paintings = await paintingsAfter(page, () =>
+      page.evaluate(([name, text]) => document.documentElement.setAttribute(name, text), [attribute, value] as const),
+    );
+
+    expect(paintings).toBe(1);
+  });
+}
+
+test("draws once when the person turns on forced colours", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit has no forced colours.");
+
+  expect(await paintingsAfter(page, () => page.emulateMedia({ forcedColors: "active" }))).toBe(1);
+});
+
 test(
   "draws 10,000 cells in under a second and moves among them without stalling",
   TIMED,
