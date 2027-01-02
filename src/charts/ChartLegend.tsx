@@ -25,44 +25,54 @@ export function Swatch({ paint, dash, glyph }: Readonly<SwatchProps>) {
       style={{ "--nt-chart-paint": paint } as CSSProperties}
       aria-hidden="true"
     >
-      {glyph === undefined ? (
-        <line
-          x1="0"
-          x2={SWATCH.width}
-          y1={SWATCH.height / 2}
-          y2={SWATCH.height / 2}
-          strokeDasharray={dash || undefined}
-        />
-      ) : null}
-      {glyph && "shape" in glyph ? (
-        <polygon
-          className={styles.swatchPoint}
-          data-shape={glyph.shape}
-          points={outlineOf(glyph.shape, [SWATCH.width / 2, SWATCH.height / 2], SWATCH.point).join(" ")}
-        />
-      ) : null}
-      {glyph && "isBand" in glyph ? (
-        <g data-band="true">
-          <rect className={styles.swatchBand} width={SWATCH.width} height={SWATCH.height} />
-          {[1, SWATCH.height - 1].map((y) => (
-            <line className={styles.swatchEdge} key={y} x1="0" x2={SWATCH.width} y1={y} y2={y} />
-          ))}
-        </g>
-      ) : null}
-      {glyph && "hatch" in glyph ? (
-        <g data-hatch={glyph.hatch}>
-          <rect
-            className={styles.swatchBox}
-            data-hollow={glyph.hatch > 0}
-            width={SWATCH.width}
-            height={SWATCH.height}
-          />
-          {hatchLinesIn(glyph.hatch, { x: 0, y: 0, ...SWATCH }).map(([[x1, y1], [x2, y2]]) => (
-            <line className={styles.swatchHatch} key={`${x1} ${y1} ${x2} ${y2}`} {...{ x1, y1, x2, y2 }} />
-          ))}
-        </g>
-      ) : null}
+      <SwatchMark dash={dash} glyph={glyph} />
     </svg>
+  );
+}
+
+interface SwatchMarkProps {
+  readonly dash: string;
+  readonly glyph: Exclude<Glyph, { readonly tile: unknown }> | undefined;
+}
+
+function SwatchMark({ dash, glyph }: Readonly<SwatchMarkProps>) {
+  if (glyph === undefined) {
+    return (
+      <line
+        x1="0"
+        x2={SWATCH.width}
+        y1={SWATCH.height / 2}
+        y2={SWATCH.height / 2}
+        strokeDasharray={dash || undefined}
+      />
+    );
+  }
+  if ("shape" in glyph) {
+    return (
+      <polygon
+        className={styles.swatchPoint}
+        data-shape={glyph.shape}
+        points={outlineOf(glyph.shape, [SWATCH.width / 2, SWATCH.height / 2], SWATCH.point).join(" ")}
+      />
+    );
+  }
+  if ("isBand" in glyph) {
+    return (
+      <g data-band="true">
+        <rect className={styles.swatchBand} width={SWATCH.width} height={SWATCH.height} />
+        {[1, SWATCH.height - 1].map((y) => (
+          <line className={styles.swatchEdge} key={y} x1="0" x2={SWATCH.width} y1={y} y2={y} />
+        ))}
+      </g>
+    );
+  }
+  return (
+    <g data-hatch={glyph.hatch}>
+      <rect className={styles.swatchBox} data-hollow={glyph.hatch > 0} width={SWATCH.width} height={SWATCH.height} />
+      {hatchLinesIn(glyph.hatch, { x: 0, y: 0, ...SWATCH }).map(([[x1, y1], [x2, y2]]) => (
+        <line className={styles.swatchHatch} key={`${x1} ${y1} ${x2} ${y2}`} {...{ x1, y1, x2, y2 }} />
+      ))}
+    </g>
   );
 }
 

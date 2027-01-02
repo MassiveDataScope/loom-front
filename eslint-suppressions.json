@@ -42,20 +42,12 @@
       "count": 1
     }
   },
-  "src/charts/ChartLegend.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/charts/Heatmap.tsx": {
     "complexity": {
       "count": 1
     }
   },
   "src/charts/StateTimeline.tsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }

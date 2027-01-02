@@ -2,6 +2,8 @@ import type { TabularSource } from "../data/index.js";
 import { titleOf } from "../data/tabular-source.js";
 import { Categories } from "./categories.js";
 import { columnIndexOf, isTimeColumn } from "./columns.js";
+import type { ChartLabels } from "./labels.js";
+import type { RowFault } from "./use-problem-report.js";
 
 export interface TimelineSpan {
   /** The row of the source that holds it. */
@@ -89,6 +91,26 @@ export class TimelineRows {
       last = Math.max(last, end ?? start);
     }
     return [first, last];
+  }
+
+  /** The problem of the first row that ends before it starts. */
+  faultOf(labels: ChartLabels): RowFault | undefined {
+    if (this.firstInverted === undefined) return undefined;
+    return {
+      kind: "end_before_start",
+      row: this.firstInverted,
+      column: this.names.end,
+      write: (row, column) => labels.endsBeforeStart(row, column),
+    };
+  }
+
+  /** What to say of the rows that are not drawn. */
+  noteOf(labels: ChartLabels): string | undefined {
+    const notes = [
+      this.inverted > 0 ? labels.endBeforeStartRows(this.inverted) : undefined,
+      this.excluded > 0 ? labels.timelineLeftOut(this.excluded) : undefined,
+    ].filter(Boolean);
+    return notes.length > 0 ? notes.join(". ") : undefined;
   }
 
   titleOf(column: keyof TimelineColumns): string {
