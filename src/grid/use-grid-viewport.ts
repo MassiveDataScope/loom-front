@@ -1,5 +1,5 @@
 import { defaultRangeExtractor, useVirtualizer, type Range, type VirtualItem } from "@tanstack/react-virtual";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useColumnWidths } from "./column-widths.js";
 import type { Position } from "./grid-places.js";
 import { GUTTER_WIDTH, HEADER_HEIGHT, ROW_HEIGHT } from "./GridRows.js";
@@ -20,30 +20,36 @@ function keepMounted(getIndexes: () => readonly number[], count: number) {
   };
 }
 
-/** The scrolled window over the result: what is mounted, where it is drawn and how to bring a place into it. */
-export function useGridViewport({ shownColumns, rowCount, columnCount, firstRow }: GridResult, focused: Position) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  // Read later by the range extractors, the keyboard and the focus request.
-  const focusRef = useRef(focused);
-  focusRef.current = focused;
-  const { widths, widthOf, resizeByStep, startPointerResize } = useColumnWidths(shownColumns);
-  // Keyed by the place in the result, so a row keeps its DOM node, and its DOM focus, when older rows leave.
-  const rowKey = useCallback((index: number) => firstRow + index, [firstRow]);
-  const [, setShiftedTo] = useState(0);
+/** Tells when the page turns round, as it does on a change of language. */
+function onPageTurned(tell: () => void) {
+  const page = new MutationObserver(tell);
+  page.observe(document.documentElement, { attributeFilter: ["dir"] });
+  return () => page.disconnect();
+}
+
+/** Whether the page lays the element out from the right. */
+function useIsRightToLeft(ref: RefObject<HTMLElement | null>): boolean {
+  return useSyncExternalStore(
+    onPageTurned,
+    () => ref.current !== null && getComputedStyle(ref.current).direction === "rtl",
+    () => false,
+  );
+}
+
+/** What the window shows across: the columns mounted, how wide they are and where they are drawn. */
+function useGridColumns(
+  { shownColumns, columnCount }: GridResult,
+  scrollRef: RefObject<HTMLElement | null>,
+  focusRef: RefObject<Position>,
+) {
+  const isRightToLeft = useIsRightToLeft(scrollRef);
+  const { widths, widthOf, resizeByStep, startPointerResize } = useColumnWidths(shownColumns, isRightToLeft);
 
   // TanStack Virtual cannot be memoized by the React Compiler, which this build does not use.
   // eslint-disable-next-line react-hooks/incompatible-library
-  const rows = useVirtualizer({
-    count: rowCount,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    getItemKey: rowKey,
-    overscan: 8,
-    paddingStart: HEADER_HEIGHT,
-    rangeExtractor: keepMounted(() => [focusRef.current.row], rowCount),
-  });
   const columns = useVirtualizer({
     horizontal: true,
+    isRtl: isRightToLeft,
     count: columnCount,
     getScrollElement: () => scrollRef.current,
     estimateSize: widthOf,
@@ -55,10 +61,43 @@ export function useGridViewport({ shownColumns, rowCount, columnCount, firstRow 
 
   useLayoutEffect(() => columns.measure(), [columns, widths, shownColumns]);
 
+  // The frozen column tracks the horizontal scroll offset itself: position: sticky would need
+  // inset-block-start unset to avoid fighting the row's own top:0 cells (see ResultsGrid.module.css).
+  function xOf(item: VirtualItem): number {
+    const fromStart = item.index === FROZEN_COLUMN ? (columns.scrollOffset ?? 0) + GUTTER_WIDTH : item.start;
+    return isRightToLeft ? -fromStart : fromStart;
+  }
+
+  return { isRightToLeft, columns, xOf, resizeByStep, startPointerResize };
+}
+
+/** The scrolled window over the result: what is mounted, where it is drawn and how to bring a place into it. */
+export function useGridViewport(result: GridResult, focused: Position) {
+  const { rowCount, firstRow } = result;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // Read later by the range extractors, the keyboard and the focus request.
+  const focusRef = useRef(focused);
+  focusRef.current = focused;
+  // Keyed by the place in the result, so a row keeps its DOM node, and its DOM focus, when older rows leave.
+  const rowKey = useCallback((index: number) => firstRow + index, [firstRow]);
+  const [, setShiftedTo] = useState(0);
+
+  // eslint-disable-next-line react-hooks/incompatible-library -- as the columns above
+  const rows = useVirtualizer({
+    count: rowCount,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    getItemKey: rowKey,
+    overscan: 8,
+    paddingStart: HEADER_HEIGHT,
+    rangeExtractor: keepMounted(() => [focusRef.current.row], rowCount),
+  });
+  const across = useGridColumns(result, scrollRef, focusRef);
+
   /** Scrolls a place into view. The header row is always in view. */
   function reveal({ row, column }: Position): void {
     if (row >= 0) rows.scrollToIndex(row);
-    columns.scrollToIndex(column);
+    across.columns.scrollToIndex(column);
   }
 
   /** How many rows a page key passes. */
@@ -72,13 +111,7 @@ export function useGridViewport({ shownColumns, rowCount, columnCount, firstRow 
     setShiftedTo(offset);
   }
 
-  // The frozen column tracks the horizontal scroll offset itself: position: sticky would need
-  // inset-block-start unset to avoid fighting the row's own top:0 cells (see ResultsGrid.module.css).
-  function xOf(item: VirtualItem): number {
-    return item.index === FROZEN_COLUMN ? (columns.scrollOffset ?? 0) + GUTTER_WIDTH : item.start;
-  }
-
-  return { scrollRef, focusRef, rows, columns, xOf, reveal, pageRows, followScroll, resizeByStep, startPointerResize };
+  return { scrollRef, focusRef, rows, reveal, pageRows, followScroll, ...across };
 }
 
 export type GridViewport = ReturnType<typeof useGridViewport>;

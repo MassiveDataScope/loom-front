@@ -3,7 +3,7 @@ import type { RecordBatch } from "apache-arrow";
 import { Held } from "../../support/held";
 import { stubJsdomLayout } from "../../support/jsdom-layout";
 import { recordBatchOf } from "../../support/test-vectors";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CellFormatter, ResultBuffer } from "../../../src/arrow";
 import { createRef } from "react";
 import { JsonTable } from "../../../src/data";
@@ -276,6 +276,43 @@ describe("ResultsGrid", () => {
 
     fireEvent.keyDown(cell, { key: "Enter" });
     expect(within(screen.getByRole("dialog", { name: "Cell value" })).getByText("1234.5")).toBeTruthy();
+  });
+});
+
+describe.each([
+  { dir: "ltr", next: "ArrowRight", towardsTheEnd: 40 },
+  { dir: "rtl", next: "ArrowLeft", towardsTheEnd: -40 },
+])("ResultsGrid in a page that reads $dir", ({ dir, next, towardsTheEnd }) => {
+  beforeEach(() => void (document.documentElement.style.direction = dir));
+  afterEach(() => document.documentElement.style.removeProperty("direction"));
+
+  const header = () => screen.getAllByRole("columnheader")[0]!;
+  const widthOfHeader = () => Number.parseFloat(header().style.inlineSize);
+
+  it("moves to the next column with the arrow that points at it", () => {
+    render(<ResultsGrid buffer={filledBuffer(1)} status={{ kind: "complete" }} />);
+    const [first, second] = screen.getAllByRole("gridcell");
+    first!.focus();
+
+    fireEvent.keyDown(first!, { key: next });
+
+    expect(document.activeElement).toBe(second);
+  });
+
+  it("widens a column with the arrow, and the pointer, that go away from its start", () => {
+    render(<ResultsGrid buffer={filledBuffer(1)} status={{ kind: "complete" }} />);
+    const before = widthOfHeader();
+
+    act(() => header().focus());
+    fireEvent.keyDown(header(), { key: next, shiftKey: true });
+    expect(widthOfHeader()).toBe(before + 16);
+
+    // jsdom has no pointer events: a mouse event by their name carries the place.
+    const point = (type: string, clientX: number) => new MouseEvent(type, { clientX, bubbles: true });
+    fireEvent(header().lastElementChild!, point("pointerdown", 300));
+    fireEvent(window, point("pointermove", 300 + towardsTheEnd));
+    fireEvent(window, point("pointerup", 300 + towardsTheEnd));
+    expect(widthOfHeader()).toBe(before + 16 + 40);
   });
 });
 

@@ -1,7 +1,7 @@
 import { useImperativeHandle, useLayoutEffect, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import type { DataColumn, TabularSource } from "../data/index.js";
 import { useCopyOutcome } from "../ui/use-copy-outcome.js";
-import { HEADER_ROW, type Position } from "./grid-places.js";
+import { HEADER_ROW, mirrored, type Position } from "./grid-places.js";
 import { cellSelectorOf } from "./GridRows.js";
 import type { ResultsGridHandle } from "./ResultsGrid.js";
 import type { GridPlace } from "./use-grid-place.js";
@@ -62,7 +62,8 @@ export function useGridCommands({ ref, buffer, fields, place, viewport, onCopyCe
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    const command = places.commandFor(event, viewport.focusRef.current, viewport.pageRows());
+    const press = viewport.isRightToLeft ? mirrored(event) : event;
+    const command = places.commandFor(press, viewport.focusRef.current, viewport.pageRows());
     if (!command) return;
     event.preventDefault();
     switch (command.kind) {

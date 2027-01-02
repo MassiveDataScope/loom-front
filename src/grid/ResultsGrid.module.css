@@ -107,7 +107,7 @@
  */
 .headerCell:nth-child(2),
 .cell:nth-child(2) {
-  box-shadow: var(--nt-border-width) 0 0 var(--nt-color-border);
+  border-inline-end: var(--nt-border-width) solid var(--nt-color-border);
 }
 
 .cell:nth-child(2) {
@@ -138,11 +138,18 @@
   background: var(--nt-cell-bg);
   font-family: var(--nt-font-family-mono);
   font-size: var(--nt-font-size-sm);
+  text-align: left;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext; /* a value reads its own way: in a page from the right, -8 would show as 8- */
 }
 
+.cell:dir(rtl),
 .cell[data-align="end"] {
-  text-align: end;
+  text-align: right;
+}
+
+.cell[data-align="end"]:dir(rtl) {
+  text-align: left;
 }
 
 .row:hover .cell,
@@ -329,6 +336,7 @@
 
 .detailValue {
   margin: 0;
+  unicode-bidi: plaintext;
   overflow: auto;
   font-family: var(--nt-font-family-mono);
   white-space: pre-wrap;
